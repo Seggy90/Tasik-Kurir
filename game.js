@@ -500,13 +500,16 @@ function face10(root,variant,rider=false){
  form10(g,tone,[[1.453,.005,.003,-.164],[1.46,.018,.016,-.17],[1.473,.014,.02,-.171],[1.526,.009,.008,-.157]],16)
  for(const k of [-1,1]){
   const x=.04*k
-  ball(g,0xe2cfb8,.021,.008,.007,x,1.502,-.151)
+  ball(g,0xc7b29e,.019,.007,.007,x,1.502,-.151)
   ball(g,0x372827,.009,.009,.005,x,1.502,-.157)
   ball(g,0xf3dfbf,.0026,.0025,.002,x+.003,1.505,-.162)
   seam10(g,0x352621,.005,[[k*.017,1.524,-.161],[k*.048,1.531,-.152],[k*.074,1.522,-.13]])
   seam10(g,0x523027,.002,[[k*.02,1.502,-.159],[k*.041,1.511,-.157],[k*.063,1.505,-.143]])
   ball(g,0x844933,.005,.003,.004,k*.012,1.461,-.183)
   ball(g,tone,.016,.031,.021,k*.101,1.473,-.036)
+  ball(g,0x914e3a,.006,.016,.012,k*.113,1.473,-.041)
+  if(!rider&&variant%2===0)seam10(g,0x342927,.01,[[k*.099,1.49,-.04],[k*.105,1.532,-.051],[k*.087,1.577,-.115],[k*.029,1.584,-.152]])
+
  }
  ball(g,0xa45746,.028,.006,.005,0,1.421,-.163)
  seam10(g,0x673629,.003,[[.031,1.43,-.159],[0,1.427,-.168],[-.031,1.43,-.159]])
@@ -552,9 +555,10 @@ function rider10(body,head,tint,player){
   }
   c.fillStyle='#c9e9d9';c.fillRect(0,89,1024,13);c.fillRect(0,345,1024,6)
   c.fillStyle='#f2bf46';c.fillRect(0,106,1024,5);c.fillRect(0,357,1024,4)
+  c.save();c.translate(1024,0);c.scale(-1,1)
   c.textAlign='center';c.font='italic 900 53px sans-serif';c.fillText('TASIK',512,183)
   c.font='bold 28px sans-serif';c.fillStyle='#faf9e8';c.fillText('K U R I R',512,221)
-  c.fillRect(72,174,60,21);c.fillStyle='#d93d31';c.fillRect(72,163,60,11)
+  c.restore();c.fillRect(72,174,60,21);c.fillStyle='#d93d31';c.fillRect(72,163,60,11)
   for(let j=0;j<512;j+=3){c.fillStyle='rgba(5,20,29,.12)';c.fillRect(0,j,1024,1)}
   for(let x=0;x<1024;x+=4){c.fillStyle='rgba(255,255,255,.06)';c.fillRect(x,0,1,512)}
   const tex=new T.CanvasTexture(cv);tex.anisotropy=4
@@ -586,7 +590,135 @@ function rider10(body,head,tint,player){
  }
  seam10(helmet,0x1b2028,.009,[[-.153,1.47,-.102],[-.127,1.51,-.192],[0,1.515,-.252],[.127,1.51,-.192],[.153,1.47,-.102]])
  if(player)face10(helmet,0,true)
+ else{
+  const visor=head.children.find(m=>m.position.z===-.169)
+  if(visor){
+   visor.material=new T.MeshPhongMaterial({color:0x4c6175,transparent:true,depthWrite:false,opacity:.42,envMap:streetEnv8,combine:T.MixOperation,reflectivity:.36})
+   visor.renderOrder=3
+   face10(helmet,coats9.indexOf(tint)%6,true)
+  }
+ }
  batch8(helmet)
+}
+// Local surface response for vehicles only. Use the camera and existing lights,
+// with a soft skyline in the clearcoat, and less reflection near the sill.
+function finish11(mesh,glass=false){
+ const m=mesh.material
+ m.shininess=glass?96:52
+ m.specular.setRGB(.28,.29,.31)
+ m.reflectivity=glass?.32:.086
+ m.envMap=streetEnv8;m.combine=T.MixOperation
+ m.customProgramCacheKey=()=>glass?'window11':'enamel11'
+ m.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 local11;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n local11=position;')
+  s.fragmentShader='varying vec3 local11;\n'+s.fragmentShader.replace('#include <envmap_fragment>',`
+   #include <envmap_fragment>
+   vec3 eye11=normalize(vViewPosition);
+   vec3 ray11=inverseTransformDirection(reflect(-eye11,normal),viewMatrix);
+   float edge11=pow(1.-clamp(dot(normal,eye11),0.,1.),3.);
+   float sky11=smoothstep(.02,.55,ray11.y);
+   float ledge11=exp(-abs(ray11.y-.24)*19.);
+   float angle11=atan(ray11.x,ray11.z);
+   float line11=.38+.075*cos(4.*angle11);
+   float wire11=1.-smoothstep(.001,.006+fwidth(ray11.y),abs(ray11.y-line11));
+   vec3 haze11=mix(vec3(.77,.69,.58),vec3(.37,.65,.91),sky11);
+   ${glass?`
+    outgoingLight*=vec3(.65,.76,.86);
+    outgoingLight+=haze11*(.24*sky11+.08*ledge11+.13*edge11)*(1.-.68*wire11);
+    outgoingLight*=.69+.31*smoothstep(.93,1.55,local11.y);
+   `:`
+    float grime11=1.-smoothstep(.28,.54,local11.y);
+    outgoingLight=mix(outgoingLight,outgoingLight*vec3(.72,.69,.63)+vec3(.025,.018,.01),grime11);
+    outgoingLight+=haze11*(.105*sky11+.17*edge11+.078*ledge11)*(1.-.7*grime11);
+   `}
+  `)
+ }
+ m.needsUpdate=true
+}
+// Tapered stripes conform to both sides of the scooter tail.
+function stripe11(group,k,colour,rows){
+ const xyz=[],tri=[]
+ for(const [z,x,y,h] of refine10(rows,4)){
+  const n=xyz.length/3
+  xyz.push(k*x,y,z,k*(x-.003),y+h,z)
+  if(n>0){
+   const face=[n-2,n-1,n,n,n-1,n+1]
+   tri.push(...(k>0?face:face.reverse()))
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setIndex(tri);g.computeVertexNormals()
+ obj(group,g,colour,0,0,0)
+}
+// Faceted headlamp lens within a curved bezel, on the stock nose.
+function nose11(root,detail,main){
+ for(let k of [-1,1]){
+  const edge=[[0,.668,-.867],[k*.089,.673,-.844],[k*.158,.716,-.789],[k*.171,.78,-.748]]
+  seam10(detail,0x1d2126,.012,edge)
+  seam10(detail,0xb8c7cd,.005,edge.map(([x,y,z])=>[x,y+.006,z-.008]))
+  seam10(detail,0x2d333a,.011,[[0,.757,-.843],[k*.066,.765,-.825],[k*.17,.781,-.746]])
+  for(let i=1;i<=5;i++){
+   const u=i/6
+   rod(detail,[k*(.045+.101*u),.691+.043*u,-.871+.081*u],[k*(.058+.1*u),.744+.024*u,-.859+.095*u],.004,0xb3bfbe)
+  }
+  ball(detail,0xf8b65d,.014,.017,.027,k*.141,.748,-.798)
+  if(main)rod(detail,[k*.095,.667,-.807],[k*.115,.62,-.748],.009,0x343537)
+ }
+ const reflector=ball(root,0x98a9b7,.104,.043,.028,0,.711,-.849)
+ reflect9(reflector,.46)
+ if(!main)lamp9(root,0xffeed3,0,.71,-.874,.061,.022)
+}
+function skutik11(root,detail,main){
+ nose11(root,detail,main)
+ for(const m of root.children){
+  if(m.geometry?.type==='BufferGeometry'&&m.geometry.attributes.position.count>=72&&m.material.isMeshPhongMaterial){
+   m.material=m.material.clone()
+   if(m.geometry===panels10.get(2)||m.geometry===panels10.get(8)){
+    m.material.envMap=null;m.material.shininess=9;m.material.specular.setRGB(.045,.046,.05)
+   }else finish11(m)
+  }
+  if(m.position.y===1.486){
+   m.material.specular.setRGB(.26,.24,.21);m.material.shininess=65
+  }
+ }
+ for(let k of [-1,1]){
+  stripe11(detail,k,0x292c35,[[.015,.183,.47,.008],[.15,.21,.452,.184],[.34,.217,.493,.176],[.565,.202,.593,.123],[.763,.15,.747,.024]])
+  stripe11(detail,k,0xc21d32,[[.048,.201,.48,.001],[.226,.224,.507,.029],[.43,.219,.578,.048],[.561,.21,.633,.032],[.747,.167,.752,.003]])
+  stripe11(detail,k,0xc2c5ca,[[.133,.218,.606,.001],[.35,.223,.636,.015],[.51,.215,.676,.019],[.735,.167,.762,.001]])
+  seam10(detail,0x16191e,.009,[[k*.177,.656,.118],[k*.201,.692,.349],[k*.175,.746,.539],[k*.128,.799,.724]])
+  seam10(detail,0xc33135,.009,[[k*.137,.724,.812],[k*.09,.746,.874],[0,.755,.898]])
+  if(!main)continue
+  seam10(detail,0x9098a1,.004,[[k*.178,.689,.12],[k*.191,.727,.337],[k*.169,.787,.53],[k*.112,.82,.699]])
+  seam10(detail,0x34373d,.013,[[k*.167,.589,-.477],[k*.207,.791,-.53],[k*.151,.965,-.57]])
+  for(let i=0;i<3;i++)rod(detail,[k*.209,.813+i*.026,-.605],[k*.22,.796+i*.026,-.551],.006,0x13171a)
+  ball(detail,0xe3a855,.023,.043,.04,k*.097,.44,-.581)
+  for(let z of [.25,.38,.51])ball(detail,0xa3a4a4,.006,.007,.007,k*.213,.5+(z-.23)*.38,z)
+ }
+ if(!main)return
+ // Pressed heat shield, fasteners, engine cover, fender and axle caps.
+ ball(detail,0x30343d,.084,.146,.272,-.122,.302,.423)
+ ball(detail,0x202328,.064,.122,.129,-.166,.292,.33)
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4
+  ball(detail,0xb2b8b9,.009,.01,.01,-.209,.292+.091*Math.sin(a),.33+.091*Math.cos(a))
+ }
+ for(let z of [.55,.764]){
+  ball(detail,0x26282c,.013,.017,.017,.243,.296+(z-.55)*.32,z)
+  ball(detail,0xc2c2be,.008,.009,.009,.253,.296+(z-.55)*.32,z)
+ }
+ const guard=ball(root,0x747881,.024,.052,.18,.228,.327,.653)
+ guard.rotation.x=-.267;reflect9(guard,.42)
+ for(let i=0;i<3;i++)rod(detail,[.251,.304+i*.016,.586],[.252,.334+i*.016,.687],.004,0x37393d)
+ for(const w of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
+  for(let k of [-1,1]){
+   const lip=obj(w,new T.TorusGeometry(.185,.0045,8,58),0x909399,k*.036,0,0)
+   lip.rotation.y=1.571;reflect9(lip,.44)
+   ball(detail,0xa6aab0,.013,.023,.023,k*.093,.273,w.position.z)
+  }
+ }
+ const black=0x1c1d21
+ rod(detail,[0,.71,.835],[0,.512,.94],.041,black)
+ obj(detail,new T.BoxGeometry(.261,.094,.015),black,0,.515,.95).rotation.x=-.19
 }
 // Sweep a rounded cross-section from nose to tail. Each station gives z, half-width, sill and crown.
 function shell8(parent,rows,color,reflect=.14){
@@ -606,6 +738,7 @@ function shell8(parent,rows,color,reflect=.14){
  for(let i=1;i<n-1;i++)idx.push(0,i+1,i,end,end+i,end+i+1)
  let geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setIndex(idx);geom.computeVertexNormals()
  let mesh=new T.Mesh(geom,new T.MeshPhongMaterial({color:new T.Color(color).convertLinearToSRGB(),specular:0x828991,shininess:68,envMap:streetEnv8,reflectivity:reflect,combine:T.MixOperation,side:T.DoubleSide}))
+ finish11(mesh,color===0x101e2a||reflect>=.32)
  parent.add(mesh);mesh.castShadow=mesh.receiveShadow=true;return mesh
 }
 // Bake small trim into one vertex-colour draw per prototype.
@@ -685,7 +818,6 @@ function trimMotor9(root,id,parked=false){
   const contact=contact9(root,1.18,2.51,parked?-.025:.028)
   contact.rotation.order='ZXY';contact.rotation.z=-root.rotation.z
   if(!parked){
-   lamp9(root,0xffeed3,0,.706,-.853,.105,.039)
    lamp9(root,0xff3627,0,.739,.867,.099,.028)
   }
  }
@@ -741,6 +873,7 @@ function trimMotor9(root,id,parked=false){
   for(let j=0;j<3;j++)rod(detail,[.21,.297+j*.012,.514+j*.075],[.21,.31+j*.012,.564+j*.075],.009,0x2e3439)
  }
  if(!main&&!parked)rider10(root,root,coats9[id%8],false)
+ skutik11(root,detail,main)
  batch8(detail)
  const plate=badge8(root,main?'Z  2741  DK':'Z '+(3111+id*17)+' TS',.254,.084,.515,.96)
  plate.rotation.x=-.19
@@ -756,8 +889,8 @@ function trimCar9(root,id,bus=false,cityVan=false){
  }
  for(const k of [-1,1]){
   let x=bus?.88:cityVan?.61:carry?.552:.58
-  lamp9(root,0xfff1cf,k*x,bus?.93:cityVan?.79:carry?.727:.75,bus?-5.702:cityVan?-2.13:carry?-2.12:-2.189,bus?.208:.112,truck?.068:.032)
-  lamp9(root,0xf33320,k*(bus?.94:carry?.67:.698),bus?1.95:truck?.555:carry?.746:cityVan?.72:.965,bus?5.753:carry?2.034:cityVan?2.148:2.158,bus?.112:.066,truck?.048:cityVan?.062:.093)
+  lamp9(root,0xfff1cf,k*x,bus?.93:cityVan?.79:carry?.727:.75,bus?-5.702:cityVan?-2.13:carry?-2.12:-2.207,bus?.208:cityVan||carry?.112:truck?.074:.039,truck?.074:.032)
+  lamp9(root,0xf33320,k*(bus?.94:carry?.67:.698),bus?1.95:truck?.555:carry?.746:cityVan?.72:.965,bus?5.753:carry?2.034:cityVan?2.148:truck?2.18:2.158,bus?.112:truck?.053:.066,truck?.03:cityVan?.062:.093)
   if(!bus&&!cityVan&&!carry){
    const z=truck?-1.61:-.68
    ball(body,0xa9bdc6,.085,.041,.013,k*.99,1.22,z)
@@ -830,15 +963,51 @@ function sedan(color,model='Avanza',id=0){
   ball(car,paint,.125,.072,.097,side*.99,1.22,front-.153)
   ball(car,0x76858d,.096,.05,.012,side*.99,1.22,front-.065)
   if(!truck)rod(car,[side*.79,1.02,-1.26],[side*.718,1.61,-.51],.045,paint)
-  let light=ball(car,0xffe8bf,truck?.119:.206,truck?.119:xenia?.078:.048,.065,side*.582,.75,-2.12)
-  light.rotation.z=side*(xenia?-.17:.16);light.material=new T.MeshBasicMaterial({color:0xfff3db})
+  // Separate the reflector, bezel, small projector and daytime strip.
+  const tilt=side*(truck?0:xenia?-.17:.16)
+  const bezel=ball(car,0x1d232b,truck?.139:.216,truck?.132:.087,.079,side*.588,.75,-2.11)
+  bezel.rotation.z=tilt
+  const lens=ball(car,0x96a7ad,truck?.116:.192,truck?.113:.065,.059,side*.588,.75,-2.137)
+  lens.rotation.z=tilt;reflect9(lens,.47)
+  obj(car,new T.TorusGeometry(truck?.09:.047,.008,8,36),0xdfe5e6,side*.58,.75,-2.2)
+  if(!truck)seam10(car,0xf2e8cc,.009,[[side*.417,.732,-2.182],[side*.553,.71,-2.189],[side*.717,xenia?.692:.765,-2.183],[side*.762,.782,-2.15]])
+  if(!truck){
+   seam10(car,0x252931,.006,[[side*.515,.915,-2.036],[side*.566,.992,-1.697],[side*.636,1.055,-1.332]])
+   seam10(car,0x222b33,.015,[[side*.638,1.066,-1.284],[side*.671,1.424,-.843],[side*.696,1.566,-.627]])
+   seam10(car,0x191d24,.009,[[side*.399,1.114,-1.207],[side*.244,1.132,-1.183],[side*.034,1.149,-1.157]])
+   for(let z of [.34,1.31])rod(car,[side*.8,1.118,z],[side*.767,1.629,z],.016,0x1b2024)
+   for(let i=0;i<3;i++)ball(car,0xd4a59e,.064,.014,.016,side*.69,.864+i*.041,2.151)
+   seam10(car,0x991927,.017,[[side*.681,1.061,2.113],[side*.748,1.188,2.029],[side*.759,1.325,1.982]])
+  }
+  ball(car,0x1b1f26,.118,.043,.09,side*.992,1.181,front-.153)
+  rod(car,[side*1.045,1.212,front-.227],[side*1.104,1.215,front-.174],.009,0xffd697)
   ball(car,0xbf1b25,.094,truck?.076:.21,.067,side*.69,truck?.554:.938,2.091)
   box(.056,.089,3.49,side*.854,.392,0,dark)
  }
+ for(let k of [-1,1]){
+  seam10(car,0x252b31,.041,[[k*.31,.397,-2.177],[k*.459,.399,-2.186],[k*.57,.39,-2.173],[k*.714,.401,-2.136]])
+  rod(car,[k*.08,.611,-2.224],[k*.295,.612,-2.214],.012,chrome)
+ }
+ const crest=obj(car,new T.TorusGeometry(.067,.009,8,36),chrome,0,.696,-2.23)
+ crest.scale.y=.69
+ ball(car,0x19222d,.067,.044,.016,0,.696,-2.214)
+ for(let k of [-1,1])rod(car,[k*.04,.71,-2.241],[0,.681,-2.241],.006,chrome)
  box(truck?.88:.803,truck?.323:.384,.07,0,.664,-2.144,dark)
  for(let i=0;i<(xenia?7:4);i++)box(xenia?.059:.788,xenia?.28:.029,.028,xenia?-.3+i*.1:0,xenia?.68:.565+i*.076,-2.19,truck?0x39414a:chrome)
  for(let z of [-2.126,2.12])box(1.51,.119,.121,0,.411,z,dark)
  if(truck){
+  // Pressed tailgate ribs, hinges, tie-downs and combination lamps.
+  for(let k of [-1,1]){
+   for(let i=0;i<3;i++)box(.035,.239,.026,k*(.104+.2*i),1.018,2.143,paint)
+   box(.128,.042,.04,k*.488,.827,2.154,0x6d7377)
+   box(.051,.121,.042,k*.787,1.124,2.146,0x51575c)
+   box(.136,.182,.048,k*.687,.582,2.143,0x272a31)
+   box(.117,.041,.024,k*.687,.635,2.176,0xeb9d3a)
+   box(.11,.023,.024,k*.687,.508,2.177,0xc0c3b7)
+   for(let j=0;j<4;j++)rod(car,[k*.859,1.168,.132+j*.573],[k*.865,1.22,.132+j*.573],.012,0x484c50)
+  }
+  box(1.69,.034,.034,0,1.209,2.152,paint)
+  box(.178,.05,.022,0,1.114,2.152,0x232530)
   box(1.695,.085,2.23,0,.798,1.004,0x434b53)
   for(let k of [-1,1]){
    box(.082,.421,2.26,k*.815,1.025,1.003,paint)
@@ -942,15 +1111,25 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
    ball(leg,0x263648,.083,.09,.083,0,-.373,-.018)
    const knee=new T.Group;leg.add(knee);knee.position.set(0,-.373,-.018)
    form10(knee,0x283747,[[-.355,.064,.058,.01],[-.327,.072,.068,.012],[-.302,.061,.062,.012],[-.161,.078,.082,.018],[-.104,.082,.088,.019],[0,.078,.076,0]],16,.038)
-   ball(knee,0x22282d,.081,.069,.137,0,-.387,-.024)
-   ball(knee,0x8f9289,.08,.017,.14,0,-.436,-.023)
+   const leather=idx%3===1?0x633f31:0x212733
+   form10(knee,leather,[[-.44,.068,.126,-.025],[-.411,.071,.128,-.025],[-.391,.069,.119,-.021],[-.375,.064,.087,.004],[-.337,.06,.066,.01]],20)
+   form10(knee,idx%2?0x392f2a:0xbbb5a6,[[-.451,.062,.12,-.023],[-.445,.071,.131,-.024],[-.427,.072,.131,-.024],[-.423,.067,.124,-.023]],20)
+   for(let j=0;j<3;j++)rod(knee,[-.033,-.396+j*.006,-.127+j*.015],[.033,-.396+j*.006,-.127+j*.015],.004,0x9ea1a1)
    let arm=new T.Group;arm.position.set(s*.209,1.325,0);m.add(arm)
-   ball(arm,col,.079,.092,.081,0,-.023,0)
-   rod(arm,[0,0,0],[s*.039,-.249,.027],.068,col)
-   rod(arm,[s*.039,-.237,.027],[s*.045,-.468,-.061],.048,skin)
-   ball(arm,skin,.036,.063,.042,s*.045,-.51,-.051)
-   ball(arm,skin,.016,.036,.018,s*.02,-.51,-.08)
-   if(idx%2===0)rod(arm,[s*.028,-.168,.016],[s*.04,-.19,.021],.071,0xd3c5ad)
+   // Sleeve follows the existing shoulder pivot. The cuff sits over a tapered forearm.
+   const tone=[0xc88860,0xb87752,0xb37450,0xd19168,0xb47858,0xce8763][idx]
+   form10(arm,col,[[-.231,.067,.068,.024,s*.031],[-.215,.073,.072,.021,s*.03],[-.19,.069,.071,.018,s*.027],[-.118,.07,.079,.013,s*.014],[-.053,.079,.086,0,0],[.015,.072,.081,0,-s*.016],[.049,.049,.054,.002,-s*.04],[.06,.01,.012,0,-s*.06]],20,.024)
+   form10(arm,tone,[[-.472,.026,.032,-.061,s*.045],[-.431,.032,.037,-.052,s*.046],[-.315,.048,.051,.003,s*.046],[-.271,.052,.053,.018,s*.039],[-.194,.05,.055,.021,s*.032]],18)
+   ball(arm,tone,.028,.046,.041,s*.045,-.49,-.06)
+   ball(arm,tone,.011,.032,.015,s*.026,-.498,-.091).rotation.x=.36
+   for(let i=0;i<4;i++){
+    ball(arm,tone,.013,.034-i*.002,.011,s*.048,-.531+.004*i,-.084+i*.016).rotation.z=-s*.21
+   }
+   if(idx%2===0)rod(arm,[s*.03,-.192,.02],[s*.033,-.206,.022],.074,0xd3c5ad)
+   if(s===-1&&idx%2===0){
+    rod(arm,[-.045,-.421,-.049],[-.045,-.443,-.055],.039,0x24252a)
+    ball(arm,0x9eacad,.009,.021,.021,-.082,-.432,-.054)
+   }
    limbs.push({leg,arm,s,knee})
   }
   form10(m,col,[[.78,.193,.141,0],[.805,.202,.154,0],[.858,.193,.143,0],[.887,.197,.145,0],[.935,.174,.133,0],[1.01,.165,.129,0],[1.171,.19,.14,-.002],[1.292,.205,.137,0],[1.338,.194,.112,0],[1.38,.107,.085,0],[1.399,.069,.063,0]],24,.046)
@@ -962,14 +1141,17 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
   form10(m,idx%2?col:0x292125,[[1.409,.074,.062,.02],[1.495,.112,.099,.022],[1.559,.117,.112,-.012],[1.59,.115,.13,-.028],[1.651,.082,.096,-.031],[1.676,.008,.011,-.03]],22)
   const torso=new T.Group()
   for(let child of [...m.children])if(child!==shadow&&!limbs.some(l=>l.leg===child))torso.add(child)
-  for(const {arm,knee,leg} of limbs){
-   for(const k of [-1,1])rod(knee,[k*.039,-.379,-.113],[-k*.038,-.363,-.089],.004,0xaaa899)
+  for(const {arm,knee,leg,s} of limbs){
+   seam10(leg,0x4c5562,.003,[[s*.081,-.354,-.017],[s*.094,-.17,-.009],[s*.095,.004,0]])
    batch8(arm);batch8(knee);batch8(leg)
   }
   if(idx%2===1){
-   ball(torso,col,.176,.114,.145,0,1.382,.009)
+   form10(torso,col,[[1.266,.176,.146,0],[1.32,.196,.149,.013],[1.401,.118,.109,.001],[1.478,.113,.086,.027],[1.55,.121,.095,.018]],24,.058)
+   seam10(torso,col,.023,[[-.097,1.478,-.038],[-.084,1.405,-.078],[.061,1.335,-.139],[.126,1.316,-.104]])
   }else{
-   rod(torso,[0,1.315,-.12],[0,.898,-.131],.006,0xd0c6ad)
+   seam10(torso,0x293238,.006,[[0,1.315,-.137],[0,1.181,-.144],[0,1.026,-.131],[0,.873,-.157]])
+   for(let j=0;j<5;j++)ball(torso,0xcab794,.005,.005,.005,0,1.283-j*.085,-(j<2?.145:j===4?.148:.136))
+   rod(torso,[.051,1.22,-.147],[.116,1.218,-.131],.005,0x9d9d94)
    obj(torso,new T.BoxGeometry(.073,.078,.014),0x394457,.082,1.186,-.135)
   }
   if(idx===4||idx===0){
@@ -2119,7 +2301,7 @@ for(let m of [...bike.children]){
   m.material.reflectivity=.086
  }
 }
-const lens8=ball(bike,0xffefd8,.111,.044,.03,0,.712,-.839)
+const lens8=ball(bike,0xffefd8,.061,.022,.016,0,.711,-.874)
 lens8.material=new T.MeshBasicMaterial({color:0xfff6ca})
 for(let k of [-1,1]){
  const mirror=ball(bike,0xaab7c9,.066,.058,.016,k*.422,1.266,-.462)
@@ -2204,6 +2386,26 @@ for(let k of [-1,1]){
  obj(rack9,new T.BoxGeometry(.046,.064,.028),0xc3cebd,k*.191,1.066,.847)
  obj(rack9,new T.BoxGeometry(.202,.022,.025),0xffbd3e,k*.115,.905,.842)
  obj(rack9,new T.BoxGeometry(.017,.026,.34),0xffc54d,k*.237,.905,.636)
+}
+// Recessed side inserts, piping, corner guards and latch plates.
+for(const k of [-1,1]){
+ const panel=document.createElement('canvas');panel.width=512;panel.height=320
+ const ctx=panel.getContext('2d')
+ ctx.fillStyle='#134448';ctx.fillRect(0,0,512,320)
+ for(let j=0;j<320;j+=4){ctx.fillStyle='#103b40';ctx.fillRect(0,j,512,2)}
+ ctx.fillStyle='#ffbd39';ctx.beginPath();ctx.moveTo(39,110);ctx.lineTo(113,110);ctx.lineTo(145,152);ctx.lineTo(114,195);ctx.lineTo(40,195);ctx.lineTo(78,152);ctx.fill()
+ ctx.fillStyle='#efefe3';ctx.font='italic 900 86px sans-serif';ctx.fillText('TASIK',183,155,285)
+ ctx.fillStyle='#ffc14d';ctx.font='bold 38px sans-serif';ctx.fillText('K U R I R',191,210)
+ ctx.setLineDash([9,6]);ctx.lineWidth=3;ctx.strokeStyle='#597370';ctx.strokeRect(9,9,494,302)
+ const patch=new T.Mesh(new T.PlaneGeometry(.313,.193),new T.MeshLambertMaterial({map:new T.CanvasTexture(panel)}))
+ patch.rotation.y=k*Math.PI/2;patch.position.set(k*.239,1.033,.632);rack9.add(patch)
+ for(let z of [.468,.805]){
+  obj(rack9,new T.BoxGeometry(.021,.27,.028),0x1b2428,k*.236,1.009,z)
+  obj(rack9,new T.BoxGeometry(.026,.052,.033),0xa1a7a4,k*.237,1.119,z)
+  ball(rack9,0x263036,.005,.006,.006,k*.252,1.114,z)
+ }
+ rod(rack9,[k*.249,1.165,.456],[k*.249,1.165,.826],.005,0xa9aba4)
+ obj(rack9,new T.BoxGeometry(.059,.01,.022),0xdedfc9,k*.113,.878,.845)
 }
 batch8(rack9)
 let caseLogo9=tag.clone();caseLogo9.layers.enable(0);caseLogo9.position.set(0,1.035,.853);bike.add(caseLogo9)
