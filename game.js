@@ -18,9 +18,9 @@ const warm=new T.DirectionalLight(0xffe5bd,2.36),sky=new T.HemisphereLight(0xe2f
 sunLight=warm;hemi=sky;scene.add(sky,warm,warm.target)
 warm.castShadow=true
 warm.shadow.mapSize.set(1536,1536)
-Object.assign(warm.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:1,far:620})
+Object.assign(warm.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:620})
 warm.shadow.camera.updateProjectionMatrix()
-warm.shadow.bias=-.00043;warm.shadow.normalBias=.15
+warm.shadow.bias=-.00043;warm.shadow.normalBias=.047
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.shadowMap.autoUpdate=false
 let sx=-1e4,sz=-1e4
 function lighting(xx,zz){
@@ -54,7 +54,9 @@ material.onBeforeCompile=shader=>{
    }else if(base.g>.52){
     diffuseColor.rgb*=.58+.36*stone(uv*.85)+.23*stone(uv*14.);line=.11*noise;
    }else{
-    float grain=stone(uv*24.);
+    float grain=stone(uv*31.);
+    float grit=randomTile(floor(uv*147.));
+    base*=1.+(grit-.5)*.32*(1.-smoothstep(4.,23.,distance(cameraPosition,P)));
     float asphaltPatch=stone(uv*.47+stone(uv*2.)*.15);
     float seam=abs(asphaltPatch-.48);
     base*=.91+.11*smoothstep(.48,.51,asphaltPatch)-.22*(1.-smoothstep(.001,.009,seam))*fade;
@@ -78,6 +80,15 @@ if(P.y>.04){vec2 grid=abs(fract(uv*vec2(1.6,2.4))-.5);line+=.22*smoothstep(.46,.
  }else if(base.r<.36 && base.b>base.r*1.25){
     diffuseColor.rgb+=evening*vec3(1.6,1.2,.44)*step(.58,randomTile(floor(P.xz/3.)))+vec3(.045,.079,.1)*fract((P.y-1.)/3.45);
  }
+ if(P.y>.22 && fade>.01){
+   vec2 wall=vec2(P.x+P.z,P.y);
+   float wear=stone(wall*vec2(3.4,.63));
+   diffuseColor.rgb*=.9+.08*wear+.1*stone(wall*13.);
+   if(base.b>base.r*1.16 && base.r<.37){
+    float slat=fract(P.y*7.);
+    diffuseColor.rgb+=vec3(.044,.079,.1)*(.39+.61*wear)*smoothstep(.2,.81,slat);
+   }
+ }
  diffuseColor.rgb*=1.-fade*line+(.026+.062*fade)*(noise-.5);
  diffuseColor.rgb*=.77+.23*smoothstep(-.1,1.75,P.y+float(P.y<=.06)*2.);
  `)
@@ -94,6 +105,23 @@ for(let [x1,z1,x2,z2,H,id] of [[176.79,281.66,166.33,279.35,3.25,3],[193.08,279.
  let u=(id%2)*.5+.006,U=u+.488,v=id<2?.506:.006,V=v+(H<4.5?.236:.488)
  fuv.push(u,v,U,v,U,V,u,v,U,V,u,V)
 }
+// Shop atlas in short bays, aligned to the existing storefronts.
+for(const [x,z,a,w,h,id] of [
+ [320,-385,-.82,2.64,2.56,0],[321.88,-383.21,-.82,2.64,2.56,1],[323.76,-381.42,-.82,2.64,2.56,3],
+ [318.7,-384.96,2.18,8.92,3.33,2],[312.93,-388.5,2.18,9,3.1,3],
+ [330.32,-402.12,-.62,8.1,3.35,1],[336,-364,-.68,8.08,3.51,0],
+ [-105.6,371.6,2.83,15.84,3.01,2],[-103.8,356.95,-.312,15.9,3.01,3],
+ [-95.9,352.6,1.38,12.67,2.99,1],[-93,337.1,1.38,15.8,2.99,2],[-77.4,344,-1.76,18.9,3,0]
+]){
+ let n=Math.max(1,Math.round(w/5))
+ for(let i=0;i<n;i++){
+  let q=(u,y)=>[x+u*Math.cos(a)+(w<3?1.26:.24)*Math.sin(a),y,z-u*Math.sin(a)+(w<3?1.26:.24)*Math.cos(a)]
+  let l=-w/2+i*w/n,b=l+w/n,A=q(l,.08),B=q(b,.08),C=q(b,h),D=q(l,h)
+  fpos.push(...A,...B,...C,...A,...C,...D)
+  let cell=(id+i)%4,u=cell%2*.5+.007,v=cell<2?.507:.007
+  fuv.push(u,v,u+.486,v,u+.486,v+.232,u,v,u+.486,v+.232,u,v+.232)
+ }
+}
 let fg=new T.BufferGeometry()
 fg.setAttribute('position',new T.Float32BufferAttribute(fpos,3))
 fg.setAttribute('uv',new T.Float32BufferAttribute(fuv,2));fg.computeVertexNormals()
@@ -103,23 +131,32 @@ let seed=182
 function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 let plant=document.createElement('canvas');plant.width=plant.height=384
 let penTree=plant.getContext('2d')
-for(let j=0;j<165;j++){
- let a=rnd()*6.283,f=Math.sqrt(rnd())*142,X=190+Math.cos(a)*f,Y=190+Math.sin(a)*f
- let base=29+rnd()*17
- for(let i=0;i<78;i++){
-  let px=X+(rnd()-.5)*64,py=Y+(rnd()-.5)*64
-  penTree.fillStyle='hsl('+(81+rnd()*27)+', '+(26+rnd()*22)+'%,'+Math.max(17,base+(Y-py)*.45+(160-py)*.076+rnd()*8)+'%)'
-  penTree.beginPath();penTree.ellipse(px,py,2+rnd()*7,2+rnd()*4,rnd()*3,0,6.29);penTree.fill()
+// Multi-level branch silhouette with individual leaflets. Billboards share a single atlas.
+plant.width=plant.height=640
+function frond(x,y,angle,len,width,depth){
+ const X=x+Math.cos(angle)*len,Y=y+Math.sin(angle)*len
+ penTree.strokeStyle=depth>1?'#463a2b':'#515130';penTree.lineWidth=width
+ penTree.beginPath();penTree.moveTo(x,y);penTree.quadraticCurveTo((x+X)*.5+len*.075,(y+Y)*.5,X,Y);penTree.stroke()
+ if(depth>0){
+  for(let i=-1;i<=1;i++)frond(X,Y,angle+i*(.49+rnd()*.51)+(rnd()-.5)*.57,len*(.51+rnd()*.31),width*.58,depth-1)
+ }else{
+  let lum=20+rnd()*13+(340-Y)*.041
+  for(let j=0;j<115;j++){
+   let theta=rnd()*6.283,rad=Math.sqrt(rnd()),u=Math.cos(theta)*rad*40,v=Math.sin(theta)*rad*29
+   penTree.fillStyle='hsl('+(74+rnd()*38)+', '+(21+rnd()*30)+'%,'+Math.max(9,lum-v*.33+10*rnd())+'%)'
+   penTree.beginPath();penTree.ellipse(X+u,Y+v,3+rnd()*7,1+rnd()*2.15,theta*.65+rnd(),0,6.29);penTree.fill()
+  }
  }
 }
+for(let i=0;i<7;i++)frond(319,433,-2.99+i*.476,74+rnd()*28,6,3)
 const leafMap=new T.CanvasTexture(plant),leafMat=new T.MeshBasicMaterial({map:leafMap,side:T.DoubleSide,alphaTest:.41})
-let trees=treelist
+let trees=treelist.concat([[343,-378,4,2],[333,-386,5.2,1.4],[352,-370,4,2.45],[316,-397,4,3],[314,-381,4.5,3.4],[-90,334,3,1.6],[-83,315,3.4,1.6]])
 let leafBatch=new T.InstancedMesh(new T.PlaneGeometry(1,1),leafMat,trees.length*4),temp=new T.Object3D(),ii=0
 for(let [xx,zz,h,rr] of trees){
  let A=rnd()*3,B=rr*(1.05+rnd()*.54)
  for(let j=0;j<4;j++){
   temp.position.set(xx+rr*(rnd()-.5)*1.34,h+(j-1.5)*rr*.19,zz+rr*(rnd()-.5)*1.34)
-  temp.rotation.set(0,A+j*1.07,0);temp.rotateX(j===3?-1.32:-.26);temp.scale.set(B*1.64,B*1.37,1);temp.updateMatrix()
+  temp.rotation.set(0,A+j*1.07,0);temp.rotateX(j===3?-1.32:-.26);temp.scale.set(B*1.98,B*1.73,1);temp.updateMatrix()
   leafBatch.setMatrixAt(ii,temp.matrix);leafBatch.setColorAt(ii++,new T.Color(.7+rnd()*.3,.75+rnd()*.25,.63+rnd()*.29))
  }
 }
@@ -132,11 +169,21 @@ leafBatch.castShadow=true;scene.add(leafBatch)
 let skyBall=new T.Mesh(new T.SphereGeometry(1350,44,22),new T.ShaderMaterial({
  uniforms:{skyTint},side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`uniform vec3 skyTint;varying vec3 ray;
+ float cloudHash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
+ float field(vec2 p){
+  vec2 i=floor(p),t=fract(p);t=t*t*(3.-2.*t);
+  return mix(mix(cloudHash(i),cloudHash(i+vec2(1,0)),t.x),mix(cloudHash(i+vec2(0,1)),cloudHash(i+1.),t.x),t.y);
+ }
  void main(){
  vec3 D=normalize(ray);float sun=max(0.,dot(D,normalize(vec3(165.,154.,-106.))));
  float ao=atan(D.x,D.z);
  float ridge=.048+.019*sin(ao*8.)+.012*cos(ao*18.)+.008*sin(ao*41.)+.005*cos(ao*92.)+.002*sin(ao*540.);
- vec3 col=mix(vec3(.99,.873,.713),vec3(.268,.602,.83),smoothstep(-.055,.46,D.y));
+ vec3 col=mix(vec3(.99,.873,.713),vec3(.21,.56,.86),smoothstep(-.035,.32,D.y));
+ if(D.y>.018){
+  vec2 p=D.xz/(D.y+.045)*1.6;
+  float cumulus=.54*field(p)+.26*field(p*2.3)+.14*field(p*5.6)+.06*field(p*14.);
+  col=mix(col,mix(vec3(.7,.76,.84),vec3(1.,.984,.937),smoothstep(.46,.75,cumulus)),smoothstep(.42,.67,cumulus)*smoothstep(.02,.14,D.y));
+ }
  col+=vec3(.47,.29,.18)*pow(sun,12.)+.6*pow(sun,500.);
  col=mix(col,vec3(.63,.715,.74),(1.-smoothstep(ridge-.006,ridge+.005,D.y))*.58);
  gl_FragColor=vec4(col*skyTint,1.);}`}))
@@ -152,9 +199,15 @@ lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScala
 scene.add(new T.AmbientLight());throw Error("WebGL 2 diperlukan");document.body.append(r.domElement);scene.fog=new T.Fog(0,10,30)
 }
 let x,z,yaw,pitch,d,dirty=true,mode=false,spin=false,pointers={},stage=0,travel=0,speed=0,gas=false,brake=false,last=0,total=0,line=[],timer=0,done=false,bonus=0
-function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true}
+function resize(){r.setPixelRatio(Math.min(devicePixelRatio,1.4,1350/Math.max(innerWidth,innerHeight)));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true}
 onresize=resize;resize()
-function jump(){let i=$('sel').selectedIndex;follow=i>=5&&i<10?(i-5)*3:-1;$('tools').hidden=follow>=0;if(i>=13+landmarks.length){let ix=i-13-landmarks.length;follow=coaches[ix]??traffic.length-4;$('tools').hidden=true;$('title').textContent=$('sel').value;$('info').textContent='Lintasan simulasi';dirty=true;return}if(i>=13){let item=landmarks[i-13];x=item[1];z=item[2];pitch=.84;d=i===19?1350:330;yaw=.28;dirty=true;$('title').textContent=item[0];$('info').textContent=item[3]+' · koridor OSM';return}if(i===3){x=-112;z=362;d=25;yaw=1.26;pitch=.22;dirty=true;$('title').textContent="Pedestrian Cihideung";$('info').textContent="Arah Pasar Wetan · Detail jalan perkiraan";return}if(i===11){x=28.17;z=-9.25;d=58;yaw=.71;pitch=.56;dirty=true;$('title').textContent='Simpang Taman Kota';$('info').textContent='Dr. Sukarjo · Otista · HZ Mustofa · Mesjid Agung';return}if(i===12){x=458.27;z=95.96;d=58;yaw=.64;pitch=.48;dirty=true;$('title').textContent='Simpang Alun-Alun';$('info').textContent='Otista · Tentara Pelajar · Wiratanuningrat · Sutisna Senjaya';return}if(i===10){x=-6;z=22;yaw=-.52;pitch=.23;d=16;dirty=true;$('title').textContent='Pos Polisi Taman Kota';$('info').textContent='Jl. HZ Mustofa · Letak perkiraan';return}if(follow>=0){$('title').textContent=$('sel').value;$('info').textContent='Jl. '+traffic[follow].road+' · Kamera angkot';dirty=true;return}[x,z]=sites[i];yaw=i===4?0:i===0?.86:.84;pitch=i===4?1.5707:i===0?.32:.48;d=i===4?2200/Math.min(1,cam.aspect):i===0?Math.max(95,74/cam.aspect):125;dirty=true;$('title').textContent=$('sel').value;$('info').textContent='Seret untuk geser · ↻ untuk putar · Cubit untuk zoom'}
+function jump(){let i=$('sel').selectedIndex;follow=i>=5&&i<10?(i-5)*3:-1;$('tools').hidden=follow>=0;if(i===2||$('sel').value==='hz7'){
+ const station=i===2
+ ;[x,z,d,yaw,pitch]=station?[347,-398,25,-.61,.15]:[-84,349,24,-.16,.127]
+ dirty=true;$('title').textContent=station?'Stasiun Tasikmalaya':'Jl. HZ Mustofa'
+ $('info').textContent=station?'Pelataran · Jalan Stasion':'Dari Cihideung ke arah utara'
+ return
+}if(i>=13+landmarks.length){let ix=i-13-landmarks.length;follow=coaches[ix]??traffic.length-4;$('tools').hidden=true;$('title').textContent=$('sel').value;$('info').textContent='Lintasan simulasi';dirty=true;return}if(i>=13){let item=landmarks[i-13];x=item[1];z=item[2];pitch=.84;d=i===19?1350:330;yaw=.28;dirty=true;$('title').textContent=item[0];$('info').textContent=item[3]+' · koridor OSM';return}if(i===3){x=-109;z=363;d=26;yaw=1.26;pitch=.125;dirty=true;$('title').textContent="Pedestrian Cihideung";$('info').textContent="Arah Pasar Wetan · Detail jalan perkiraan";return}if(i===11){x=28.17;z=-9.25;d=58;yaw=.71;pitch=.56;dirty=true;$('title').textContent='Simpang Taman Kota';$('info').textContent='Dr. Sukarjo · Otista · HZ Mustofa · Mesjid Agung';return}if(i===12){x=458.27;z=95.96;d=58;yaw=.64;pitch=.48;dirty=true;$('title').textContent='Simpang Alun-Alun';$('info').textContent='Otista · Tentara Pelajar · Wiratanuningrat · Sutisna Senjaya';return}if(i===10){x=-6;z=22;yaw=-.52;pitch=.23;d=16;dirty=true;$('title').textContent='Pos Polisi Taman Kota';$('info').textContent='Jl. HZ Mustofa · Letak perkiraan';return}if(follow>=0){$('title').textContent=$('sel').value;$('info').textContent='Jl. '+traffic[follow].road+' · Kamera angkot';dirty=true;return}[x,z]=sites[i];yaw=i===4?0:i===0?.86:.84;pitch=i===4?1.5707:i===0?.32:.48;d=i===4?2200/Math.min(1,cam.aspect):i===0?Math.max(95,74/cam.aspect):125;dirty=true;$('title').textContent=$('sel').value;$('info').textContent='Seret untuk geser · ↻ untuk putar · Cubit untuk zoom'}
 $('sel').onchange=jump;
 function zoom(f){d=clamp(d*f,8,6500);dirty=true}
 $('plus').onclick=()=>zoom(.75);$('minus').onclick=()=>zoom(1.33);$('north').onclick=()=>{yaw=0;pitch=1.5707;dirty=true}
@@ -174,7 +227,49 @@ function obj(parent,geo,color,x,y,z){let m=new T.Mesh(geo,new T.MeshLambertMater
 function rod(parent,a,b,r,c){let A=new T.Vector3(...a),B=new T.Vector3(...b),mid=A.clone().lerp(B,.5),m=obj(parent,new T.CylinderGeometry(r,r,A.distanceTo(B),10),c,...mid.toArray());m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());return m}
 function ball(parent,c,a,b,d,x,y,z){let m=obj(parent,new T.SphereGeometry(1,16,12),c,x,y,z);m.scale.set(a,b,d);return m}
 const skin=0xb97750
-ball(bike,0x34383c,.26,.006,.94,0,.056,0)
+// Soft contact patch independent of the sun's shadow map.
+const fade7=document.createElement('canvas');fade7.width=fade7.height=128
+const ctx7=fade7.getContext('2d'),grad7=ctx7.createRadialGradient(64,64,1,64,64,64)
+grad7.addColorStop(0,'#ffffffff');grad7.addColorStop(.45,'#ffffffad');grad7.addColorStop(1,'#ffffff00')
+ctx7.fillStyle=grad7;ctx7.fillRect(0,0,128,128)
+const soft7=new T.CanvasTexture(fade7)
+// Rider's helmet seal, vent, shoulder straps and reflective tape.
+for(let s of [-1,1]){
+ ball(bike,0x0d5854,.09,.091,.076,s*.165,1.22,-.04)
+ rod(bike,[s*.135,1.273,.139],[s*.2,1.199,.018],.023,0x203235)
+ rod(bike,[s*.174,1.223,-.093],[s*.228,1.146,-.178],.076,0x14726b)
+ rod(bike,[s*.209,1.176,-.145],[s*.217,1.164,-.157],.079,0xb9cbc0)
+ ball(bike,0x272933,.036,.01,.007,s*.056,1.523,.098)
+ ball(bike,0x191c21,.021,.019,.012,s*.11,1.451,.061)
+}
+obj(bike,new T.TorusGeometry(.153,.011,8,40),0x23272a,0,1.423,-.063).rotation.x=Math.PI/2
+obj(bike,new T.TorusGeometry(.164,.005,8,40),0x363638,0,1.461,-.066).rotation.x=Math.PI/2
+const shade7=new T.Mesh(new T.PlaneGeometry(1.34,2.67),new T.MeshBasicMaterial({map:soft7,transparent:true,color:0x06060a,opacity:.81,depthWrite:false}))
+shade7.rotation.x=-Math.PI/2;shade7.position.y=.052;bike.add(shade7)
+const tail7=ball(bike,0xd90e1b,.142,.039,.054,0,.708,.786)
+tail7.material=new T.MeshBasicMaterial({color:0xe22216})
+for(let k of [-1,1]){
+ rod(bike,[k*.262,1.041,-.51],[k*.41,1.256,-.49],.011,0x292b2e)
+ ball(bike,0x171d22,.088,.052,.029,k*.422,1.263,-.493)
+ ball(bike,0x92aece,.076,.04,.015,k*.422,1.265,-.471)
+ ball(bike,0xe5a344,.037,.019,.026,k*.151,.715,.752)
+ rod(bike,[k*.052,.716,.839],[k*.101,.716,.828],.006,0xffac82)
+}
+rod(bike,[.165,.378,.831],[.165,.401,.89],.046,0xaeb3b8)
+rod(bike,[.165,.401,.889],[.165,.404,.895],.032,0x101115)
+for(let w of bike.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
+ for(let k of [-1,1])obj(w,new T.TorusGeometry(.185,.004,5,32),0xb4babd,k*.036,0,0).rotation.y=1.571
+}
+bike.traverse(o=>{
+ if(o.material?.isMeshPhongMaterial&&o.material.shininess>10){
+  o.material.shininess=28;o.material.specular.setHex(0x252d38)
+ }
+})
+const grit7=new Float32Array(84),trail7=new T.BufferGeometry()
+trail7.setAttribute('position',new T.BufferAttribute(grit7,3))
+const dust7=new T.Points(trail7,new T.PointsMaterial({color:0xeab781,map:soft7,transparent:true,opacity:.05,size:.32,depthWrite:false}))
+dust7.frustumCulled=false;dust7.visible=false;bike.add(dust7)
+
 let bag=document.createElement('canvas');bag.width=384;bag.height=256
 let bp=bag.getContext('2d')
 bp.fillStyle='#0e3e43';bp.fillRect(0,0,384,256);bp.strokeStyle='#fba936';bp.lineWidth=16;bp.strokeRect(8,8,368,240)
@@ -351,21 +446,41 @@ for(let [i,pts] of routes.entries()){
  }
 }
 const pavements=[[[342.22, -375.03], [339.7, -377.74]], [[176.09, -179.75], [172.33, -172.69]], [[127.74, -20.05], [126.16, -12.2]], [[349.45, -358.39], [354.75, -352.4]], [[435.6, -261.03], [440.9, -255.03]], [[393.49, -317.24], [398.8, -311.25]], [[281.07, -305.47], [287.61, -300.87]], [[350.94, -266.19], [356.69, -261.89]], [[445.76, -134.07], [447.61, -126.29]], [[457.39, -17.06], [458.26, -9.1]], [[466.9, 79.46], [464.96, 87.22]], [[322.71, -388.12], [327.72, -381.88]], [[447.0, 87.22], [439.23, 85.35]], [[434.54, 96.27], [426.76, 94.4]], [[369.48, 68.41], [361.71, 66.5]], [[376.4, 82.17], [368.63, 80.26]], [[315.41, 55.21], [307.63, 53.33]], [[322.37, 68.95], [314.59, 67.07]], [[263.9, 54.78], [256.13, 52.85]], [[237.19, 48.06], [229.44, 46.08]], [[166.35, 18.24], [158.58, 16.31]], [[192.64, 36.85], [184.87, 34.92]], [[131.05, 21.56], [123.45, 19.74]], [[97.29, 13.56], [89.5, 11.71]], [[-93.95, 371.59], [-95.32, 379.47]], [[-94.8, 445.68], [-96.01, 453.58]], [[-125.02, 559.9], [-126.38, 567.79]], [[-142.08, 659.32], [-143.44, 667.2]], [[-138.99, 710.58], [-140.34, 718.46]], [[-155.92, 806.71], [-157.42, 814.57]], [[-172.98, 902.12], [-174.25, 910.02]], [[-192.89, 977.5], [-191.64, 969.6]], [[-47.81, 138.85], [-49.43, 146.69]], [[-60.88, 202.97], [-62.45, 210.81]], [[-74.52, 271.21], [-76.06, 279.06]], [[-76.09, 340.68], [-77.61, 348.53]], [[-43.5, 863.45], [-36.67, 859.28]], [[-17.99, 848.85], [-11.35, 844.39]], [[117.16, 753.58], [120.89, 746.51]], [[172.7, 648.35], [176.62, 641.38]], [[320.01, 317.73], [327.89, 319.09]], [[419.79, 220.98], [421.42, 213.15]], [[452.58, 124.13], [455.73, 116.77]], [[267.98, 358.36], [270.21, 350.68]], [[198.16, 564.45], [200.87, 556.92]], [[248.64, 450.02], [250.97, 442.37]], [[262.17, 375.04], [264.88, 367.52]], [[-79.07, 897.63], [-72.15, 893.63]], [[-97.06, 365.03], [-104.68, 362.57]], [[-192.23, 334.31], [-199.84, 331.85]], [[-287.39, 303.58], [-295.0, 301.12]], [[-382.55, 272.85], [-390.17, 270.4]], [[-155.08, 349.45], [-162.7, 346.99]], [[-250.25, 318.73], [-257.86, 316.27]], [[-345.41, 288.0], [-353.02, 285.54]], [[-505.56, 660.66], [-497.74, 662.37]], [[-393.54, 686.6], [-385.63, 687.81]], [[-346.21, 694.15], [-339.81, 695.21]], [[-230.42, 713.93], [-222.54, 715.3]], [[-278.19, 696.77], [-270.31, 698.14]]]
+pavements.push([[328,-380],[323,-386]],[[334,-385],[329,-391]],[[-93.7,355],[-91.7,345]],[[-102,360],[-113,356.5]])
 const walkerNames=['Mang Udin','Teh Rina','Kang Dani','Bi Iis','Kang Dede','Teh Sari']
 for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-429,259]]].entries()){
- for(let j=0;j<12;j++){
+ for(let j=0;j<(ix===4?pavements.length-48:12);j++){
   let curve=routeCurve(pavements[ix*12+j]),len=curve.getLength()
   let m=new T.Group;scene.add(m)
   let idx=(j+ix)%6,col=[0x365982,0xad5c57,0x547852,0x79395c,0xd99434,0x447478][idx]
   let limbs=[]
+  const shadow=new T.Mesh(new T.PlaneGeometry(.78,.54),shade7.material)
+  shadow.rotation.x=-1.571;shadow.position.y=.022;m.add(shadow)
+  ball(m,col,.201,.144,.135,0,1.28,0)
+  ball(m,skin,.064,.11,.066,0,1.396,0)
+  ball(m,skin,.025,.033,.033,0,1.481,-.167)
+  for(let k of [-1,1]){
+   ball(m,skin,.027,.046,.027,.116*k,1.48,-.046)
+   rod(m,[k*.031,1.55,-.164],[k*.072,1.552,-.14],.009,0x362726)
+  }
   for(let s of [-1,1]){
    let leg=new T.Group;leg.position.set(s*.094,.826,0);m.add(leg)
-   rod(leg,[0,0,0],[0,-.714,0],.083,0x2a394b);ball(leg,0x22282d,.081,.069,.137,0,-.76,-.042)
+   obj(leg,new T.CylinderGeometry(.093,.081,.369,14),0x263648,0,-.18,-.018)
+   ball(leg,0x263648,.083,.09,.083,0,-.373,-.018)
+   obj(leg,new T.CylinderGeometry(.081,.057,.351,14),0x283747,0,-.55,-.008)
+   ball(leg,0x22282d,.081,.069,.137,0,-.76,-.042)
    let arm=new T.Group;arm.position.set(s*.209,1.325,0);m.add(arm)
-   rod(arm,[0,0,0],[s*.045,-.478,-.045],.066,col);ball(arm,skin,.061,.08,.06,s*.045,-.51,-.051)
+   ball(arm,col,.079,.092,.081,0,-.023,0)
+   rod(arm,[0,0,0],[s*.039,-.249,.027],.068,col)
+   rod(arm,[s*.039,-.237,.027],[s*.045,-.468,-.061],.048,skin)
+   ball(arm,skin,.061,.08,.06,s*.045,-.51,-.051)
    limbs.push({leg,arm,s})
   }
-  obj(m,new T.CylinderGeometry(.183,.207,.62,12),col,0,1.072,0)
+  obj(m,new T.LatheGeometry([[.194,0],[.201,.087],[.162,.251],[.197,.48],[.192,.561],[.082,.618]].map(([w,y])=>new T.Vector2(w,y)),24),col,0,.78,0).scale.z=.76
+  if(idx%3===0){
+   rod(m,[-.145,1.341,.049],[.159,.893,.12],.02,0x36291e)
+   ball(m,0x66472e,.133,.13,.068,.105,.9,.107)
+  }
   ball(m,idx%2?col:0x292125,.15,idx%2?.24:.144,.151,0,1.548,.025)
   ball(m,skin,.123,.149,.121,0,1.495,-.058)
   for(let side of [-1,1])ball(m,0x2b2624,.012,.012,.013,side*.046,1.519,-.169)
@@ -595,6 +710,31 @@ for(const [name,w,path] of roads){
 }
 floorPoly([[318,-401],[345,-412],[376,-374],[350,-356],[321,-379]],-.073,0xbcbaba)
 floorPoly([[-116,344],[-57,347],[-72,397],[-128,381]],-.079,0xbca997)
+// Combine static trim into one draw call across both districts.
+// Visual markings and storm drains only. Preserve the navigation graph and road widths.
+for(const [n,w,path] of roads){
+ if(!/Stasion|Tarumanagara|Zaenal Mustofa|Otto Iskandardinata|Jalan Empang/.test(n))continue
+ for(let i=1;i<path.length;i++){
+  let a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+  if(len<6)continue
+  const at=(t,l)=>[a[0]+(t*dx-l*dz)/len,a[1]+(t*dz+l*dx)/len]
+  for(let side of [-1,1]){
+   let edge=side*(w*.5+.18)
+   ribbon(at(2,edge),at(len-2,edge),.27,-.013,0x625d55)
+   for(let j=4;j<len-2;j+=9){
+    ribbon(at(j,edge),at(j+.78,edge),.31,.011,0x20232a)
+    for(let k=0;k<10;k++)ribbon(at(j+k*.08,edge-.15),at(j+k*.08,edge+.15),.029,.021,0x888783)
+   }
+   if(w<7)ribbon(at(2.6,side*(w*.5-.16)),at(len-2.6,side*(w*.5-.16)),.088,.014,0xe6dfc9)
+  }
+  if(w>=8)for(let j=5;j<len-6;j+=6)ribbon(at(j,0),at(j+2.8,0),.107,.021,0xf2c560)
+ }
+}
+for(let [cx,cz,a,w] of [[-85.25,357,.192,10],[326.8,-374.8,-.745,5]]){
+ let c=Math.cos(a),s=Math.sin(a)
+ for(let t=-w/2+.5;t<w/2-.22;t+=.74)
+  ribbon([cx+t*c-1.15*s,cz+t*s+1.15*c],[cx+t*c+1.15*s,cz+t*s-1.15*c],.38,.023,0xe2ddd1)
+}
 const trims=[]
 function frontage(x,z,angle){
  const c=Math.cos(angle),s=Math.sin(angle)
@@ -614,8 +754,8 @@ function frontage(x,z,angle){
  add(6,3.81,3.35,37,.32,.14,0xf8ebd5)
  add(6,3.66,3.36,37,.09,.16,0xe3803d)
  const fence=frontage(340,-378,-.836)
- for(let u=-12;u<1;u+=.22)fence(u,.69,0,.035,1.26,.04,0x354548)
- for(let y of [.28,1.14])fence(-5.5,y,0,13,.062,.082,0x323b40)
+ for(let u=-12;u<1;u+=.22)fence(u,.69,0,.035,1.26,.04,0x284c3f)
+ for(let y of [.28,1.14])fence(-5.5,y,0,13,.062,.082,0x264439)
  for(let u=-12;u<=1;u+=3.25)fence(u,.72,0,.28,1.46,.29,0xd5cabc)
  for(let i=0;i<7;i++)fence(-11+1.75*i,.024,1.9,1.12,.02,.1,0xe8e2cd)
 }
@@ -653,6 +793,99 @@ for(let [x,z,angle,len] of [[340,-378,-.836,22],[-103,358.9,-.312,26],[-113,355.
   add(u*len,7.92-(.68+.14*k)*(1-4*u*u),k*.36,len/40+.03,.04,.035,0x20242a)
  }
 }
+// Stasion: white entrance portico, stepped roof, iron perimeter and shaded vendors.
+{
+ const hall=frontage(347.5,-399.7,-.878)
+ hall(0,3.37,1.36,14,6.58,2.4,0xf1f1e8)
+ hall(0,2,2.62,7.2,3.9,.18,0x222b32)
+ for(let i=-3;i<=3;i++)hall(i,1.88,2.8,.08,3.75,.12,0x69402b)
+ for(let u of [-5.9,-3.8,3.8,5.9]){
+  hall(u,2.23,4.7,.44,4.46,.44,0xece9db)
+  hall(u,.46,4.7,.53,.92,.53,0x534e46)
+ }
+ hall(0,4.36,3.9,13.9,.22,3.8,0x5b6768)
+ hall(0,5.32,3,13.4,1.8,1.4,0xe4e0d7)
+ for(let i=0;i<14;i++)hall(0,6.26+i*.092,1.5,15-i*.57,.105,6.1-i*.32,0xa4b1b1)
+ for(let i=0;i<3;i++){
+  hall(0,7.65+i*.48,1,4.6-i*.56,.42,2.1,0x45565b)
+  hall(0,7.88+i*.48,1,5.3-i*.56,.095,2.6,0x233039)
+ }
+ const f=frontage(340,-378,-.836)
+ f(-5.5,.14,0,13,.28,.34,0xcacbc1)
+ for(let j=-12;j<=1;j+=.44)f(j,1.34,0,.078,.085,.078,0xc9a456)
+ for(let j=0;j<3;j++){
+  let a=frontage(320+j*2.75,-385+j*2.64,-.82)
+  a(0,1.55,0,2.7,3,2.2,0xb08b5b)
+  a(0,1.48,1.12,2.38,1.88,.1,0x302a26)
+  for(let k=0;k<9;k++)a(0,2.58-k*.068,1.1+k*.14,2.71,.106,.18,[0x2c609d,0xc75224,0x286755][j])
+ }
+}
+for(const [x,z,h] of [[343,-378,4],[333,-386,5.2],[352,-370,4],[316,-397,4],[314,-381,4.5],[-90,334,3],[-83,315,3.4]])
+ frontage(x,z,0)(0,h/2,0,.21,h,.24,0x564534)
+// HZ: curved shop corners, adjoining storefronts and planted pedestrian entry.
+for(let i=0;i<5;i++){
+ const a=1.78+i*.24
+ const x=-100+4*Math.sin(a),z=375+4*Math.cos(a)
+ const bay=frontage(x,z,a)
+ bay(0,5,-.88,1.25,10,1.86,0xd1c7b7)
+ bay(0,1.44,.13,1,2.6,.1,0x25303a)
+ bay(0,5.3,.13,1,4.4,.11,0x477498)
+ bay(0,3,.26,1.25,.24,.54,0x404955)
+ bay(0,8.4,.15,1,1.35,.12,0x5b6c74)
+ bay(0,9.83,.2,1.2,.32,.48,0x93483a)
+}
+arcade(-95.9,352.6,1.38,4,0xb35a45)
+arcade(-93,337.1,1.38,5,0x947135)
+arcade(-90,321.5,1.38,5,0x344549)
+arcade(-77.4,344,-1.76,6,0x345781)
+for(let i=0;i<4;i++){
+ let b=frontage(-96.9+i*.63,359-i*.83,.92)
+ b(0,4.9,-1,1.42,9.8,2.1,0xcac6b7)
+ b(0,1.54,.1,1.16,2.62,.14,0x372e29)
+ b(0,5.25,.15,1.16,3,.16,0x4b5a65)
+ b(-.56,5.25,.31,.17,3.44,.23,0xa83f32)
+ b(0,7,.31,1.25,.22,.24,0xa83f32)
+}
+for(let j=0;j<3;j++){
+ let a=frontage(-98-j*4.9,364.7-j*1.58,1.26)
+ a(0,.22,0,2.2,.44,1.08,0x928c81)
+ a(0,.49,0,2.32,.12,1.16,0xc3bdae)
+ a(0,.74,0,1.97,.42,.78,0x426334)
+}
+// Projecting bays and shop displays at the corner, with frames in front of glazing.
+{
+ const mannequins=[0x984338,0xc99972,0x2d747d,0xe6d4c6,0x3e526b]
+ for(let i=0;i<5;i++){
+  let a=1.78+i*.24,X=-100+4*Math.sin(a),Z=375+4*Math.cos(a)
+  let bay=frontage(X,Z,a)
+  for(let y of [.19,2.54,2.72,3.28,7.35,9.44])bay(0,y,.28,1.16,.066,.42,0xddd3be)
+  for(let j of [-1,1])bay(.49*j,1.41,.33,.048,2.48,.17,0xb2a898)
+  let torso=new T.Group;torso.position.set(X+.36*Math.sin(a),.18,Z+.36*Math.cos(a));torso.rotation.y=a;city.add(torso)
+  let color=mannequins[i]
+  obj(torso,new T.LatheGeometry([[.31,.07],[.24,.53],[.13,.89],[.16,1.17],[.21,1.32],[.084,1.39]].map(([r,y])=>new T.Vector2(r,y)),24),color,0,0,0)
+  ball(torso,0xe1cbab,.105,.147,.109,0,1.54,0)
+  for(let k of [-1,1])rod(torso,[k*.16,1.3,0],[k*.24,.83,0],.056,color)
+ }
+}
+for(const [X,Z,A,count] of [[-95.9,352.6,1.38,4],[-93,337.1,1.38,5],[-90,321.5,1.38,5],[-77.4,344,-1.76,6],[-105.6,371.6,2.83,5],[-103.8,356.95,-.312,5]]){
+ const box=frontage(X,Z,A)
+ for(let i=0;i<count;i++){
+  let u=(i-(count-1)*.5)*3.2
+  for(let y of [4.77,7.92]){
+   if((i+Math.floor(X))%3===0){
+    for(let j=0;j<13;j++)box(u,y+.91-j*.096,.16,2.76,.046,.115,0x9a9a88)
+   }
+   box(u,y+.89,.34,3.17,.14,.91,0xf0e1bf)
+   box(u,y-.36,.61,3.16,.055,.065,0x293438)
+   for(let j=-7;j<=7;j++)box(u+j*.21,y-.79,.61,.024,.87,.029,0x313c3f)
+   box(u,y-1.2,.41,3.2,.125,.85,0xb2a18a)
+  }
+  if(i%2){
+   box(u+.82,6.19,.39,.82,.53,.48,0xccc8b9)
+   for(let j=0;j<7;j++)box(u+.82,6.02+j*.052,.645,.67,.027,.031,0x49504c)
+  }
+ }
+}
 const trimMesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),trims.length)
 trims.forEach(([x,y,z,a,w,h,d,color],i)=>{
  dummy.position.set(x,y,z);dummy.rotation.set(0,a,0);dummy.scale.set(w,h,d);dummy.updateMatrix()
@@ -670,13 +903,22 @@ function plaque(name,x,y,z,w,angle=0,bg='#0b564b'){
  m.position.set(x,y,z);m.rotation.y=angle;city.add(m)
  let rear=m.clone();rear.rotation.y+=Math.PI;city.add(rear)
 }
-for(let [n,x,z,w,h,angle] of [['STASIUN TASIKMALAYA',345.4,-396.78,13,5,-.878],['MASJID AGUNG',-45,7,15,6,1.16],['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
+for(let [n,x,z,w,h,angle] of [['MASJID AGUNG',-45,7,15,6,1.16],['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
  plaque(n,x,h,z,w,angle,'#183345')
  for(let s of [-1,1]){let a=x+s*w*.39*Math.cos(angle),b=z-s*w*.39*Math.sin(angle);rod(city,[a,0,b],[a,h,b],.118,0x424745)}
 }
+// Double facing street plate with an offset bracket beyond the travel lane.
+rod(city,[330,0,-389],[330,3.56,-389],.053,0x33474a)
+rod(city,[330,3.44,-389],[329.1,3.44,-388.17],.039,0x33474a)
+plaque('Jl. Stasiun',329.1,3.11,-388.17,4.35,.75)
+plaque('Tasikmalaya',344.57,5.26,-397.27,8.1,-.878,'#485355')
+plaque('STASIUN TASIKMALAYA',336.05,.89,-381.87,8.8,-.836,'#204238')
+plaque('PESONA TEXTILE',-96.66,5.35,372.08,4.6,2.29,'#23588a')
+plaque('TOKO MAS  ABC',-95.42,3.28,358.65,4.34,.92,'#92442e')
+plaque('Asia',-91.7,10.46,337,5,1.38,'#91332c')
 plaque('KAIN  •  BATIK  •  BORDIR',-103.98,3.54,357.48,5,-.312,'#802d29')
 plaque('TOKO SANDANG',-105.43,3.54,371.07,5,2.83,'#184349')
-for(let [n,a,b,angle] of [['Jl. HZ Mustofa',1,19,-.55],['Jl. Otista',56,4,1.32],['Jl. Cihideung',-98,371,1.25],['Jl. Stasion',338,-379,.76],['Wilujeng sumping',349,52,1.48],['Alun-Alun',444,84,1.37],['Ati-ati • Sakola',297,49,1.33]]){
+for(let [n,a,b,angle] of [['Jl. HZ Mustofa',1,19,-.55],['Jl. Otista',56,4,1.32],['Jl. Cihideung',-98,371,1.25],['Wilujeng sumping',349,52,1.48],['Alun-Alun',444,84,1.37],['Ati-ati • Sakola',297,49,1.33]]){
  rod(city,[a,0,b],[a,3.1,b],.048,0x394346);plaque(n,a,3.15,b,3.25,angle)
 }
 const marketArea=sitesOSM.find(([n])=>n.includes('Cikurubuk'))[1]
@@ -722,10 +964,10 @@ function atmosphere(dt){
  surface.visible=shore.visible=nearLake||d>1900&&!mode
 
  wet=period===2;night=period>=3
- let tint=[0xffdfbc,0xfff6e3,0xc3d7ef,0xff9859,0x98b5ed][period]
- sunLight.color.setHex(tint);sunLight.intensity=[2.1,2.75,.56,1.37,.23][period]
+ let tint=[0xffdfbc,0xfff6e3,0xc3d7ef,0xffaf74,0x98b5ed][period]
+ sunLight.color.setHex(tint);sunLight.intensity=[2.1,2.75,.56,2.05,.23][period]
  hemi.intensity=[2,2.2,1.77,1.16,.64][period]
- skyTint.value.set(...[[1,.95,.88],[1,1,1],[.52,.61,.68],[.95,.49,.35],[.07,.11,.22]][period])
+ skyTint.value.set(...[[1,.95,.88],[1,1,1],[.52,.61,.68],[1,.74,.58],[.07,.11,.22]][period])
  wetValue.value=+wet;afterDark.value=+night
  nightLamps.visible=night||wet;beam.intensity=lit&&mode&&(wet||night)?92:0
  flashes.forEach((m,j)=>m.visible=blink===(j?1:-1)&&clock%1<.5)
@@ -736,11 +978,21 @@ function atmosphere(dt){
  vapor.visible=engine&&mode&&speed<6
  for(let j=0;j<22;j++){let v=(clock+j*.107)%1;smokePos.set([.165+.06*Math.sin(j+clock*2)*v,.37+.23*v*v,.86+.68*v],j*3)}
  smokeGeo.attributes.position.needsUpdate=true
+ tail7.material.color.setHex(brake?0xff4324:lit?0xef1820:0x811220)
+ dust7.visible=mode&&!wet&&!fallen&&speed>3&&view!==1
+ if(dust7.visible){
+  dust7.material.opacity=.063*Math.min(1,speed/11)
+  for(let i=0;i<28;i++){
+   let u=(clock*1.57+i*.38197)%1
+   grit7.set([Math.sin(i*31.7)*(.06+u*.37),.09+u*(.18+.09*Math.cos(i)),.62+u*speed*.138],3*i)
+  }
+  dust7.geometry.attributes.position.needsUpdate=true
+ }
  let phase=clock*.008+period*.7,center=mode?bike.position:cam.position
  if(mode||follow>=0||d<240){
   let xx=mode?center.x:follow>=0?traffic[follow].van.position.x:x,zz=mode?center.z:follow>=0?traffic[follow].van.position.z:z
-  sunLight.position.set(xx+168*Math.cos(phase),period===3?48:155,zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
-  r.shadowMap.needsUpdate=filmFrame%5===0||dirty
+  sunLight.position.set(xx+168*Math.cos(phase),period===3?58:period===0?107:155,zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
+  r.shadowMap.needsUpdate=r.shadowMap.needsUpdate||filmFrame%(mode&&speed>2?2:5)===0||dirty
  }
  if(wet&&(filmFrame%4===0||!waterRT.userDataReady)){
   waterRT.userDataReady=true;waterCam.copy(cam);waterCam.position.y*=-1
@@ -752,7 +1004,7 @@ function atmosphere(dt){
 }
 
 const coaches=[]
-function coach(title,base,stripe,accent,route,offset){
+function coach(title,base,stripe,accent,route,offset,listed=true){
  const van=new T.Group(),curve=routeCurve(route);scene.add(van)
  const panel=(x,y,z,w,h,d,col)=>obj(van,new T.BoxGeometry(w,h,d),col,x,y,z)
  const rounded=(w,h,len,y,color,r)=>{
@@ -804,12 +1056,23 @@ function coach(title,base,stripe,accent,route,offset){
  van.traverse(m=>{if(m.isMesh)m.castShadow=true})
 
  let v={van,bus:true,private:true,curve,len:curve.getLength(),offset,lane:2.07,road:title,honk:0,pass:0}
- coaches.push(traffic.length);traffic.push(v)
+ if(listed)coaches.push(traffic.length)
+ traffic.push(v)
 }
 coach('BUDIMAN',0xbac1c7,0x243d68,0xe2952f,specs[0][3],.22)
 coach('PRIMAJASA',0xf7f6eb,0xb61723,0x952533,specs[3][3],.67)
 coach('DOA IBU',0x1851aa,0xffc432,0xf9f0c9,specs[4][3].slice(-25),.45)
 for(let ix of coaches)$('sel').add(new Option('Bus '+traffic[ix].road))
+// Local traffic follows the existing Stasion approach. Keep the coach on the main corridor.
+{
+ const approach=routeCurve([[251.8,-469.25],[260.09,-470.06],[264.16,-466.31],[270.16,-460.35],[323.46,-392.56],[332.63,-381.12],[342.98,-370.02],[489.94,-203.92]])
+ for(const [moto,offset] of [[true,.284],[false,.23],[true,.13]]){
+  let van=moto?skutik(T,true,true):sedan(0xbbc4ce)
+  scene.add(van);traffic.push({van,curve:approach,len:approach.getLength(),moto,offset,private:true,lane:1})
+ }
+
+ coach('BUDIMAN',0xbac1c7,0x243d68,0xe2952f,specs[0][3],.73,false)
+}
 let parade=routeCurve(specs[3][3])
 for(let j=0;j<6;j++){
  const van=skutik(T,true,true);scene.add(van)
@@ -817,8 +1080,9 @@ for(let j=0;j<6;j++){
  traffic.push({van,curve:parade,len:parade.getLength(),offset:.42+j*5/parade.getLength(),private:true,moto:true,lane:j%2?2.83:1.31,convoy:true})
 }
 $('sel').add(new Option('Konvoi • Sagara'))
+$('sel').add(new Option('HZ Mustofa • Utara','hz7'))
 const carts=[]
-for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[332,-388,'KOPI'],[-34,75,'CILOK'],[342,43,'BASO']]){
+for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[326,-382,'KOPI'],[328,-379,'CILOK'],[-108,365,'ES TEH'],[-34,75,'CILOK'],[342,43,'BASO']]){
  let m=new T.Group();city.add(m);m.position.set(x,0,z)
  obj(m,new T.BoxGeometry(1.68,.79,.85),0xb8773e,0,.73,0)
  for(let i of [-1,1]){
@@ -828,6 +1092,18 @@ for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[332,
  }
  for(let j=-3;j<=3;j++)obj(m,new T.BoxGeometry(.32,.094,1.32),j%2?0xa52832:0xfcdfb0,j*.31,2,0).rotation.x=.14
  plaque(n,x,.81,z+.46,1.48,0,'#83292a');carts.push(m)
+}
+for(let [x,z,color] of [[338,-398,0x282c31],[351,-385,0xe6e4d9],[352.9,-382.7,0x888d97]]){
+ const car=sedan(color)
+ car.position.set(x,.01,z);car.rotation.y=-.87;city.add(car)
+}
+for(let [x,z,a] of [[339,-382,-.86],[353,-373,-.86],[-79,351,1.76]]){
+ for(let i=0;i<3;i++){
+  const parked=skutik(T,false,true)
+  parked.rotation.set(0,a+.3,.13)
+  parked.position.set(x+i*1.08*Math.cos(a),.07,z-i*1.08*Math.sin(a))
+  city.add(parked)
+ }
 }
 for(let j=0;j<5;j++){let park=skutik(T,false,true);park.rotation.set(0,.87,.16);park.position.set(-189-j*2,.08,341-j*.644);city.add(park)}
 for(let [x,z,angle] of [[-3169,-3822,.4],[-377,1946,.3]]){
@@ -913,9 +1189,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #sheet button{margin:4px 0}#sheet input{width:100%;padding:12px;font-size:18px}
 #cast p{line-height:1.5}#cast button{white-space:normal}
 body.riding aside{max-width:calc(100vw - 98px);padding:9px 12px;top:10px}body.riding h2{font-size:17px}body.riding small{letter-spacing:.3px}
-@media(max-width:540px){#dash{width:110px;height:110px}#cockpit{bottom:30px;font-size:11px;padding:6px;min-width:78px;left:49%}#cockpit em{font-size:10px}#extra{bottom:164px;left:24%}footer{font-size:8px}#actions{max-width:190px}#panel5 button{padding:9px 6px}}
+@media(max-width:540px){#dash{width:120px;height:120px}#cockpit{bottom:30px;font-size:11px;padding:6px;min-width:78px;left:49%}#cockpit em{font-size:10px}#extra{bottom:164px;left:24%}footer{font-size:8px}#actions{max-width:190px}#panel5 button{padding:9px 6px}}
 @media(max-height:500px){#dash{width:90px;height:90px;top:98px}#panel5{display:flex;top:9px;right:62px}#panel5 button{padding:7px;font-size:11px}#actions{max-width:180px}body.riding aside{max-width:35vw}#extra{bottom:114px;left:16%}#weather{top:143px}#startMotor{bottom:120px}}
-#gear5{background:transparent}
+#gear5{background:transparent;color:#ffcd60;font-size:15px}
+#cockpit strong{font:800 21px/1 Arial;color:#fff;font-variant-numeric:tabular-nums}
+#cockpit{background:#081922f5;border:1px solid #9cc9c877;color:#b5dce2}
 #ride #give{bottom:105px}
 @media(max-width:630px){
  #cockpit{left:10px;transform:none;bottom:105px;pointer-events:none}
@@ -925,6 +1203,40 @@ body.riding aside{max-width:calc(100vw - 98px);padding:9px 12px;top:10px}body.ri
  #startMotor{bottom:273px}
 }
 body.riding:has(#give:not([hidden])) #cockpit{visibility:hidden}
+#wide7{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+ body:not(.riding) #wide7{display:block;position:fixed;bottom:99px;left:50%;transform:translateX(-50%);z-index:3;max-width:94vw;white-space:nowrap;background:#143b40;color:#abf8df}
+}
+@media (orientation:landscape) and (max-height:600px){
+ body{--edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--foot:max(25px,env(safe-area-inset-bottom))}
+ body.riding aside{left:var(--edge);top:7px;width:30vw;max-width:266px;padding:7px 9px;border-radius:12px;pointer-events:none}
+ body.riding aside :is(small,h2,#info){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.riding h2{font-size:14px;margin:2px 0}body.riding small{font-size:9px}
+ body.riding #info{font-size:11px}body.riding #bar{margin-top:4px}
+ #panel5{display:flex;top:7px;right:calc(var(--edge) + 53px);gap:3px}
+ #panel5 button,#ride #exit{font-size:11px;min-height:36px;padding:5px 7px}
+ #ride #exit{top:7px;right:var(--edge)}
+ #dash{left:var(--edge);top:81px;width:clamp(78px,28vh,129px);height:auto;pointer-events:none}
+ #wheel{left:var(--edge);bottom:var(--foot);gap:6px}
+ #wheel button,#ride #gas,#ride #brake{height:clamp(50px,16vh,74px);border-radius:17px}
+ #wheel button{width:clamp(49px,8vw,76px)}
+ #ride #gas,#ride #brake{width:clamp(60px,10vw,92px)!important;bottom:var(--foot);font-size:15px}
+ #ride #gas{right:var(--edge)}#ride #brake{right:calc(var(--edge) + clamp(60px,10vw,92px) + 7px)}
+ #actions{bottom:calc(var(--foot) + clamp(50px,16vh,74px) + 7px);right:var(--edge);display:grid;grid-template-columns:repeat(4,1fr);width:clamp(203px,28vw,265px);max-width:none}
+ #actions button{font-size:11px;padding:2px;min-height:clamp(30px,9vh,40px)}
+ #actions :is(#down5,#up5){font-size:19px}
+ #cockpit{left:62%;transform:translateX(-50%);bottom:var(--foot);padding:5px 12px;min-width:104px;pointer-events:none;font-size:12px}
+ #extra{left:var(--edge);transform:none;bottom:calc(var(--foot) + clamp(50px,16vh,74px) + 7px)}
+ #ride #give,#startMotor{bottom:var(--foot);left:50%;transform:translateX(-50%);z-index:6}
+ body.riding:has(#startMotor:not([hidden])) #cockpit{visibility:hidden}
+ footer{font-size:9px;line-height:19px}
+}
+@media (orientation:landscape) and (max-width:665px){
+ #panel5 button{font-size:10px;padding:4px}
+ #actions{width:184px}#actions button{font-size:10px}
+ #cockpit{left:60%;padding:4px;min-width:80px}
+}
+
 
 </style>`)
 document.body.insertAdjacentHTML('beforeend',`
@@ -1242,11 +1554,11 @@ function drive(dt){
  const dest=target.position
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
  navigation(p,seg,dest)
- let bob=Math.sin(odometer*2.4)*speed*.0017
+ let bob=Math.sin(odometer*2.4)*speed*.00097+Math.sin(clock*18)*clamp((speed-6)/10,0,1)*.012
  bike.visible=view!==1||fallen
- let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.56,0,.86],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
+ let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
- cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+bob
+ cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+bob;cam.position.addScaledVector(side,Math.sin(clock*7.5)*clamp((speed-7)/10,0,1)*.014)
  cam.lookAt(p.x+dir.x*3.6,look,p.z+dir.z*3.6);cam.near=.05;cam.far=1700
  $('cap').textContent='DADANG · '+(stage+1)+'/3 · '+gpsText
  $('prog').style.width=clamp(100*(1-remaining/total),0,100)+'%'
@@ -1254,7 +1566,7 @@ function drive(dt){
  let n=contract?.index===8?'Sprint fiktif · '+Math.max(0,Math.ceil(195-timer+started))+' dtk':seg?.name||'Gang lingkungan'
  $('title').textContent=contract?contract.name:ready?people[stage][0]:'Antar ke '+names[stage]
  $('info').textContent=clock<until?warning:ready?'Tekan '+(contract?'Serahkan':'Ngobrol'):L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
- $('cockpit').innerHTML=Math.round(speed*3.6)+' km/j · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
+ $('cockpit').innerHTML='<strong>'+Math.round(speed*3.6)+'</strong> km/h · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent=contract?'Serahkan':'Ngobrol'
  target.visible=!ready
  for(let [id,on] of [['gas',gas],['brake',brake],['clutch',clutch],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
@@ -1292,7 +1604,33 @@ jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){$('visor').hidden=true;if(v){audioStart();if(sound)music.play().catch(()=>{})}else{music.pause();save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
 if(v){stage=timer=bonus=0;leg()}else{$('cap').textContent='TASIKMALAYA　 /　 1 : 1';jump()}}
-$('start').onclick=()=>run(true);$('exit').onclick=()=>run(false)
+const wide7=document.createElement('button')
+wide7.id='wide7';wide7.textContent='⤢  Main dalam landscape'
+document.body.append(wide7)
+let ownsScreen=false
+async function landscape7(){
+ if(!matchMedia('(pointer:coarse)').matches||document.fullscreenElement)return
+ try{
+  if(!document.fullscreenElement&&document.fullscreenEnabled){
+   await document.documentElement.requestFullscreen()
+   ownsScreen=true
+  }
+  if(document.fullscreenElement&&screen.orientation?.lock)await screen.orientation.lock('landscape')
+ }catch{}
+ if(innerHeight>innerWidth)wide7.textContent='Putar HP ke samping untuk landscape'
+}
+wide7.onclick=landscape7
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement)ownsScreen=false
+ release();resize()
+})
+window.addEventListener('orientationchange',release)
+$('start').onclick=()=>{landscape7();run(true)}
+$('exit').onclick=()=>{
+ run(false)
+ if(ownsScreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+}
+
 function deliver(){if(done){run(true);return}if(remaining>=4||speed>.25||fallen)return;let fare=(damage?6000:12000)+((stage===1&&rice)||(stage===2&&thread)?5000:0);account.money+=fare;account.stars=(account.stars*account.jobs+(damage?2:5))/(account.jobs+1);account.jobs++;account.streak=damage?0:account.streak+1;if(damage)account.complaints++;save();bonus+=fare;if(stage<2){stage++;leg();return}
 done=true;$('controls5').hidden=true;$('gas').hidden=$('brake').hidden=true;$('greet').hidden=$('assist').hidden=true;$('cap').textContent='3 / 3　 •　 SELESAI';$('title').textContent='Rp'+bonus.toLocaleString('id-ID')+' uang game';$('info').textContent='Semua paket terkirim dalam '+Math.round(timer)+' detik';$('give').textContent='Ulangi';$('prog').style.width='100%'}
 $('give').onclick=meet
