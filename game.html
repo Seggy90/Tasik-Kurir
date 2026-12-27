@@ -1,10 +1,38 @@
-<!doctype html><html lang=id><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Tasik • Kurir Kota</title>
+<!doctype html><html lang=id><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Tasik Kurir • Warga Kota</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#203e44;color:white;font:14px Arial,sans-serif;overflow:hidden}canvas{display:block}aside,nav,#tools,footer{position:fixed;z-index:1}aside,nav,button,select{background:#102831ef;border:1px solid #ffffff32;border-radius:16px;padding:12px 16px;box-shadow:0 5px 20px #09212630}aside{top:14px;left:14px;max-width:calc(100% - 84px)}small{font:bold 10px Arial,sans-serif;letter-spacing:2px;color:#89e3c9}h2{font-size:21px;margin:3px 0}#info{font-size:12px;color:#e3eeeb}nav{bottom:30px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px;display:flex;gap:6px}button,select{font:bold 14px Arial,sans-serif;color:white;cursor:pointer;border-radius:11px;padding:12px;max-width:45vw}select{height:44px;padding:0 8px}button:active,.on{background:#337e7b}#tools{right:12px;top:15px;display:grid;gap:5px}#tools button{width:46px;font-size:18px}b,button.go{color:#102831;background:#ffcf69}footer{bottom:0;width:100%;text-align:center;background:#142c38cb;font:10px/21px Arial,sans-serif}a{color:white}[hidden]{display:none!important}#gas,#brake{width:24vw;max-width:150px;height:62px}#gas{background:#7be7c6;color:#13362a}#gas.on{background:#ffe7a7}#bar{height:4px;background:#ffffff38;margin-top:9px}#prog{background:#ffcf69;height:100%}
+#chat{position:fixed;z-index:3;top:120px;left:14px;font-size:13px;color:#95f0cf}
+#phone{z-index:10;position:fixed;inset:0;background:rgba(5,15,21,.64);display:grid;place-items:center;backdrop-filter:blur(6px);touch-action:pan-y}
+#phone *{touch-action:pan-y}#sheet{width:min(92vw,410px);max-height:95dvh;overflow:auto;background:#11272f;border-radius:22px;box-shadow:0 20px 80px #0007;border:1px solid #ffffff33;padding:0 18px 17px}
+#phone button{max-width:none;box-shadow:none}#closeTalk{padding:2px 10px;font-size:22px;background:transparent}#repeat{padding:10px;font-size:12px;color:#acebd8}
+.top,.profile,.contact{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}
+#portrait,.avatar{background-image:url(faces.jpg);background-size:201% 201%;background-repeat:no-repeat}
+#portrait{height:min(36vh,325px);aspect-ratio:1;margin:auto;border-radius:13px}
+.avatar{width:64px;height:64px;border-radius:12px;flex:none}
+#cast button{width:100%;margin-top:7px;text-align:left;padding:9px;justify-content:flex-start;background:#1b3941}
+#cast button span{display:block}#phone em{font:13px/1.4 Arial;color:#bbd3d4;display:block;margin-top:3px}
+#su{font-size:17px;line-height:1.32;font-weight:600}#idn{color:#b2cacc;font-size:14px;line-height:1.35;margin:5px 0 12px}
+#choices{display:grid;gap:7px}#choices button{padding:11px 13px;white-space:normal;text-align:left;background:#22434b;color:white;font-size:14px}
+#choices button:first-child{background:#ffcc70;color:#14252d}#choices button:first-child em{color:#534022}
+#choices button:hover,#cast button:hover{outline:2px solid #7be7c6}#phone h2{margin:1px 0}#phone small{font-size:10px;letter-spacing:1.4px}
+@media(max-height:530px) and (orientation:landscape){#sheet{width:94vw}#portrait{float:left;height:64vh;margin-right:18px}#screen{min-height:65vh}.profile{padding:4px 0}#choices button{padding:6px}#cast{display:flex;gap:6px}#chat{top:12px;left:auto;right:78px}}
 </style>
 <aside><small id="cap">TASIKMALAYA　 /　 1 : 1</small><h2 id="title">Memuat pusat kota…</h2><div id="info">2 × 2 km</div><div id="bar" hidden><div id="prog"></div></div></aside>
 <div id="tools"><button id="plus">+</button><button id="minus">−</button><button id="north">N</button><button id="rot">↻</button></div>
 <nav id="menu"><select id="sel"><option>Masjid Agung</option><option>Alun-Alun</option><option>Stasiun</option><option>HZ × Cihideung</option><option>Seluruh peta</option><option>Angkot 01</option><option>Angkot 02</option><option>Angkot 03</option><option>Angkot 04</option><option>Angkot 05</option><option>Pos Polisi</option></select><button class="go" id="start">Misi kurir →</button></nav>
 <nav id="ride" hidden><button id="exit">Peta</button><button id="brake">REM</button><button id="gas">GAS</button><button class="go" id="give" hidden>Serahkan</button></nav>
+<button id="chat" hidden>☏　Hubungi warga</button>
+<section id="phone" hidden aria-label="Percakapan warga">
+ <div id="sheet">
+ <div class="top"><small id="context">TASIK KURIR</small><button id="closeTalk" aria-label="Tutup">×</button></div>
+ <div id="cast"></div>
+ <div id="screen" hidden>
+ <div id="portrait"></div>
+ <div class="profile"><div><small id="job"></small><h2 id="who"></h2></div><button id="repeat">▶ Dengar lagi</button></div>
+ <div id="su" lang="su"></div><div id="idn"></div>
+ <div id="choices"></div>
+ </div>
+ </div>
+</section>
 <footer><a href="./">Galeri</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL　/　Microsoft · CDLA 2.0</footer>
 <script src="three.js"></script><script src="game.js"></script></html>
