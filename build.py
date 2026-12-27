@@ -137,6 +137,8 @@ def mosque(x,y):
   t=tau*i/16
   post(a+cos(t)*3.7,b+sin(t)*3.7,.44,.95,.105,.04,0xe3f3ed,6)
 
+corridor=S.union_all([S.LineString([(a,b) for a,b,n in leg]) for leg in json.load(open('Tasik/Data/rute.json'))]+[l for k,n,w,l in R if 'Tentara Pelajar' in n]).buffer(31)
+S.prepare(corridor)
 data=[]
 for t,b in B:
  b=b.simplify(.19);p=coords(b);x,y=b.centroid.coords[0];key='Blok_%s_%s'%(int((x+1000)//250),int((y+1000)//250))
@@ -149,9 +151,15 @@ for t,b in B:
  roof=pick([0xba6046,0xc37250,0x9f503c,0x825045,0xbd7452,0x777e80,0x97503d,0xa58674])
  if mos:
   mosque(x,y);continue
+ detailed=S.intersects(corridor,b)
  wall(p,-.15,h,c)
+ if detailed:
+  for a0,d0 in edges(p):
+   aa,dd=[(xx+(xx-x)*.084,yy+(yy-y)*.084) for xx,yy in [a0,d0]]
+   quad(pt(a0,h),pt(d0,h),pt(dd,h),pt(aa,h),0x655446)
+   quad(pt(aa,h),pt(dd,h),pt(dd,h-.17),pt(aa,h-.17),0x7b4932)
  if len(p)==4 and b.area<460:
-  a,d,e,f=p
+  a,d,e,f=[(xx+(xx-x)*.084,yy+(yy-y)*.084) for xx,yy in p] if detailed else p
   if dist(a,d)<dist(d,e):a,d,e,f=d,e,f,a
   def peak(a,d):return ((a[0]+d[0]+x)*.333333,h+min(3,sqrt(b.area)*.17),(a[1]+d[1]+y)*.333333)
   u,v=peak(a,f),peak(d,e)
@@ -161,7 +169,7 @@ for t,b in B:
   if b.area>400:wall(p,h-.65,h+.18,0xcecbc1)
  for a,d in edges(p):
   L=dist(a,d)
-  if L<4 or (b.area<50 and hypot(x,y)>300):continue
+  if L<4 or (not detailed and b.area<50 and hypot(x,y)>300):continue
   def at(r,z,o=.045):
    dx=(d[0]-a[0])/L;dy=(d[1]-a[1])/L
    return (a[0]+dx*r-dy*o,z,a[1]+dy*r+dx*o)
@@ -169,13 +177,31 @@ for t,b in B:
   sign=-1 if b.exterior.is_ccw else 1
   for j in range(3 if mos else min(5,levels) if not st else 1):
    z=j*3.45+1
-   n=max(1,int(L/3.8)) if hypot(x,y)<360 or st else 1
+   n=max(1,int(L/3.8)) if detailed or hypot(x,y)<360 or st else 1
    for i in range(n):
     q=(i+.18)*L/n;r=(i+.82)*L/n
     quad(at(q,z,.06*sign),at(r,z,.06*sign),at(r,z+1.65,.06*sign),at(q,z+1.65,.06*sign),0x305458 if mos else 0x435969)
-    if abs(x)<180 and abs(y)<220:
+    if (detailed and j<2) or (abs(x)<180 and abs(y)<220):
      for u in (q,(q+r)/2,r):quad(at(u-.045,z,.118*sign),at(u+.045,z,.118*sign),at(u+.045,z+1.7,.118*sign),at(u-.045,z+1.7,.118*sign),0xeae7da)
      quad(at(q-.12,z,.28*sign),at(r+.12,z,.28*sign),at(r+.12,z-.155,.28*sign),at(q-.12,z-.155,.28*sign),0xddd5bc)
+  if detailed:
+   def front(q,r,z,H,off,col):quad(at(q,z,off*sign),at(r,z,off*sign),at(r,H,off*sign),at(q,H,off*sign),col)
+   trim=[0x27665f,0xb65138,0x88502f,0x385467,0xd68a2d][int(abs(x+y))%5]
+   front(0,L,.05,.38,.08,0x80756b)
+   front(0,L,h-.41,h-.16,.14,trim)
+   if L>4.6:
+    center=(int(L/3.8)//2+.5)*L/max(1,int(L/3.8))
+    front(center-1.05,center+1.05,.05,2.8,.145,0x443a31)
+    front(center-.88,center+.88,.18,2.64,.20,0x314b55)
+    front(center-.05,center+.05,.1,2.65,.29,0xe9e0ce)
+    front(center-.14,center+.14,1.16,1.26,.35,0xe9c270)
+    quad(at(0,3.21,.13*sign),at(L,3.21,.13*sign),at(L,2.88,1.25*sign),at(0,2.88,1.25*sign),trim)
+    front(0,L,2.65,2.89,1.25,trim)
+    front(0,L,2.67,2.73,1.3,0xffebc9)
+    for xx in [.14,L-.14]:front(xx-.092,xx+.092,.01,2.92,1.18,0xede0c8)
+    if levels>1:
+     quad(at(0,3.57,0),at(L,3.57,0),at(L,3.57,1.17*sign),at(0,3.57,1.17*sign),0xb2a99c)
+     front(0,L,3.33,3.59,1.16,0xe6dbc6);front(0,L,3.62,4.33,1.1,0x50727b);front(0,L,4.33,4.41,1.12,0x303e42)
   if (levels>1 or st) and hypot(x,y)<520:
    quad(at(0,3.3,0),at(L,3.3,0),at(L,3,sign*.85),at(0,3,sign*.85),pick([0xb84b36,0x367b78,0xd99d3e,0xe3dbc2]) if not mos else 0xdab865)
 json.dump(data,open('Tasik/Data/bangunan.json','w'),separators=(',',':'))
