@@ -11,12 +11,16 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         game = new WebView(this);
         game.setBackgroundColor(0xff102831);
-        game.setOnApplyWindowInsetsListener((v, i) -> {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(game);
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
             v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(),
                          i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
             return i;
+            }
         });
-        setContentView(game);
+        setContentView(root);
         WebSettings prefs = game.getSettings();
         prefs.setAllowFileAccess(false);
         prefs.setAllowContentAccess(false);
