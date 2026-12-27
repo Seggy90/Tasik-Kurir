@@ -225,7 +225,7 @@ cv.onpointermove=e=>{let a=pointers[e.pointerId];if(!a||mode||follow>=0)return;l
 if(b){let len=v=>Math.hypot(v.clientX-b.clientX,v.clientY-b.clientY);zoom((len(a)+1)/(len(e)+1))}
 else if(spin||e.shiftKey){yaw-=dx*.007;pitch=clamp(pitch+dy*.006,.12,1.5707)}
 else{x=clamp(x-(dx*Math.cos(yaw)+dy*Math.sin(yaw))*d/innerHeight,-4200,4470);z=clamp(z+(dx*Math.sin(yaw)-dy*Math.cos(yaw))*d/innerHeight,-4480,5160)}dirty=true}
-const bike=skutik(T,true,true);scene.add(bike);bike.visible=false
+const bike=skutik(T,true,true,true);scene.add(bike);bike.visible=false
 const people=[
  ['Teh Nining','Pedagang di Alun-Alun','Hatur nuhun, Mang. Ieu pesenan abdi.','Terima kasih, Mang. Ini pesanan saya.',0xa64948,0xf4c688],
  ['Kang Asep','Pengurus masjid','Mang Dadang, mangga calik heula.','Mang Dadang, silakan duduk dulu.',0x328781,0x202631],
@@ -669,7 +669,7 @@ function nose11(root,detail,main){
  if(!main)lamp9(root,0xffeed3,0,.71,-.874,.061,.022)
 }
 function skutik11(root,detail,main){
- nose11(root,detail,main)
+ if(!main)nose11(root,detail,main)
  for(const m of root.children){
   if(m.geometry?.type==='BufferGeometry'&&m.geometry.attributes.position.count>=72&&m.material.isMeshPhongMaterial){
    m.material=m.material.clone()
@@ -681,7 +681,7 @@ function skutik11(root,detail,main){
    m.material.specular.setRGB(.26,.24,.21);m.material.shininess=65
   }
  }
- for(let k of [-1,1]){
+ if(!main)for(let k of [-1,1]){
   stripe11(detail,k,0x292c35,[[.015,.183,.47,.008],[.15,.21,.452,.184],[.34,.217,.493,.176],[.565,.202,.593,.123],[.763,.15,.747,.024]])
   stripe11(detail,k,0xc21d32,[[.048,.201,.48,.001],[.226,.224,.507,.029],[.43,.219,.578,.048],[.561,.21,.633,.032],[.747,.167,.752,.003]])
   stripe11(detail,k,0xc2c5ca,[[.133,.218,.606,.001],[.35,.223,.636,.015],[.51,.215,.676,.019],[.735,.167,.762,.001]])
@@ -865,11 +865,6 @@ function trimMotor9(root,id,parked=false){
    spring.push([-.129+.028*Math.sin(a),.294+j*.0037,.632-j*.001+.024*Math.cos(a)])
   }
   seam10(detail,0xba2933,.005,spring)
-  for(const k of [-1,1]){
-   seam10(detail,0xc52a34,.006,[[k*.203,.595,.137],[k*.212,.658,.34],[k*.194,.712,.553],[k*.159,.762,.692]])
-   seam10(detail,0xb2b7be,.004,[[k*.185,.527,-.499],[k*.214,.668,-.568],[k*.197,.771,-.696]])
-   rod(detail,[k*.191,.317,.494],[k*.196,.354,.702],.012,0xd9d6cc)
-  }
   for(let j=0;j<3;j++)rod(detail,[.21,.297+j*.012,.514+j*.075],[.21,.31+j*.012,.564+j*.075],.009,0x2e3439)
  }
  if(!main&&!parked)rider10(root,root,coats9[id%8],false)
@@ -2301,7 +2296,7 @@ for(let m of [...bike.children]){
   m.material.reflectivity=.086
  }
 }
-const lens8=ball(bike,0xffefd8,.061,.022,.016,0,.711,-.874)
+const lens8=ball(bike,0xffefd8,.059,.023,.009,0,.711,-.883)
 lens8.material=new T.MeshBasicMaterial({color:0xfff6ca})
 for(let k of [-1,1]){
  const mirror=ball(bike,0xaab7c9,.066,.058,.016,k*.422,1.266,-.462)
@@ -2321,7 +2316,10 @@ bike.traverse(m=>{
  if(m.material?.isMeshPhongMaterial){
   m.material=m.material.clone()
   if(m.geometry.type==='TorusGeometry'&&m.geometry.parameters.radius<.21)rims.push(m)
-  if(m.geometry.type==='BufferGeometry'&&m.material.color.b<.27)paintParts.push(m)
+  if(m.parent.name==='BeAT'){
+   if(m.material.color.getHex(T.LinearSRGBColorSpace)===0x191b22){paintParts.push(m);finish11(m)}
+   if(m.name==='Sadel'){m.material.specular.setRGB(.035,.035,.037);m.material.shininess=8}
+  }else if(m.geometry.type==='BufferGeometry'&&m.material.color.b<.27)paintParts.push(m)
  }
 })
 let pickup=sedan(0xe4e7e5,'Rangga');bike.add(pickup)
