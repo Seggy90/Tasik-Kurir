@@ -297,12 +297,18 @@ let citizens=people.map(([who,job,su,id,c,hat],j)=>{
   rod(person,[k*.28,1,.06],[k*.15,.87,.24],.066,c)
   ball(person,hue,.067,.078,.067,k*.14,.86,.25)
  }
- obj(person,new T.CylinderGeometry(.206,.265,.64,12),c,0,1.01,0)
- if(j!==1){obj(person,new T.CylinderGeometry(.23,.315,.64,12),c,0,.46,0);ball(person,hat,.224,.31,.209,0,1.43,-.02)}
- else{obj(person,new T.CylinderGeometry(.158,.169,.125,14),hat,0,1.705,0);rod(person,[0,.79,.26],[0,1.31,.208],.014,0xccece0)}
- ball(person,hue,.158,.19,.155,0,1.51,.078)
- for(let i of [-1,1])ball(person,0x271e1b,.016,.02,.012,.062*i,1.54,.22)
- ball(person,0x733e32,.045,.009,.01,0,1.445,.224)
+ form10(person,c,[[.69,.251,.186,0],[.728,.248,.188,0],[.935,.185,.141,0],[1.161,.204,.165,.01],[1.271,.215,.146,0],[1.346,.102,.084,0]],24,.046)
+ ball(person,hue,.071,.094,.071,0,1.367,.014)
+ if(j!==1){
+  form10(person,c,[[.14,.299,.225,0],[.42,.272,.218,0],[.731,.218,.167,0],[.787,.19,.14,0]],26,.07)
+  form10(person,hat,[[1.153,.219,.169,0],[1.31,.211,.158,0],[1.417,.134,.116,-.008],[1.568,.129,.134,-.018],[1.645,.113,.137,.012],[1.722,.012,.014,.001]],30,.04)
+ }else{
+  form10(person,hat,[[1.592,.118,.126,.017],[1.613,.129,.132,.017],[1.726,.123,.128,.017],[1.733,.001,.001,.017]],32)
+  rod(person,[0,.79,.181],[0,1.31,.146],.008,0xccece0)
+ }
+ const portrait=new T.Group();person.add(portrait)
+ portrait.rotation.y=Math.PI;portrait.position.set(0,.018,.056)
+ face10(portrait,[1,3,5][j]);batch8(portrait)
  for(let k of [-1,1])rod(person,[0,2.12,0],[k*.17,2.32,0],.043,0xffcf50)
  return person
 })
@@ -443,9 +449,149 @@ function badge8(parent,label,w,h,y,z,background='#171d21',text='#f9f7df'){
  plate.position.set(0,y,z);if(z<0)plate.rotation.y=Math.PI
  parent.add(plate);return plate
 }
+// Rounded profiles in model space. Keep all original joint and vehicle transforms.
+function refine10(rows,steps=3){
+ const out=[]
+ for(let i=0;i<rows.length-1;i++){
+  const a=rows[Math.max(i-1,0)],b=rows[i],c=rows[i+1],d=rows[Math.min(i+2,rows.length-1)]
+  for(let j=0;j<steps;j++){
+   const t=j/steps
+   out.push(b.map((v,k)=>{
+    const delta=c[k]-v
+    const slope=x=>x*delta<=0?0:2*x*delta/(x+delta)
+    return v+delta*t*t*(3-2*t)+t*(1-t)*((1-t)*slope(v-a[k])-t*slope(d[k]-c[k]))
+   }))
+  }
+ }
+ return out.concat([rows[rows.length-1]])
+}
+function form10(parent,color,profile,n=20,fold=0){
+ const pos=[],ix=[],uv=[],rows=refine10(profile,2)
+ for(let j=0;j<rows.length;j++){
+  const [y,w,d,z,x=0]=rows[j]
+  for(let i=0;i<=n;i++){
+   const u=i/n,a=2*Math.PI*u,v=(y-profile[0][0])/(profile.at(-1)[0]-profile[0][0])
+   const r=1+fold*(.45*Math.sin(8*a+v*11)+Math.sin(v*34+3*Math.sin(2*a)+a))*(1-v)
+   pos.push((w*r)*Math.sin(a)+x,y,z-(d*r)*Math.cos(a));uv.push(u,v)
+   if(j&&i<n){
+    let b=j*(n+1)+i,l=b-n-1
+    ix.push(l,b,l+1,b,b+1,l+1)
+   }
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals()
+ const normals=g.attributes.normal
+ for(let i=0;i<pos.length/3;i+=n+1){
+  const mid=new T.Vector3().fromBufferAttribute(normals,i).add(new T.Vector3().fromBufferAttribute(normals,i+n)).normalize()
+  for(const k of [i,i+n])normals.setXYZ(k,mid.x,mid.y,mid.z)
+ }
+ return obj(parent,g,color,0,0,0)
+}
+function seam10(parent,col,r,points){
+ const path=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)))
+ return obj(parent,new T.TubeGeometry(path,points.length*3,r,6,false),col,0,0,0)
+}
+function face10(root,variant,rider=false){
+ const tone=[0xc88860,0xb87752,0xb37450,0xd19168,0xb47858,0xce8763][variant%6]
+ const g=new T.Group()
+ form10(g,tone,[[1.368,.009,.008,-.111],[1.38,.047,.048,-.106],[1.413,.079,.081,-.082],[1.474,.103,.108,-.056],[1.51,.104,.106,-.052],[1.543,.105,.113,-.051],[1.605,.09,.088,-.042],[1.635,.017,.019,-.04]],28)
+ form10(g,tone,[[1.453,.005,.003,-.164],[1.46,.018,.016,-.17],[1.473,.014,.02,-.171],[1.526,.009,.008,-.157]],16)
+ for(const k of [-1,1]){
+  const x=.04*k
+  ball(g,0xe2cfb8,.021,.008,.007,x,1.502,-.151)
+  ball(g,0x372827,.009,.009,.005,x,1.502,-.157)
+  ball(g,0xf3dfbf,.0026,.0025,.002,x+.003,1.505,-.162)
+  seam10(g,0x352621,.005,[[k*.017,1.524,-.161],[k*.048,1.531,-.152],[k*.074,1.522,-.13]])
+  seam10(g,0x523027,.002,[[k*.02,1.502,-.159],[k*.041,1.511,-.157],[k*.063,1.505,-.143]])
+  ball(g,0x844933,.005,.003,.004,k*.012,1.461,-.183)
+  ball(g,tone,.016,.031,.021,k*.101,1.473,-.036)
+ }
+ ball(g,0xa45746,.028,.006,.005,0,1.421,-.163)
+ seam10(g,0x673629,.003,[[.031,1.43,-.159],[0,1.427,-.168],[-.031,1.43,-.159]])
+ if(variant%3===0)for(let k of [-1,1])rod(g,[k*.003,1.441,-.166],[k*.032,1.434,-.159],.005,0x47332b)
+ if(rider)g.position.set(0,-.053,-.088)
+ for(const m of [...g.children]){m.position.add(g.position);root.add(m)}
+}
+function smoothBike10(root){
+ // Interpolate only the closed 24-point fairing sections produced by skutik.
+ let i=0
+ for(const m of root.children){
+  if(m.geometry?.type!=='BufferGeometry')continue
+  const p=m.geometry.attributes.position
+  if(!p||p.count<72||p.count%24||!m.geometry.index)continue
+  const key=i++
+  if(!panels10.has(key)){
+   const sections=[]
+   for(let j=0;j<p.count;j+=24)sections.push(Array.from(p.array.slice(j*3,j*3+72)))
+   const vertices=refine10(sections),tri=[]
+   for(let j=24;j<vertices.length*24;j++){
+    const b=j%24===23?j-23:j+1
+    tri.push(j-24,b-24,j,j,b-24,b)
+   }
+   for(let j=1,h=vertices.length*24-24;j<23;j++)tri.push(0,j+1,j,h,h+j,h+j+1)
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3))
+   geo.setIndex(tri);geo.computeVertexNormals();panels10.set(key,geo)
+  }
+  m.geometry=panels10.get(key)
+ }
+}
+const panels10=new Map()
+function rider10(body,head,tint,player){
+ const trim=new T.Group();body.add(trim)
+ const jacket=form10(trim,tint,[[.781,.126,.102,.064],[.809,.18,.139,.065],[.856,.188,.146,.069],[.885,.18,.138,.062],[.921,.195,.145,.055],[.955,.183,.143,.049],[1.012,.175,.135,.039],[1.13,.196,.145,-.003],[1.211,.213,.15,-.035],[1.254,.207,.136,-.046],[1.291,.168,.108,-.053],[1.323,.088,.087,-.053],[1.357,.091,.083,-.052]],player?48:24,.036)
+ if(player){
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=512
+  const c=cv.getContext('2d')
+  c.fillStyle='#147a68';c.fillRect(0,0,1024,512)
+  c.fillStyle='#13343b';c.fillRect(0,0,1024,87);c.fillRect(0,471,1024,41)
+  for(const x of [255,769]){
+   c.beginPath();c.moveTo(x-62,69);c.lineTo(x+62,69);c.lineTo(x+34,482);c.lineTo(x-34,482);c.fill()
+  }
+  c.fillStyle='#c9e9d9';c.fillRect(0,89,1024,13);c.fillRect(0,345,1024,6)
+  c.fillStyle='#f2bf46';c.fillRect(0,106,1024,5);c.fillRect(0,357,1024,4)
+  c.textAlign='center';c.font='italic 900 53px sans-serif';c.fillText('TASIK',512,183)
+  c.font='bold 28px sans-serif';c.fillStyle='#faf9e8';c.fillText('K U R I R',512,221)
+  c.fillRect(72,174,60,21);c.fillStyle='#d93d31';c.fillRect(72,163,60,11)
+  for(let j=0;j<512;j+=3){c.fillStyle='rgba(5,20,29,.12)';c.fillRect(0,j,1024,1)}
+  for(let x=0;x<1024;x+=4){c.fillStyle='rgba(255,255,255,.06)';c.fillRect(x,0,1,512)}
+  const tex=new T.CanvasTexture(cv);tex.anisotropy=4
+  jacket.material=new T.MeshPhongMaterial({map:tex,shininess:9,specular:0x141817,side:T.DoubleSide})
+  jacket.castShadow=true
+ }
+ seam10(trim,0x192a2d,.009,[[0,.81,-.078],[0,.985,-.102],[0,1.117,-.151],[0,1.218,-.191],[0,1.313,-.15]])
+ for(const k of [-1,1]){
+  const path=[[k*.158,1.244,-.045],[k*.208,1.16,-.109],[k*.245,1.028,-.221],[k*.268,1.017,-.36],[k*.299,1.022,-.506]]
+  seam10(trim,tint,.071,path.slice(0,3))
+  seam10(trim,tint,.059,path.slice(2))
+  ball(trim,tint,.081,.078,.089,...path[0])
+  ball(trim,tint,.072,.078,.074,...path[1])
+  ball(trim,tint,.071,.069,.074,...path[2])
+  rod(trim,path[3],path[4],.06,0x203238)
+  rod(trim,[k*.222,1.135,-.134],[k*.231,1.108,-.157],.074,0xd3e0cd)
+  for(let j=0;j<3;j++)rod(trim,[k*.248,1.019,-.246-j*.031],[k*.252,1.017,-.258-j*.031],.062,tint)
+ }
+ batch8(trim)
+ const helmet=new T.Group();head.add(helmet)
+ for(const k of [-1,1]){
+  ball(helmet,0x1b2632,.017,.041,.041,k*.158,1.469,-.085)
+  ball(helmet,0x879197,.009,.023,.023,k*.174,1.469,-.085)
+  ball(helmet,0x222831,.005,.012,.012,k*.182,1.469,-.085)
+  seam10(helmet,0x172331,.009,[[k*.154,1.461,-.089],[k*.14,1.406,-.031],[k*.109,1.382,.028],[0,1.38,.071]])
+  seam10(helmet,0x282f32,.01,[[k*.141,1.443,-.123],[k*.105,1.368,-.162],[k*.054,1.313,-.182]])
+  seam10(helmet,0x282d32,.011,[[k*.052,1.612,-.175],[k*.055,1.642,-.107],[k*.056,1.642,-.042],[k*.052,1.609,.036],[k*.049,1.543,.094],[k*.046,1.479,.105]])
+  if(player)seam10(helmet,0xe2e5d8,.004,[[k*.07,1.63,-.106],[k*.071,1.635,-.038],[k*.069,1.602,.037],[k*.063,1.539,.092]])
+ }
+ seam10(helmet,0x1b2028,.009,[[-.153,1.47,-.102],[-.127,1.51,-.192],[0,1.515,-.252],[.127,1.51,-.192],[.153,1.47,-.102]])
+ if(player)face10(helmet,0,true)
+ batch8(helmet)
+}
 // Sweep a rounded cross-section from nose to tail. Each station gives z, half-width, sill and crown.
 function shell8(parent,rows,color,reflect=.14){
- let pos=[],idx=[],n=28
+ rows=refine10(rows,4)
+ let pos=[],idx=[],n=56
  for(let [z,w,b,t] of rows){
   for(let i=0;i<n;i++){
    let a=i*2*Math.PI/n,curve=v=>Math.sign(v)*Math.pow(Math.abs(v),.51)
@@ -505,12 +651,22 @@ function contact9(root,width,length,y){
 }
 function trimMotor9(root,id,parked=false){
  const main=root===bike,detail=new T.Group
+ smoothBike10(root)
  root.add(detail)
  // Keep the stock skutik parts available, but draw just one mirror pair and cargo box.
  for(const m of root.children){
   if(!m.isMesh)continue
   const {x,y,z}=m.position
   const mirror=(y===1.208&&Math.abs(Math.abs(x)-.282)<.001)||(Math.abs(y-1.1055)<.001&&Math.abs(z+.5505)<.002)
+  if(y===1.044&&z===.031||Math.abs(y-1.131)<.001&&Math.abs(z+.136)<.001||Math.abs(y-1.0215)<.001&&Math.abs(z+.37)<.001){m.layers.mask=0;m.castShadow=false}
+  if(y===1.486){
+   const shell=new T.SphereGeometry(1,main?64:36,main?40:24),p=shell.attributes.position
+   for(let j=0;j<p.count;j++){
+    const opening=T.MathUtils.smoothstep(-p.getZ(j),.33,.72)
+    p.setY(j,Math.max(p.getY(j),-1+opening*1.16))
+   }
+   shell.computeVertexNormals();m.geometry=shell
+  }
   const bag=(main||id%3!==0)&&z>.21&&z<.35&&y>.93&&y<1.29
   if(mirror||bag){m.layers.mask=0;m.castShadow=false}
  }
@@ -555,6 +711,36 @@ function trimMotor9(root,id,parked=false){
   }
   batch8(rings);w.add(rings)
  }
+ // Fine tread and machined brake rotor remain parented to the rotating wheel.
+ if(main){
+  for(const wheel of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
+   const tyre=new T.Group();wheel.add(tyre)
+   for(let j=0;j<54;j++){
+    const a=j*Math.PI/27
+    for(let k of [-1,1]){
+     rod(tyre,[k*.007,.272*Math.sin(a),.272*Math.cos(a)],[k*.036,.255*Math.sin(a+.063),.255*Math.cos(a+.063)],.0027,0x303233)
+    }
+   }
+   if(wheel.position.z<0){
+    obj(tyre,new T.RingGeometry(.071,.106,64),0x9fa3a7,-.052,0,0).rotation.y=-Math.PI/2
+    for(let j=0;j<24;j++)ball(tyre,0x2c3034,.002,.004,.004,-.053,.094*Math.sin(j*Math.PI/12),.094*Math.cos(j*Math.PI/12))
+   }
+   batch8(tyre)
+  }
+  const spring=[]
+  for(let j=0;j<=100;j++){
+   const a=j*.5655
+   spring.push([-.129+.028*Math.sin(a),.294+j*.0037,.632-j*.001+.024*Math.cos(a)])
+  }
+  seam10(detail,0xba2933,.005,spring)
+  for(const k of [-1,1]){
+   seam10(detail,0xc52a34,.006,[[k*.203,.595,.137],[k*.212,.658,.34],[k*.194,.712,.553],[k*.159,.762,.692]])
+   seam10(detail,0xb2b7be,.004,[[k*.185,.527,-.499],[k*.214,.668,-.568],[k*.197,.771,-.696]])
+   rod(detail,[k*.191,.317,.494],[k*.196,.354,.702],.012,0xd9d6cc)
+  }
+  for(let j=0;j<3;j++)rod(detail,[.21,.297+j*.012,.514+j*.075],[.21,.31+j*.012,.564+j*.075],.009,0x2e3439)
+ }
+ if(!main&&!parked)rider10(root,root,coats9[id%8],false)
  batch8(detail)
  const plate=badge8(root,main?'Z  2741  DK':'Z '+(3111+id*17)+' TS',.254,.084,.515,.96)
  plate.rotation.x=-.19
@@ -604,6 +790,28 @@ function sedan(color,model='Avanza',id=0){
  const front=truck?-1.46:-.53,H=truck?1.785:1.712
  shell8(car,[[front,.673,H-.12,H-.06],[front+.15,.735,H-.115,H+.014],[(rear+front)*.5,.751,H-.09,H+.058],[rear-.12,.741,H-.106,H+.024],[rear,.668,H-.1,H-.04]],paint,.23)
  for(let side of [-1,1]){
+  // Wheel wells and door reveals follow the original sill and axle centres.
+  for(let az of [-1.34,1.36]){
+   const arch=Array.from({length:13},(_,i)=>{
+    const a=i*Math.PI/12
+    return [side*.883,.335+.358*Math.sin(a),az+.363*Math.cos(a)]
+   })
+   seam10(car,0x202329,.026,arch)
+   seam10(car,paint,.012,arch.map(([x,y,z])=>[x,y+.027,z]))
+   for(let radius of [.283,.304])obj(car,new T.TorusGeometry(radius,.004,5,48),0x292c2e,side*.909,.335,az).rotation.y=Math.PI/2
+  }
+  for(let z of truck?[-.24]:[.38,1.46]){
+   seam10(car,0x33383d,.006,[[side*.862,1.024,z],[side*.879,.828,z],[side*.876,.689,z],[side*.876,.508,Math.min(z,.946)],[side*.855,.414,Math.min(z,.918)]])
+  }
+  seam10(car,0xb3bcc1,.013,[[side*.801,1.057,front],[side*.818,1.088,(front+rear)*.5],[side*.783,truck?1.061:1.154,rear-.14]])
+  seam10(car,0x20242b,.012,[[side*.213,1.106,truck?-1.738:-1.212],[side*.421,1.133,truck?-1.724:-1.187],[side*.672,1.147,truck?-1.707:-1.159]])
+  ball(car,0x282e32,.117,.066,.031,side*.602,.48,-2.154)
+  ball(car,0xdfdbbe,.059,.044,.021,side*.602,.48,-2.18)
+  ball(car,0xffab43,.042,.025,.016,side*.738,.762,-2.145)
+  if(!truck){
+   seam10(car,paint,.032,[[side*.668,1.68,1.654],[side*.767,1.61,1.828],[side*.817,1.164,1.967]])
+   seam10(car,0x262a30,.019,[[side*.568,1.721,-.254],[side*.606,1.756,.46],[side*.607,1.749,1.37],[side*.596,1.699,1.72]])
+  }
   for(let z of [-1.34,1.36]){
    const x=side*.815
    obj(car,new T.CylinderGeometry(.323,.323,.189,32),0x111419,x,.335,z).rotation.z=Math.PI/2
@@ -726,40 +934,38 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
   let limbs=[]
   const shadow=new T.Mesh(new T.PlaneGeometry(.78,.54),shade7.material)
   shadow.rotation.x=-1.571;shadow.position.y=.022;m.add(shadow)
-  ball(m,col,.201,.144,.135,0,1.28,0)
-  ball(m,skin,.064,.11,.066,0,1.396,0)
-  ball(m,skin,.025,.033,.033,0,1.481,-.167)
-  for(let k of [-1,1]){
-   ball(m,skin,.027,.046,.027,.116*k,1.48,-.046)
-   rod(m,[k*.031,1.55,-.164],[k*.072,1.552,-.14],.009,0x362726)
-  }
+  ball(m,skin,.058,.102,.062,0,1.395,0)
+  face10(m,idx)
   for(let s of [-1,1]){
    let leg=new T.Group;leg.position.set(s*.094,.826,0);m.add(leg)
-   obj(leg,new T.CylinderGeometry(.093,.081,.369,14),0x263648,0,-.18,-.018)
+   form10(leg,0x263648,[[-.38,.078,.075,-.018],[-.319,.085,.089,-.017],[-.29,.082,.087,-.015],[-.16,.092,.104,-.006],[.013,.094,.108,.003]],16,.027)
    ball(leg,0x263648,.083,.09,.083,0,-.373,-.018)
    const knee=new T.Group;leg.add(knee);knee.position.set(0,-.373,-.018)
-   obj(knee,new T.CylinderGeometry(.081,.057,.351,14),0x283747,0,-.177,.01)
+   form10(knee,0x283747,[[-.355,.064,.058,.01],[-.327,.072,.068,.012],[-.302,.061,.062,.012],[-.161,.078,.082,.018],[-.104,.082,.088,.019],[0,.078,.076,0]],16,.038)
    ball(knee,0x22282d,.081,.069,.137,0,-.387,-.024)
    ball(knee,0x8f9289,.08,.017,.14,0,-.436,-.023)
    let arm=new T.Group;arm.position.set(s*.209,1.325,0);m.add(arm)
    ball(arm,col,.079,.092,.081,0,-.023,0)
    rod(arm,[0,0,0],[s*.039,-.249,.027],.068,col)
    rod(arm,[s*.039,-.237,.027],[s*.045,-.468,-.061],.048,skin)
-   ball(arm,skin,.061,.08,.06,s*.045,-.51,-.051)
+   ball(arm,skin,.036,.063,.042,s*.045,-.51,-.051)
+   ball(arm,skin,.016,.036,.018,s*.02,-.51,-.08)
    if(idx%2===0)rod(arm,[s*.028,-.168,.016],[s*.04,-.19,.021],.071,0xd3c5ad)
    limbs.push({leg,arm,s,knee})
   }
-  obj(m,new T.LatheGeometry([[.194,0],[.201,.087],[.162,.251],[.197,.48],[.192,.561],[.082,.618]].map(([w,y])=>new T.Vector2(w,y)),24),col,0,.78,0).scale.z=.76
+  form10(m,col,[[.78,.193,.141,0],[.805,.202,.154,0],[.858,.193,.143,0],[.887,.197,.145,0],[.935,.174,.133,0],[1.01,.165,.129,0],[1.171,.19,.14,-.002],[1.292,.205,.137,0],[1.338,.194,.112,0],[1.38,.107,.085,0],[1.399,.069,.063,0]],24,.046)
+  for(let k of [-1,1])seam10(m,idx%2?col:0x263743,.012,[[k*.065,1.393,-.028],[k*.075,1.365,-.083],[k*.036,1.327,-.118],[0,1.306,-.139]])
   if(idx%3===0){
    rod(m,[-.145,1.341,.049],[.159,.893,.12],.02,0x36291e)
    ball(m,0x66472e,.133,.13,.068,.105,.9,.107)
   }
-  ball(m,idx%2?col:0x292125,.15,idx%2?.24:.144,.151,0,1.548,.025)
-  ball(m,skin,.123,.149,.121,0,1.495,-.058)
-  for(let side of [-1,1])ball(m,0x2b2624,.012,.012,.013,side*.046,1.519,-.169)
+  form10(m,idx%2?col:0x292125,[[1.409,.074,.062,.02],[1.495,.112,.099,.022],[1.559,.117,.112,-.012],[1.59,.115,.13,-.028],[1.651,.082,.096,-.031],[1.676,.008,.011,-.03]],22)
   const torso=new T.Group()
   for(let child of [...m.children])if(child!==shadow&&!limbs.some(l=>l.leg===child))torso.add(child)
-  ball(torso,0x733c32,.031,.005,.007,0,1.443,-.175)
+  for(const {arm,knee,leg} of limbs){
+   for(const k of [-1,1])rod(knee,[k*.039,-.379,-.113],[-k*.038,-.363,-.089],.004,0xaaa899)
+   batch8(arm);batch8(knee);batch8(leg)
+  }
   if(idx%2===1){
    ball(torso,col,.176,.114,.145,0,1.382,.009)
   }else{
@@ -1921,7 +2127,6 @@ for(let k of [-1,1]){
  mirror.rotation.y=k*.23
  ball(bike,0x151d23,.081,.073,.022,k*.422,1.266,-.485)
  rod(bike,[k*.137,1.257,.318],[k*.137,.946,.318],.014,0x233531)
- for(let j=0;j<4;j++)ball(bike,0x0c5456,.077,.009,.055,k*(.181+j*.014),1.21-j*.04,-.09-j*.034).rotation.z=-k*.41
  obj(bike,new T.BoxGeometry(.032,.059,.013),0xfceab3,k*.132,1.205,.338)
 }
 const cuff8=rod(bike,[.165,.273,.514],[.165,.372,.823],.069,0x87929a)
@@ -1981,24 +2186,7 @@ if(visor9){
  visor9.material=new T.MeshPhongMaterial({color:0x658999,transparent:true,opacity:.31,depthWrite:false,envMap:streetEnv8,reflectivity:.46,combine:T.MixOperation})
  visor9.renderOrder=3
 }
-const face9=new T.Group();head9.add(face9)
-ball(face9,0xb77349,.113,.14,.08,0,1.416,-.171)
-ball(face9,0xa36945,.023,.03,.021,0,1.417,-.249)
-ball(face9,0x5a3329,.037,.006,.008,0,1.379,-.249)
-for(let k of [-1,1]){
- ball(face9,0x302122,.012,.01,.009,k*.044,1.447,-.244)
- rod(face9,[k*.024,1.468,-.246],[k*.066,1.463,-.237],.006,0x38261d)
- rod(face9,[k*.112,1.433,-.166],[k*.067,1.323,-.182],.012,0x272525)
-}
-batch8(face9)
-const coat9=new T.Group();upper9.add(coat9)
-for(let k of [-1,1]){
- rod(coat9,[k*.128,1.26,-.113],[k*.096,.933,-.122],.024,0x193c40)
- for(let i=0;i<3;i++)rod(coat9,[k*.176,1.231-i*.04,-.11-i*.027],[k*.218,1.214-i*.04,-.082-i*.036],.009,0x206e69)
- ball(coat9,0x19746a,.083,.083,.101,k*.15,1.225,-.061)
-}
-rod(coat9,[0,.873,-.108],[0,1.291,-.134],.008,0xdac8a7)
-batch8(coat9)
+rider10(upper9,head9,0x137661,true)
 // Insulated top case with a stitched lid, steel rack and reflective corner tapes.
 const rack9=new T.Group();bike.add(rack9)
 for(let k of [-1,1]){
