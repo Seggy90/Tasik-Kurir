@@ -140,7 +140,7 @@ scene.add(skyBall)
 scene.background=new T.Color(.83,.814,.75);scene.fog=new T.Fog(scene.background,330,1290)
 updateLight=()=>{let pos=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?375:Math.max(450,d*1.91);
 for(let item of chunks){let bound=item.geometry.boundingSphere;item.visible=Math.hypot(pos.x-bound.center.x,pos.z-bound.center.z)<radius+bound.radius}
-lighting(pos.x,pos.z);skyBall.position.copy(cam.position);scene.fog.near=mode||follow>=0?25:d*.6;scene.fog.far=mode||follow>=0?420:d+410}
+lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScalar(Math.min(cam.far*.92,Math.max(1150,mode||follow>=0?1280:d+1650))/1350);scene.fog.near=mode||follow>=0?25:d*.6;scene.fog.far=mode||follow>=0?420:d+410}
 
  }else{
 [roads,buildings]=await Promise.all(['jalan','bangunan'].map(a=>fetch(a+'.json').then(v=>v.json())))
@@ -404,7 +404,7 @@ function animateCars(dt){
   van.position.set(p.x,.02,p.z);van.rotation.y=Math.atan2(-dir.x,-dir.z)
   van.visible=!r.isWebGLRenderer||((mode||follow>=0||d<350)&&Math.hypot(p.x-focus.x,p.z-focus.z)<(v.moto?62:155))
   if(v.moto)van.userData.spin(v.m)
-  if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-13:-7.4);cam.position.y=v.bus?4.2:2.68;cam.lookAt(van.position.x,1.25,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
+  if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-12.8:-7.4);if(v.bus){cam.position.x-=dir.z*4.35;cam.position.z+=dir.x*4.35}cam.position.y=v.bus?4.1:2.68;cam.lookAt(van.position.x,1.25,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
  }
  nearby=null
  for(let w of walkers){
@@ -545,6 +545,39 @@ for(let [i,p] of footprints.entries()){
 for(let [name,p] of sitesOSM)if(!name.includes('Stasiun'))floorPoly(p,-.082,name.includes('Dadaha')?0x64945b:0xc1b7a0)
 const [lake,island]=[[[-4172.5, 904.6], [-4173.5, 890.9], [-4163.5, 882.9], [-4122.3, 888.1], [-4071.6, 874.0], [-4051.2, 866.5], [-4042.7, 845.7], [-4029.9, 755.4], [-4038.0, 739.4], [-4056.9, 729.9], [-4063.1, 722.9], [-4056.0, 711.1], [-4057.4, 696.1], [-4071.6, 677.7], [-4101.8, 647.8], [-4143.5, 637.5], [-4152.5, 628.1], [-4150.3, 618.4], [-4137.5, 610.4], [-4135.1, 593.4], [-4134.6, 575.1], [-4147.4, 555.8], [-4139.8, 526.1], [-4125.5, 508.5], [-4103.4, 508.2], [-4064.5, 499.3], [-4054.5, 500.7], [-4061.7, 514.8], [-4069.1, 547.6], [-4064.9, 563.6], [-4049.3, 592.0], [-4047.0, 614.6], [-4039.9, 639.1], [-4016.6, 649.9], [-3997.7, 648.0], [-3981.6, 660.3], [-3964.0, 663.1], [-3944.0, 635.1], [-3939.4, 612.3], [-3918.6, 582.6], [-3907.2, 576.5], [-3897.7, 578.4], [-3888.2, 622.1], [-3862.6, 658.9], [-3846.5, 668.3], [-3836.5, 687.4], [-3811.5, 705.5], [-3780.7, 718.6], [-3762.2, 717.7], [-3748.4, 713.5], [-3730.4, 724.3], [-3710.1, 747.8], [-3716.2, 781.3], [-3704.3, 796.6], [-3688.3, 794.4], [-3675.9, 798.2], [-3658.4, 827.9], [-3640.3, 849.8], [-3621.9, 852.8], [-3609.1, 836.8], [-3601.5, 810.4], [-3573.6, 773.7], [-3561.3, 714.4], [-3551.3, 707.8], [-3517.2, 712.5], [-3513.8, 717.0], [-3465.5, 724.3], [-3441.9, 734.7], [-3420.1, 753.9], [-3383.5, 772.1], [-3294.0, 761.5], [-3279.7, 786.7], [-3267.9, 789.7], [-3234.3, 792.5], [-3218.1, 897.3], [-3243.2, 916.6], [-3279.2, 1015.5], [-3295.8, 1004.6], [-3310.6, 1010.5], [-3336.2, 1009.1], [-3345.2, 999.2], [-3337.1, 971.4], [-3347.6, 955.4], [-3372.6, 947.7], [-3418.6, 955.0], [-3440.3, 967.0], [-3452.7, 991.0], [-3474.5, 1016.4], [-3473.5, 1044.7], [-3457.9, 1074.3], [-3403.5, 1085.8], [-3395.4, 1091.5], [-3402.5, 1115.9], [-3386.8, 1128.4], [-3358.5, 1129.1], [-3344.2, 1120.2], [-3331.4, 1129.1], [-3321.0, 1154.5], [-3305.4, 1168.7], [-3295.3, 1265.9], [-3303.4, 1271.1], [-3319.6, 1268.0], [-3344.2, 1259.5], [-3371.7, 1273.2], [-3389.2, 1286.1], [-3393.0, 1298.4], [-3433.7, 1300.7], [-3597.7, 1239.1], [-3634.1, 1238.1], [-3646.9, 1250.4], [-3663.1, 1260.0], [-3708.5, 1264.0], [-3730.4, 1271.8], [-3747.5, 1287.8], [-3766.4, 1288.2], [-3800.5, 1273.9], [-3914.7, 1264.0], [-4032.3, 1250.6], [-4095.7, 1239.5], [-4145.2, 1235.3], [-4236.8, 1223.0], [-4255.7, 1196.6], [-4245.9, 1097.3], [-4223.2, 1092.2], [-4178.5, 1124.0], [-4128.9, 1130.1], [-4093.9, 1117.4], [-4077.3, 1088.6], [-4069.2, 1005.8], [-4087.7, 981.3], [-4115.7, 965.3], [-4115.7, 951.2], [-4124.7, 935.2], [-4154.9, 919.4], [-4165.8, 912.4]], [[-3880.8, 1069.6], [-3869.3, 1034.8], [-3866.8, 1034.4], [-3855.8, 1044.7], [-3846.2, 1045.4], [-3826.0, 1034.9], [-3816.1, 1024.7], [-3793.5, 1012.7], [-3776.4, 1016.8], [-3760.5, 1026.5], [-3750.8, 1036.8], [-3748.0, 1045.0], [-3750.6, 1062.8], [-3758.1, 1076.1], [-3774.1, 1094.1], [-3790.3, 1104.6], [-3824.9, 1113.6], [-3851.9, 1118.3], [-3857.1, 1133.8], [-3862.9, 1137.6], [-3872.4, 1135.7], [-3879.1, 1128.6], [-3883.2, 1110.8], [-3883.4, 1091.9]]]
 floorPoly(lake,-.09,0x266889);floorPoly(island,.07,0x668040)
+// OSM shoreline and island, with procedural ripples and a planted shore.
+const lakeShape=new T.Shape(lake.map(v=>new T.Vector2(v[0],-v[1])))
+lakeShape.holes.push(new T.Path(island.map(v=>new T.Vector2(v[0],-v[1]))))
+const waterG=new T.ShapeGeometry(lakeShape)
+const surface=new T.Mesh(waterG,new T.ShaderMaterial({
+ side:T.DoubleSide,uniforms:{time:{value:0},tone:skyTint},
+ vertexShader:`varying vec3 loc;void main(){loc=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(loc,1.);}`,
+ fragmentShader:`uniform float time;uniform vec3 tone;varying vec3 loc;void main(){
+ vec2 p=loc.xz;
+ float f=sin(p.x*.48+sin(p.y*.47)+time*1.7)*cos(p.y*1.13+sin(.21*p.x)+time);
+ float wind=.52+.24*sin(p.x*.02+p.y*.077)+.14*cos(p.y*.095);
+ vec3 c=mix(vec3(.066,.26,.295),vec3(.32,.52,.51),wind);
+ c+=.077*f+.12*smoothstep(.87,1.,f);
+ gl_FragColor=vec4(c*tone,1.);
+ }`
+}))
+surface.rotation.x=-Math.PI/2;surface.position.y=-.046;city.add(surface)
+const shore=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial(),(lake.length+island.length)*6)
+let count=0,dummy=new T.Object3D()
+for(let boundary of [lake,island]){
+ for(let j=0;j<boundary.length;j++){
+  let p=boundary[j],q=boundary[(j+1)%boundary.length]
+  for(let k=0;k<6;k++){
+   let x=p[0]+(q[0]-p[0])*k/6+Math.sin(j*k*5)*4,z=p[1]+(q[1]-p[1])*k/6+Math.cos(j*k*7)*5
+   if(inside(x,z,lake)&&!inside(x,z,island))continue
+   let h=4.8+2.4*Math.sin(j*7+k)
+   dummy.position.set(x,h*.84,z);dummy.scale.set(h,h*1.21,h);dummy.updateMatrix();shore.setMatrixAt(count,dummy.matrix)
+   shore.setColorAt(count++,new T.Color([0x2f613b,0x496f43,0x689047][j%3]).convertLinearToSRGB())
+  }
+ }
+}
+shore.count=count;city.add(shore)
+
 const regionGeo=new T.BufferGeometry()
 regionGeo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));regionGeo.setAttribute('color',new T.Uint8BufferAttribute(ink,3,true));regionGeo.computeVertexNormals()
 city.add(new T.Mesh(regionGeo,roadMaterial));vertices=ink=null
@@ -601,6 +634,10 @@ const vapor=new T.Points(smokeGeo,new T.PointsMaterial({color:0xc7c8c5,transpare
 const flashes=[-1,1].map(s=>{let m=ball(bike,0xff8e10,.049,.037,.028,s*.129,.737,.831);m.material.emissive.setHex(0xff6800);return m})
 
 function atmosphere(dt){
+ surface.material.uniforms.time.value=clock
+ const nearLake=Math.hypot(cam.position.x+3741,cam.position.z-982)<2200
+ surface.visible=shore.visible=nearLake||d>1900&&!mode
+
  wet=period===2;night=period>=3
  let tint=[0xffdfbc,0xfff6e3,0xc3d7ef,0xff9859,0x98b5ed][period]
  sunLight.color.setHex(tint);sunLight.intensity=[2.1,2.75,.56,1.37,.23][period]
@@ -665,6 +702,24 @@ function coach(title,base,stripe,accent,route,offset){
   let name=new T.Mesh(new T.PlaneGeometry(2.01,.37),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}))
   name.rotation.y=s<0?Math.PI:0;name.position.set(0,3.27,5.714*s);van.add(name)
  }
+  // Rear vents, quarter panels and painted belt line.
+ panel(0,1.65,5.691,2.25,.28,.066,stripe)
+ panel(0,.58,5.671,2.35,.18,.117,accent)
+ for(let i=0;i<6;i++)panel(0,.98+i*.078,5.69,1.48,.037,.053,0x202732)
+ panel(0,.754,5.75,.54,.155,.046,0xf1be3c)
+ for(let s of [-1,1]){
+  for(let y of [.74,1.95,2.25])panel(s*.94,y,5.707,.27,.076,.059,y===.74?0xffd376:0xf42637)
+  for(let k=0;k<5;k++){
+   panel(s*1.243,.93,-2.68+k*1.32,.023,.57,.022,0x384145)
+   panel(s*1.253,1.049,-2.04+k*1.32,.038,.044,.19,0xcbd3d3)
+  }
+  let sweep=panel(s*1.263,1.2,2.6,.02,.193,5.08,accent);sweep.rotation.x=-.23
+  let sideLabel=new T.Mesh(new T.PlaneGeometry(4.1,.77),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}))
+  sideLabel.position.set(s*1.273,1.53,-1.61);sideLabel.rotation.y=s*1.571;van.add(sideLabel)
+ }
+ let rear=new T.Mesh(new T.PlaneGeometry(1.94,.97),glass);rear.position.set(0,2.544,5.695);van.add(rear)
+ van.traverse(m=>{if(m.isMesh)m.castShadow=true})
+
  let v={van,bus:true,private:true,curve,len:curve.getLength(),offset,lane:2.07,road:title,honk:0,pass:0}
  coaches.push(traffic.length);traffic.push(v)
 }
@@ -1119,7 +1174,7 @@ $('greet').onclick=()=>{
 
 jump();$("chat").hidden=false;function leg(){restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
-function run(v){if(v){audioStart();if(sound)music.play().catch(()=>{})}else{music.pause();save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
+function run(v){$('visor').hidden=true;if(v){audioStart();if(sound)music.play().catch(()=>{})}else{music.pause();save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
 if(v){stage=timer=bonus=0;leg()}else{$('cap').textContent='TASIKMALAYA　 /　 1 : 1';jump()}}
 $('start').onclick=()=>run(true);$('exit').onclick=()=>run(false)
 function deliver(){if(done){run(true);return}if(remaining>=4||speed>.25||fallen)return;let fare=(damage?6000:12000)+((stage===1&&rice)||(stage===2&&thread)?5000:0);account.money+=fare;account.stars=(account.stars*account.jobs+(damage?2:5))/(account.jobs+1);account.jobs++;account.streak=damage?0:account.streak+1;if(damage)account.complaints++;save();bonus+=fare;if(stage<2){stage++;leg();return}
