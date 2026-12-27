@@ -264,9 +264,6 @@ for(let k of [-1,1]){
 }
 rod(bike,[.165,.378,.831],[.165,.401,.89],.046,0xaeb3b8)
 rod(bike,[.165,.401,.889],[.165,.404,.895],.032,0x101115)
-for(let w of bike.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
- for(let k of [-1,1])obj(w,new T.TorusGeometry(.185,.004,5,32),0xb4babd,k*.036,0,0).rotation.y=1.571
-}
 bike.traverse(o=>{
  if(o.material?.isMeshPhongMaterial&&o.material.shininess>10){
   o.material.shininess=28;o.material.specular.setHex(0x252d38)
@@ -711,8 +708,6 @@ function skutik11(root,detail,main){
  for(let i=0;i<3;i++)rod(detail,[.251,.304+i*.016,.586],[.252,.334+i*.016,.687],.004,0x37393d)
  for(const w of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
   for(let k of [-1,1]){
-   const lip=obj(w,new T.TorusGeometry(.185,.0045,8,58),0x909399,k*.036,0,0)
-   lip.rotation.y=1.571;reflect9(lip,.44)
    ball(detail,0xa6aab0,.013,.023,.023,k*.093,.273,w.position.z)
   }
  }
@@ -832,6 +827,7 @@ function trimMotor9(root,id,parked=false){
   }
  }
  for(const w of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
+  if(main)continue
   const rings=new T.Group()
   for(const k of [-1,1]){
    obj(rings,new T.TorusGeometry(.201,.005,6,36),0xb2b7b7,k*.027,0,0).rotation.y=Math.PI/2
@@ -843,22 +839,7 @@ function trimMotor9(root,id,parked=false){
   }
   batch8(rings);w.add(rings)
  }
- // Fine tread and machined brake rotor remain parented to the rotating wheel.
  if(main){
-  for(const wheel of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
-   const tyre=new T.Group();wheel.add(tyre)
-   for(let j=0;j<54;j++){
-    const a=j*Math.PI/27
-    for(let k of [-1,1]){
-     rod(tyre,[k*.007,.272*Math.sin(a),.272*Math.cos(a)],[k*.036,.255*Math.sin(a+.063),.255*Math.cos(a+.063)],.0027,0x303233)
-    }
-   }
-   if(wheel.position.z<0){
-    obj(tyre,new T.RingGeometry(.071,.106,64),0x9fa3a7,-.052,0,0).rotation.y=-Math.PI/2
-    for(let j=0;j<24;j++)ball(tyre,0x2c3034,.002,.004,.004,-.053,.094*Math.sin(j*Math.PI/12),.094*Math.cos(j*Math.PI/12))
-   }
-   batch8(tyre)
-  }
   const spring=[]
   for(let j=0;j<=100;j++){
    const a=j*.5655
@@ -2296,7 +2277,7 @@ for(let m of [...bike.children]){
   m.material.reflectivity=.086
  }
 }
-const lens8=ball(bike,0xffefd8,.059,.023,.009,0,.711,-.883)
+const lens8=ball(bike,0xffefd8,.033,.014,.007,0,.696,-.894)
 lens8.material=new T.MeshBasicMaterial({color:0xfff6ca})
 for(let k of [-1,1]){
  const mirror=ball(bike,0xaab7c9,.066,.058,.016,k*.422,1.266,-.462)
@@ -2315,7 +2296,7 @@ bike.traverse(m=>{
  if(!m.isMesh)return
  if(m.material?.isMeshPhongMaterial){
   m.material=m.material.clone()
-  if(m.geometry.type==='TorusGeometry'&&m.geometry.parameters.radius<.21)rims.push(m)
+  if(m.name==='Velg')rims.push(m)
   if(m.parent.name==='BeAT'){
    if(m.material.color.getHex(T.LinearSRGBColorSpace)===0x191b22){paintParts.push(m);finish11(m)}
    if(m.name==='Sadel'){m.material.specular.setRGB(.035,.035,.037);m.material.shininess=8}

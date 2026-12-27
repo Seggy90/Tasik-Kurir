@@ -29,8 +29,84 @@ function skutik(T,rider=true,linear=false,beat=!linear){
   for(let i=1,b=pts.length-N;i<N-1;i++)idx.push(0,i+1,i,b,b+i,b+i+1)
   patch(c,pts,idx)
  }
+ // Revolve tyre, bead, rim and hub about the existing axle. Only these
+ // meshes spin. The fork and brake caliper stay with the front apron.
+ function castWheel(w,front){
+  const alloy=0x242529,tau=2*Math.PI
+  const lathe=(c,profile)=>{
+   const g=new T.LatheGeometry(profile.map(([r,x])=>new T.Vector2(r,x)),88)
+   const m=mesh(g,c,0,0,0,w)
+   m.rotation.z=-Math.PI/2
+   if(c===alloy)m.name='Velg'
+   return m
+  }
+  const width=front?.044:.048
+  const section=[[.18,.026],[.186,.031],[.193,.033],[.203,.037],[.208,.038],[.212,.038],[.224,width-.001],[.237,width],[.25,width-.003],[.26,width-.01],[.268,.023],[.272,.011]]
+  const tyre=lathe(0x18191b,[...section,[.273,0],...section.slice().reverse().map(([r,x])=>[r,-x])])
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=256
+  const c=cv.getContext('2d')
+  c.fillStyle='#bdbdbd';c.fillRect(0,0,1024,256)
+  for(const k of [-1,1]){
+   const v=y=>128+k*y
+   for(let j=-1;j<=48;j++){
+    const x=j*1024/48+(k<0?8:0)
+    c.beginPath();c.moveTo(x,v(4));c.lineTo(x+6,v(18));c.lineTo(x+8,v(31));c.lineTo(x+20,v(46))
+    c.lineWidth=3;c.strokeStyle='#414141';c.stroke()
+    c.beginPath();c.moveTo(x+10,v(23));c.lineTo(x+16,v(30));c.lineTo(x+22,v(37))
+    c.lineWidth=1.8;c.stroke()
+   }
+   for(const h of [3,61,81,109]){c.fillStyle='#757575';c.fillRect(0,v(h),1024,2)}
+  }
+  const tread=new T.CanvasTexture(cv);tread.anisotropy=4
+  tyre.material=tyre.material.clone();tyre.material.map=tread;tyre.material.bumpMap=tread;tyre.material.bumpScale=.0015
+  tyre.material.specular.setRGB(.018,.018,.018);tyre.material.shininess=11
+  lathe(alloy,[[.168,-.026],[.17,-.032],[.181,-.035],[.186,-.034],[.186,.034],[.181,.035],[.17,.032],[.168,.026],[.168,-.026]])
+  lathe(alloy,[[.011,-.059],[.028,-.059],[.038,-.046],[.043,-.025],[.043,.025],[.038,.046],[.028,.059],[.011,.059],[.011,-.059]])
+  // Cast spokes change width at the spoke root and the bead.
+  const vertices=[],faces=[]
+  for(let i=0;i<10;i++){
+   const angle=tau*i/10+.15,co=Math.cos(angle),si=Math.sin(angle)
+   const profile=[[.034,.015,.022,0],[.054,.009,.016,.001],[.128,.0058,.01,.004],[.154,.006,.012,.005],[.172,.011,.018,.006]]
+   for(let j=0;j<profile.length;j++){
+    const [r,a,b,bias]=profile[j],start=vertices.length/3
+    for(let n=0;n<10;n++){
+     const f=x=>Math.sign(x)*Math.abs(x)**.5
+     const q=tau*n/10,t=bias+a*f(Math.sin(q))
+     vertices.push(b*f(Math.cos(q)),r*co-t*si,r*si+t*co)
+     if(j){const x=start+n,y=start+(n+1)%10;faces.push(x-10,x,y,y,y-10,x-10)}
+    }
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(faces);g.computeVertexNormals()
+  mesh(g,alloy,0,0,0,w).name='Velg'
+  for(const k of [-1,1]){
+   mesh(new T.TorusGeometry(.179,.0015,6,80),0x45464a,.035*k,0,0,w).rotation.y=1.571
+   bar(0x67696c,.015,[k*.044,0,0],[k*.092,0,0],w)
+   mesh(new T.CylinderGeometry(.019,.019,.014,6),0x959699,k*.09,0,0,w).rotation.z=1.571
+  }
+  if(!front)return
+  const rotor=new T.Shape()
+  rotor.absarc(0,0,.101,0,tau,false)
+  function bore(x,y,r){
+   const p=new T.Path();p.absarc(x,y,r,0,tau,true);rotor.holes.push(p)
+  }
+  bore(0,0,.029)
+  for(let j=0;j<24;j++){
+   const a=tau*j/24,r=j%2?.094:.085
+   bore(r*Math.cos(a),r*Math.sin(a),.0033)
+   if(j%4===0){
+    bore(.056*Math.cos(a),.056*Math.sin(a),.019)
+    bar(0x3b3c40,.005,[.049,.038*Math.cos(a),.038*Math.sin(a)],[.058,.038*Math.cos(a),.038*Math.sin(a)],w)
+   }
+  }
+  const disc=mesh(new T.ExtrudeGeometry(rotor,{depth:.003,bevelEnabled:false,curveSegments:10}),0x97989b,.05,0,0,w)
+  disc.rotation.y=1.571
+  oval(0x35363b,.066,.32,-.563,.025,.051,.029).rotation.x=-.56
+  bar(0x151618,.005,[.077,.32,-.563],[.081,.61,-.518])
+ }
  for(let z of [-.63,.63]){
   let group=new T.Group();root.add(group);wheels.push(group);group.position.set(0,.273,z)
+  if(beat){castWheel(group,z<0);continue}
   function ring(radius,tube,x,c){mesh(new T.TorusGeometry(radius,tube,12,56),c,x,0,0,group).rotation.y=Math.PI/2}
   ring(.227,.046,0,rubber);ring(.184,.013,0,paint)
   for(let s of [-1,1]){ring(.186,.006,s*.026,graphite);ring(.239,.003,s*.045,0x222329)}
@@ -94,12 +170,33 @@ function skutik(T,rider=true,linear=false,beat=!linear){
   loft(trim,[[-.425,.229,.238,.012],[-.365,.224,.253,.156],[-.305,.225,.252,.178],[.061,.228,.252,.18],[.151,.227,.249,.025]],.38)
   for(let j=-5;j<=5;j++)pin(0x101116,.003,[j*.027,.252,-.323],[j*.027,.252,.055])
   loft(trim,[[.012,.246,.298,.067],[.047,.236,.431,.125],[.088,.229,.613,.142],[.137,.233,.649,.158],[.21,.24,.663,.174],[.31,.294,.673,.171],[.46,.413,.699,.146],[.61,.55,.707,.069],[.674,.639,.664,.001]])
-  loft(paint,[[.09,.533,.632,.035],[.125,.499,.644,.142],[.183,.444,.66,.184],[.324,.411,.686,.195],[.516,.504,.716,.192],[.675,.607,.748,.168],[.8,.703,.787,.127],[.864,.758,.769,.019]])
-  const seat=loft(rubber,[[.034,.631,.642,.007],[.047,.626,.688,.088],[.081,.625,.725,.129],[.14,.639,.741,.151],[.249,.655,.746,.166],[.371,.674,.761,.182],[.513,.708,.792,.18],[.684,.749,.831,.144],[.772,.779,.842,.108],[.805,.805,.821,.018]],.67)
+  loft(paint,[[.09,.543,.622,.035],[.125,.499,.635,.13],[.183,.444,.652,.152],[.324,.414,.681,.157],[.516,.504,.716,.158],[.675,.65,.753,.137],[.8,.722,.784,.106],[.856,.757,.767,.019]])
+  const saddle=[[.018,.634,.644,.008],[.029,.615,.681,.082],[.063,.609,.727,.13],[.106,.622,.753,.151],[.168,.635,.756,.159],[.235,.649,.749,.167],[.292,.664,.747,.173],[.398,.688,.768,.178],[.53,.717,.794,.174],[.666,.752,.82,.149],[.75,.778,.842,.116],[.798,.801,.841,.063],[.81,.816,.828,.006]]
+  const seat=loft(rubber,saddle,.58)
   seat.name='Sadel'
+  const grain=document.createElement('canvas');grain.width=grain.height=256
+  const vinyl=grain.getContext('2d'),dots=vinyl.createImageData(256,256)
+  let seed=83
+  for(let j=0;j<dots.data.length;j+=4){
+   seed=(Math.imul(1664525,seed)+1013904223)>>>0
+   const a=178+(seed>>>26)
+   dots.data.set([a,a,a,255],j)
+  }
+  vinyl.putImageData(dots,0,0)
+  const leather=new T.CanvasTexture(grain);leather.wrapS=leather.wrapT=T.RepeatWrapping;leather.repeat.set(3,3)
+  seat.material=new T.MeshPhongMaterial({map:leather,bumpMap:leather,bumpScale:.0016,side:T.DoubleSide,color:linear?new T.Color(.153,.153,.16):0x28282b,specular:0x242427,shininess:19})
+  for(const k of [-1,1]){
+   const edge=[]
+   for(let j=1;j<48;j++){
+    const [z,lo,hi,w]=spline(saddle,j/48)
+    edge.push([k*w*.953,lo+(hi-lo)*.794,z])
+   }
+   pipe(0x121317,.0028,edge)
+   pipe(0x404043,.0012,edge.map(([x,y,z])=>[x,y+.002,z]))
+  }
   // Inner apron, steering column and split nose.
   loft(black,[[-.681,.686,.754,.006],[-.586,.489,.92,.127],[-.502,.248,.971,.151],[-.445,.174,.902,.153],[-.397,.165,.691,.14],[-.369,.182,.369,.115],[-.336,.222,.248,.046]])
-  loft(paint,[[-.861,.697,.753,.012],[-.815,.634,.784,.119],[-.758,.588,.825,.179],[-.683,.573,.875,.197],[-.593,.554,.924,.202],[-.526,.531,.958,.186],[-.457,.537,.905,.144],[-.426,.627,.822,.013]])
+  loft(paint,[[-.854,.707,.745,.012],[-.816,.638,.764,.114],[-.765,.612,.805,.16],[-.683,.599,.858,.184],[-.593,.554,.924,.202],[-.526,.531,.958,.186],[-.457,.537,.905,.144],[-.426,.627,.822,.013]])
   loft(black,[[-.617,.894,.948,.013],[-.546,.856,1.034,.091],[-.465,.854,1.025,.084],[-.434,.955,1.001,.001]])
   loft(paint,[[-.68,1.004,1.018,.015],[-.634,.978,1.064,.129],[-.566,.967,1.098,.167],[-.492,.976,1.08,.163],[-.441,.99,1.038,.111],[-.416,1.002,1.017,.004]])
   // Mudguard wraps the tyre rather than crossing it with a flat wedge.
@@ -112,42 +209,87 @@ function skutik(T,rider=true,linear=false,beat=!linear){
    return [k*(.094*(.9+.1*Math.sin(u*3.14))-.009*v),.273+r*Math.cos(a),-.63-r*Math.sin(a)-.061*(1-u)**5+.06*(1-u)**4]
   })
   loft(black,[[.704,.547,.575,.018],[.746,.479,.69,.089],[.81,.424,.684,.092],[.955,.283,.35,.075],[.971,.284,.29,.013]])
+  // Prismatic reflector texture, with different bands for the bulb,
+  // silver bowl and turn-up at the outer edge. No external textures.
+  const lensMap=document.createElement('canvas');lensMap.width=512;lensMap.height=256
+  const ctx=lensMap.getContext('2d'),bowl=ctx.createLinearGradient(0,0,0,256)
+  for(const [stop,col] of [[0,'#212735'],[.16,'#fbffff'],[.29,'#757981'],[.46,'#e3e7ed'],[.52,'#fff'],[.66,'#646a72'],[.86,'#c6c9ca'],[1,'#454853']])bowl.addColorStop(stop,col)
+  ctx.fillStyle=bowl;ctx.fillRect(0,0,512,256)
+  for(let j=0;j<24;j++){
+   const x=j*22
+   ctx.fillStyle=['#14203055','#fafaff8c','#ffffff31','#15202d31'][j%4]
+   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+18,0);ctx.lineTo(80+x*.73,137);ctx.lineTo(x+33,256);ctx.lineTo(x+13,256);ctx.fill()
+  }
+  const glow=ctx.createRadialGradient(12,124,6,12,124,134)
+  for(const [t,c] of [[0,'#fff'],[.15,'#fcf2cd'],[.39,'#e7eaed'],[.46,'#6d737c'],[.55,'#c2cbd1'],[1,'#ffffff00']])glow.addColorStop(t,c)
+  ctx.fillStyle=glow;ctx.fillRect(0,0,512,256)
+  const lensTexture=new T.CanvasTexture(lensMap)
+  if(!linear)lensTexture.colorSpace=T.SRGBColorSpace
+  const reflector=new T.MeshPhongMaterial({map:lensTexture,color:0xffffff,side:T.DoubleSide,shininess:96,specular:0xbabfc7})
   loft(0xbb1424,[[.753,.668,.763,.141],[.833,.686,.778,.123],[.874,.731,.757,.054],[.883,.744,.748,.002]])
   for(let k of [-1,1]){
    const line=(c,r,...p)=>pipe(c,r,p.map(([x,y,z])=>[k*x,y,z]))
    const side=(c,...rows)=>flank(k,c,rows)
-   side(0x24262c,[.103,.138,.459,.003],[.17,.177,.372,.232,.016],[.31,.193,.37,.271,.015],[.474,.191,.441,.239,.013],[.624,.174,.564,.158,.011],[.78,.128,.721,.009])
-   side(paint,[.108,.146,.603,.004],[.178,.184,.51,.121,.017],[.312,.199,.503,.159,.019],[.53,.195,.559,.145,.018],[.692,.164,.654,.095,.013],[.81,.132,.757,.008])
-   side(0xa71122,[.154,.188,.389,.001],[.259,.209,.419,.028],[.451,.212,.493,.05],[.59,.196,.588,.039],[.744,.161,.715,.004])
-   side(0xe52336,[.182,.201,.528,.001],[.345,.221,.589,.019],[.535,.216,.639,.041],[.683,.189,.706,.029],[.774,.149,.757,.001])
-   side(silver,[.151,.184,.61,.001],[.327,.22,.634,.012],[.539,.215,.678,.014],[.756,.157,.749,.001])
-   line(0x0e1014,.008,[.139,.631,.101],[.183,.655,.278],[.188,.694,.488],[.148,.748,.701],[.102,.774,.783])
-   line(0x55565a,.002,[.126,.691,.087],[.164,.704,.253],[.18,.75,.478],[.142,.79,.675],[.101,.825,.774])
+   // Carry the graphics on the same curved skin as the tail panel.
+   // Stations contain depth, lower and upper edges and outer shoulder.
+   const tailRows=[
+    [.086,.552,.611,.126],[.13,.424,.626,.155],[.189,.366,.64,.184],
+    [.306,.37,.66,.195],[.425,.414,.685,.199],[.54,.487,.712,.195],
+    [.682,.61,.753,.174],[.755,.69,.771,.145],[.819,.755,.775,.115]]
+   function tail(u,v,offset=0){
+    const [z,y,t,w]=spline(tailRows,u)
+    const r=spline([[0,-.026],[.11,-.004],[.4,.006],[.62,.002],[.67,.012],[.86,.013],[1,-.004]],v)[1]
+    return [k*(w+r+offset),y+(t-y)*v,z]
+   }
+   surface(0x202129,64,26,(u,v)=>tail(u,v))
+   surface(black,64,5,(u,v)=>{
+    const p=tail(u,0)
+    return [p[0]*(1-.38*v),p[1]+.015*v,p[2]]
+   })
+   surface(paint,64,5,(u,v)=>{
+    const p=tail(u,1)
+    return [p[0]*(1-.3*v),p[1]+.01*v,p[2]]
+   })
+   function ribbon(c,rows,lift=.002){
+    surface(c,60,5,(u,v)=>{
+     const [station,a,b]=spline(rows,u)
+     return tail(station,a+(b-a)*v,lift)
+    })
+   }
+   ribbon(0x121318,[[.1,.21,.22],[.24,.18,.58],[.42,.27,.588],[.62,.34,.6],[.94,.61,.62]])
+   ribbon(0x383a40,[[.123,.51,.52],[.26,.366,.551],[.395,.355,.442],[.62,.46,.465]],.003)
+   ribbon(0x990e24,[[.11,.113,.117],[.27,.052,.123],[.52,.126,.26],[.67,.24,.387],[.78,.42,.59],[.95,.72,.75]],.004)
+   ribbon(0xd71d36,[[.245,.104,.105],[.416,.135,.151],[.64,.273,.313],[.855,.565,.613]],.005)
+   ribbon(0x17181e,[[.16,.6,.683],[.38,.596,.9],[.73,.48,.87],[.974,.71,.74]],.003)
+   ribbon(0xe12937,[[.215,.637,.639],[.44,.617,.712],[.584,.585,.769],[.8,.583,.804],[.974,.73,.765]],.005)
+   ribbon(0x95979c,[[.145,.759,.765],[.26,.732,.78],[.397,.75,.817],[.522,.812,.86],[.873,.823,.83]],.004)
+   pipe(0x0e0f12,.004,Array.from({length:34},(_,j)=>tail(j/33,.989,.003)))
+   line(0x292a31,.005,[.127,.611,.088],[.165,.639,.192],[.177,.673,.306],[.178,.71,.51],[.146,.748,.679],[.109,.772,.761])
    line(trim,.017,[.146,.742,.569],[.138,.792,.688],[.113,.846,.812],[.064,.849,.835],[0,.846,.833])
    line(black,.007,[.161,.268,-.352],[.178,.249,-.163],[.181,.251,.065],[.165,.313,.139])
    side(paint,[-.723,.129,.636,.008],[-.625,.182,.542,.184,.024],[-.55,.195,.431,.286,.018],[-.483,.181,.223,.496,.021],[-.403,.163,.19,.434,.013],[-.365,.149,.251,.017])
    side(0x34353b,[-.708,.154,.627,.002],[-.638,.198,.609,.089,.019],[-.57,.212,.586,.131,.014],[-.509,.209,.554,.137,.011],[-.418,.176,.408,.007])
-   side(red,[-.631,.208,.737,.001],[-.545,.211,.751,.021],[-.507,.207,.785,.034],[-.501,.179,.855,.017],[-.498,.163,.886,.001])
+   side(red,[-.625,.205,.719,.001],[-.579,.213,.739,.021],[-.536,.21,.761,.044],[-.512,.203,.792,.034],[-.486,.185,.849,.016],[-.478,.17,.892,.001])
    line(black,.009,[.163,.609,-.711],[.211,.59,-.607],[.214,.529,-.527],[.178,.316,-.438],[.157,.229,-.367])
    line(trim,.006,[.151,.582,-.712],[.183,.596,-.672],[.206,.602,-.61])
-   // Wraparound headlight and indicator wedges share the same leading seam.
-   function lensStrip(c,rows,bow){
-    return surface(c,30,9,(u,v)=>{
-     const [x,y,z,h,depth]=spline(rows,u)
-     return [k*x,y+h*v,z+v*depth-bow*Math.sin(v*Math.PI)]
+   // The lens follows the V of the face panel. Each station carries
+   // separate lower and upper edges so the corners sweep back.
+   function blade(c,rows,bow){
+    return surface(c,36,14,(u,v)=>{
+     const [x,y,z,top,back]=spline(rows,u)
+     return [k*x,y+(top-y)*v,z+(back-z)*v-bow*Math.sin(Math.PI*v)]
     })
    }
-   lensStrip(black,[[0,.638,-.845,.123,.002],[.08,.631,-.829,.135,.01],[.151,.659,-.787,.107,.024],[.189,.729,-.694,.041,.003]],.029)
-   lensStrip(lens,[[0,.651,-.853,.099,.004],[.083,.646,-.837,.109,.002],[.141,.668,-.8,.08,.011],[.181,.731,-.738,.012,.009]],.026)
-   lensStrip(0xe7ecf0,[[.058,.768,-.828,.003,.005],[.119,.776,-.8,.028,.021],[.164,.807,-.733,.034,.027],[.192,.872,-.62,.003,.002]],.012)
-   line(black,.007,[0,.754,-.86],[.086,.764,-.841],[.145,.759,-.8],[.182,.742,-.722])
-   line(silver,.005,[0,.655,-.853],[.076,.65,-.837],[.14,.669,-.801],[.177,.733,-.739])
-   for(let i=1;i<7;i++){
-    const u=i/7
-    line(0xd1d9dc,.002,[u*.146,.662+.018*u,-.866+.058*u*u],[u*.144,.701,-.882+.057*u*u],[u*.14,.742,-.864+.053*u*u])
-   }
-   blob(0xe8a449,k*.164,.817,-.727,.011,.007,.012)
-   line(graphite,.005,[0,.792,-.806],[.077,.841,-.732],[.108,.893,-.622],[.093,.938,-.537])
+   blade(black,[[0,.625,-.848,.738,-.892],[.062,.629,-.835,.747,-.869],[.134,.656,-.804,.781,-.822],[.181,.716,-.753,.806,-.743],[.204,.795,-.664,.814,-.67]],.01)
+   const glass=blade(lens,[[0,.644,-.859,.724,-.891],[.044,.646,-.852,.733,-.881],[.094,.657,-.833,.748,-.855],[.139,.678,-.809,.77,-.817],[.174,.721,-.769,.785,-.761],[.196,.792,-.694,.797,-.697]],.014)
+   glass.material=reflector
+   blade(paint,[[0,.733,-.895,.844,-.73],[.054,.742,-.879,.854,-.719],[.12,.768,-.839,.867,-.692],[.17,.796,-.775,.88,-.639],[.201,.811,-.692,.845,-.624]],.009)
+   blade(0x0c0e12,[[0,.731,-.896,.757,-.885],[.083,.746,-.864,.786,-.839],[.153,.782,-.802,.819,-.767],[.199,.812,-.697,.836,-.682]],.005)
+   blade(0x8c989f,[[.062,.788,-.845,.793,-.841],[.116,.804,-.819,.827,-.797],[.164,.827,-.752,.862,-.716],[.191,.855,-.686,.877,-.658],[.202,.896,-.596,.9,-.592]],.006)
+   blade(0xe6e9e8,[[.074,.794,-.842,.795,-.842],[.121,.813,-.815,.822,-.809],[.161,.833,-.766,.852,-.742],[.19,.864,-.683,.876,-.664],[.2,.894,-.609,.896,-.602]],.003)
+   line(black,.004,[0,.735,-.898],[.051,.742,-.885],[.111,.759,-.847],[.172,.794,-.777],[.202,.812,-.69])
+   line(0x53565a,.003,[0,.644,-.86],[.07,.651,-.843],[.137,.676,-.812],[.174,.72,-.774],[.195,.787,-.702])
+   line(0x25262b,.004,[0,.763,-.878],[.079,.793,-.83],[.124,.85,-.732],[.119,.917,-.578])
    pin(metal,.014,[k*.07,.273,-.63],[k*.07,.675,-.514])
    pin(graphite,.026,[k*.07,.268,-.631],[k*.07,.49,-.566])
    pin(black,.029,[k*.07,.465,-.573],[k*.07,.49,-.566])
@@ -178,8 +320,8 @@ function skutik(T,rider=true,linear=false,beat=!linear){
    ctx.fillStyle='#eeeae0';ctx.textAlign='center';ctx.font='bold 87px sans-serif'
    ctx.fillText('Z 2741 DK',256,100);ctx.font='bold 38px sans-serif';ctx.fillText('12 • 29',256,145)
    const m=new T.Mesh(new T.PlaneGeometry(.251,.081),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}))
-   m.position.set(0,front?.935:.515,front?-.72:.957);m.rotation.order='YXZ';m.rotation.y=front?Math.PI:0;m.rotation.x=front?-.49:-.19
-   mesh(new T.BoxGeometry(.257,.086,.014),black,0,front?.93:.515,front?-.711:.948,parts).rotation.x=front?.49:-.19
+   m.position.set(0,front?.943:.515,front?-.716:.957);m.rotation.order='YXZ';m.rotation.y=front?Math.PI:0;m.rotation.x=front?-1.12:-.19
+   mesh(new T.BoxGeometry(.257,.086,.014),black,0,front?.934:.515,front?-.712:.948,parts).rotation.x=front?1.12:-.19
    parts.add(m)
   }
   plate(true)
@@ -187,7 +329,7 @@ function skutik(T,rider=true,linear=false,beat=!linear){
   for(let k of [-1,1]){
    pin(trim,.009,[.072*k,.902,-.607],[.072*k,.932,-.707])
    pin(black,.017,[.072*k,.49,.859],[.072*k,.52,.936])
-   blob(silver,.107*k,.924,-.726,.005,.005,.005)
+   blob(silver,.107*k,.941,-.726,.005,.005,.005)
    pin(black,.028,[.167*k,1.015,-.516],[.24*k,1.015,-.516])
    for(let i=0;i<9;i++)pin(0x303037,.026,[k*(.245+i*.012),1.015,-.516],[k*(.248+i*.012),1.015,-.516])
    linePanel(k)
@@ -199,7 +341,7 @@ function skutik(T,rider=true,linear=false,beat=!linear){
    pin(black,.013,[k*.166,.282,.149],[k*.18,.352,.298])
    pin(silver,.009,[k*.178,.29,.167],[k*.191,.344,.292])
    for(let j=0;j<3;j++)pin(0x101014,.005,[k*.175,.349+j*.018,.187],[k*.185,.371+j*.018,.25])
-   pipe(black,.005,[[k*.092,.546,-.611],[k*.092,.547,-.68],[k*.09,.522,-.767],[k*.081,.487,-.844]])
+   pipe(black,.005,[[k*.091,.547,-.611],[k*.091,.547,-.68],[k*.089,.521,-.767],[k*.084,.483,-.806]])
    pin(black,.015,[k*.065,.685,.774],[k*.075,.51,.906])
   }
   blob(0x434953,0,1.07,-.506,.111,.027,.061).rotation.x=.39
@@ -223,7 +365,7 @@ function skutik(T,rider=true,linear=false,beat=!linear){
     const m=mats.get(c);if(!m)continue
     m.envMap=env;m.reflectivity=r;m.combine=T.MixOperation
    }
-   mats.get(lens).color.setHex(0x778694)
+   reflector.envMap=env;reflector.reflectivity=.18;reflector.combine=T.MixOperation
   }
   // Bake fixed fairings by finish. Animated wheels, rider, seat and lights stay independent.
   const batches=new Map()
@@ -251,24 +393,21 @@ function skutik(T,rider=true,linear=false,beat=!linear){
    g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
    g.setIndex(indices);parts.add(new T.Mesh(g,material))
   }
-  if(!linear)showroom()
- }
- function showroom(){
-  for(const w of wheels){
-   for(let k of [-1,1]){
-    for(let r of [.195,.251])mesh(new T.TorusGeometry(r,.002,6,60),0x303135,k*.04,0,0,w).rotation.y=Math.PI/2
-    mesh(new T.CylinderGeometry(.023,.023,.018,8),metal,k*.082,0,0,w).rotation.z=Math.PI/2
+  if(!linear){
+   showroom()
+   const vents=0x17191c
+   for(let n=0;n<6;n++){
+    const z=.44+n*.033
+    pin(vents,.006,[.239,.299+n*.009,z+.052],[.24,.342+n*.009,z+.074])
    }
-   for(let i=0;i<68;i++)for(let k of [-1,1]){
-    const a=i*Math.PI/34
-    bar(0x26272a,.0025,[k*.004,.271*Math.cos(a),.271*Math.sin(a)],[k*.037,.255*Math.cos(a+.07),.255*Math.sin(a+.07)],w)
-   }
-   if(w.position.z<0){
-    mesh(new T.RingGeometry(.072,.103,64),0x9b9da1,-.053,0,0,w).rotation.y=-Math.PI/2
-    for(let j=0;j<24;j++)mesh(new T.CircleGeometry(.004,8),0x1c1c1d,-.054,.092*Math.cos(j*.2618),.092*Math.sin(j*.2618),w).rotation.y=-Math.PI/2
-    oval(0x4c4c51,-.079,.309,-.557,.03,.053,.034)
+   blob(0x26272b,.164,.284,.325,.028,.077,.078)
+   for(let n=0;n<12;n++){
+    const a=Math.PI*n/6
+    pin(0x101215,.005,[.191,.284+.033*Math.cos(a),.325+.033*Math.sin(a)],[.19,.284+.063*Math.cos(a+.12),.325+.063*Math.sin(a+.12)])
    }
   }
+ }
+ function showroom(){
   const points=[]
   for(let j=0;j<=120;j++){
    const a=j*.55
