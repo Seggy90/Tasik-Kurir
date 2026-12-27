@@ -482,6 +482,113 @@ function batch8(parent){
  const piece=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:21,specular:0x30343c}))
  parent.add(piece);piece.castShadow=true
 }
+// Visual rigs are children only. Physics, routes and interaction distances use the original roots.
+const reflect9=(mesh,amount=.18)=>{
+ const old=mesh.material
+ mesh.material=new T.MeshPhongMaterial({color:old.color,envMap:streetEnv8,reflectivity:amount,combine:T.MixOperation,shininess:74,specular:0x878fa0,side:old.side})
+}
+const coats9=[0x1d5d66,0x94423c,0x2c4568,0x715133,0x475733,0x734f7b,0x99532c,0x363e4c]
+const helmets9=[0xb43228,0xeae7dd,0x1f2935,0x48647b,0xd58c24,0x37554b]
+function tint9(mesh,color){
+ mesh.material=mesh.material.clone()
+ mesh.material.color.setHex(color).convertLinearToSRGB()
+}
+function lamp9(root,color,x,y,z,w,h){
+ const m=ball(root,color,w,h,.016,x,y,z)
+ m.material=new T.MeshBasicMaterial({color})
+ return m
+}
+function contact9(root,width,length,y){
+ const shadow=new T.Mesh(new T.PlaneGeometry(width,length),shade7.material)
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=y;root.add(shadow)
+ return shadow
+}
+function trimMotor9(root,id,parked=false){
+ const main=root===bike,detail=new T.Group
+ root.add(detail)
+ // Keep the stock skutik parts available, but draw just one mirror pair and cargo box.
+ for(const m of root.children){
+  if(!m.isMesh)continue
+  const {x,y,z}=m.position
+  const mirror=(y===1.208&&Math.abs(Math.abs(x)-.282)<.001)||(Math.abs(y-1.1055)<.001&&Math.abs(z+.5505)<.002)
+  const bag=(main||id%3!==0)&&z>.21&&z<.35&&y>.93&&y<1.29
+  if(mirror||bag){m.layers.mask=0;m.castShadow=false}
+ }
+ if(!main){
+  // Paint is per rider. Do not recolour the shared skutik materials.
+  for(const m of root.children){
+   if(!m.isMesh)continue
+   const p=m.position
+   if(p.y===1.486){tint9(m,helmets9[id%6]);reflect9(m,.17)}
+   else if(p.y>.95&&p.y<1.25&&m.material.color.g>m.material.color.r*1.9)tint9(m,coats9[id%8])
+   else if(m.geometry.type==='BufferGeometry'&&m.material.color.b<.19&&m.material.color.r<.16){
+    tint9(m,[0x283044,0x69302a,0x43484b,0x1f4c56][id%4]);reflect9(m,.14)
+   }
+   if(m.geometry.type==='BoxGeometry'&&p.z>.2)tint9(m,p.y===1.099?0x232a34:0x727d82)
+  }
+  const contact=contact9(root,1.18,2.51,parked?-.025:.028)
+  contact.rotation.order='ZXY';contact.rotation.z=-root.rotation.z
+  if(!parked){
+   lamp9(root,0xffeed3,0,.706,-.853,.105,.039)
+   lamp9(root,0xff3627,0,.739,.867,.099,.028)
+  }
+ }
+ for(const k of [-1,1]){
+  rod(detail,[k*.065,.57,.815],[k*.098,.525,.945],.011,0x414748)
+  ball(detail,0xc3c6bd,.009,.009,.009,k*.092,.544,.962)
+  rod(detail,[k*.116,.586,.686],[k*.174,.74,.46],.009,0xc0bbae)
+  if(!main){
+   rod(detail,[k*.226,1.021,-.537],[k*.327,1.223,-.558],.011,0x1a1e23)
+   ball(detail,0x222932,.083,.05,.026,k*.342,1.224,-.559)
+   ball(detail,0x9fbbc9,.071,.041,.014,k*.342,1.224,-.54)
+  }
+ }
+ for(const w of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
+  const rings=new T.Group()
+  for(const k of [-1,1]){
+   obj(rings,new T.TorusGeometry(.201,.005,6,36),0xb2b7b7,k*.027,0,0).rotation.y=Math.PI/2
+   obj(rings,new T.CylinderGeometry(.048,.048,.017,16),0x929aa3,k*.061,0,0).rotation.z=Math.PI/2
+   for(let i=0;i<5;i++){
+    const a=i*1.2566
+    rod(rings,[k*.024,.047*Math.sin(a),.047*Math.cos(a)],[k*.023,.181*Math.sin(a+.22),.181*Math.cos(a+.22)],.008,0x969da1)
+   }
+  }
+  batch8(rings);w.add(rings)
+ }
+ batch8(detail)
+ const plate=badge8(root,main?'Z  2741  DK':'Z '+(3111+id*17)+' TS',.254,.084,.515,.96)
+ plate.rotation.x=-.19
+}
+function trimCar9(root,id,bus=false,cityVan=false){
+ const type=root.userData.model,carry=type==='Carry',truck=type==='Rangga'
+ const body=new T.Group;root.add(body)
+ if(bus||cityVan){
+  contact9(root,bus?3.8:2.91,bus?13.2:5.3,.028)
+  badge8(root,'Z '+(4026+id)+' TA',.493,.143,.5,bus?-5.79:-2.154,'#ffc52b','#1a1c1f')
+  if(bus)badge8(root,'Z '+(4026+id)+' TA',.531,.145,.754,5.787,'#ffc52b','#1a1c1f')
+  if(cityVan)for(const m of root.children)if(m.geometry?.type==='ExtrudeGeometry'&&m.position.y>1.1)reflect9(m,.15)
+ }
+ for(const k of [-1,1]){
+  let x=bus?.88:cityVan?.61:carry?.552:.58
+  lamp9(root,0xfff1cf,k*x,bus?.93:cityVan?.79:carry?.727:.75,bus?-5.702:cityVan?-2.13:carry?-2.12:-2.189,bus?.208:.112,truck?.068:.032)
+  lamp9(root,0xf33320,k*(bus?.94:carry?.67:.698),bus?1.95:truck?.555:carry?.746:cityVan?.72:.965,bus?5.753:carry?2.034:cityVan?2.148:2.158,bus?.112:.066,truck?.048:cityVan?.062:.093)
+  if(!bus&&!cityVan&&!carry){
+   const z=truck?-1.61:-.68
+   ball(body,0xa9bdc6,.085,.041,.013,k*.99,1.22,z)
+   rod(body,[k*.87,.662,-.96],[k*.87,.684,.99],.012,0x858e95)
+  }
+  for(const end of [-1,1]){
+   const X=k*(bus?1.316:cityVan?.911:carry?.903:.94),Z=end*(bus?(end<0?3.42:3.48):cityVan?1.36:carry?1.345:end<0?1.34:1.36),Y=bus?.53:cityVan?.36:.335
+   const radius=bus?.293:.186
+   obj(body,new T.TorusGeometry(radius,.012,6,28),0xcbd2d4,X,Y,Z).rotation.y=Math.PI/2
+   for(let j=0;j<6;j++){
+    let a=j*Math.PI/3
+    ball(body,0x252a2e,.009,.017,.017,X,Y+radius*.46*Math.sin(a),Z+radius*.46*Math.cos(a))
+   }
+  }
+ }
+ batch8(body)
+}
 function sedan(color,model='Avanza',id=0){
  const car=new T.Group(),truck=model==='Rangga',xenia=model==='Xenia',travel=xenia&&id%3===0
  let paint=truck?[0xecece5,0xbac1c6][Math.floor(id/6)%2]:xenia?[0x722131,0x214772,0xbcc6cc][Math.floor(id/6)%3]:[0xb9c3ca,0x191d25,0xe6e8e7,0xb9c3ca][(id+Math.floor(id/6))%4]
@@ -614,6 +721,8 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
   let curve=routeCurve(pavements[ix*12+j]),len=curve.getLength()
   let m=new T.Group;scene.add(m)
   let idx=(j+ix)%6,col=[0x365982,0xad5c57,0x547852,0x79395c,0xd99434,0x447478][idx]
+  const fabric=[0x2e587b,0x9a4948,0x52725c,0x67485a,0xcd9038,0x406b74,0x876f50,0x32404d,0xb6a877,0x6f84a4,0x7e604f,0x9c7357]
+  col=fabric[(j+ix*5)%fabric.length]
   let limbs=[]
   const shadow=new T.Mesh(new T.PlaneGeometry(.78,.54),shade7.material)
   shadow.rotation.x=-1.571;shadow.position.y=.022;m.add(shadow)
@@ -628,14 +737,17 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
    let leg=new T.Group;leg.position.set(s*.094,.826,0);m.add(leg)
    obj(leg,new T.CylinderGeometry(.093,.081,.369,14),0x263648,0,-.18,-.018)
    ball(leg,0x263648,.083,.09,.083,0,-.373,-.018)
-   obj(leg,new T.CylinderGeometry(.081,.057,.351,14),0x283747,0,-.55,-.008)
-   ball(leg,0x22282d,.081,.069,.137,0,-.76,-.042)
+   const knee=new T.Group;leg.add(knee);knee.position.set(0,-.373,-.018)
+   obj(knee,new T.CylinderGeometry(.081,.057,.351,14),0x283747,0,-.177,.01)
+   ball(knee,0x22282d,.081,.069,.137,0,-.387,-.024)
+   ball(knee,0x8f9289,.08,.017,.14,0,-.436,-.023)
    let arm=new T.Group;arm.position.set(s*.209,1.325,0);m.add(arm)
    ball(arm,col,.079,.092,.081,0,-.023,0)
    rod(arm,[0,0,0],[s*.039,-.249,.027],.068,col)
    rod(arm,[s*.039,-.237,.027],[s*.045,-.468,-.061],.048,skin)
    ball(arm,skin,.061,.08,.06,s*.045,-.51,-.051)
-   limbs.push({leg,arm,s})
+   if(idx%2===0)rod(arm,[s*.028,-.168,.016],[s*.04,-.19,.021],.071,0xd3c5ad)
+   limbs.push({leg,arm,s,knee})
   }
   obj(m,new T.LatheGeometry([[.194,0],[.201,.087],[.162,.251],[.197,.48],[.192,.561],[.082,.618]].map(([w,y])=>new T.Vector2(w,y)),24),col,0,.78,0).scale.z=.76
   if(idx%3===0){
@@ -645,7 +757,21 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
   ball(m,idx%2?col:0x292125,.15,idx%2?.24:.144,.151,0,1.548,.025)
   ball(m,skin,.123,.149,.121,0,1.495,-.058)
   for(let side of [-1,1])ball(m,0x2b2624,.012,.012,.013,side*.046,1.519,-.169)
-  walkers.push({m,curve,len,start:len*.5,side:0,limbs,idx,phase:j*.81})
+  const torso=new T.Group()
+  for(let child of [...m.children])if(child!==shadow&&!limbs.some(l=>l.leg===child))torso.add(child)
+  ball(torso,0x733c32,.031,.005,.007,0,1.443,-.175)
+  if(idx%2===1){
+   ball(torso,col,.176,.114,.145,0,1.382,.009)
+  }else{
+   rod(torso,[0,1.315,-.12],[0,.898,-.131],.006,0xd0c6ad)
+   obj(torso,new T.BoxGeometry(.073,.078,.014),0x394457,.082,1.186,-.135)
+  }
+  if(idx===4||idx===0){
+   ball(torso,0x283340,.139,.034,.139,0,1.615,-.118)
+   ball(torso,0x283340,.137,.077,.131,0,1.64,-.039)
+  }
+  batch8(torso);m.add(torso)
+  walkers.push({torso,m,curve,len,start:len*.5,side:0,limbs,idx,phase:j*.81})
  }
 }
 function point(curve,u){return curve.getPoint(clamp(u,0,1))}
@@ -724,7 +850,19 @@ function animateCars(dt){
   m.visible=(mode||follow>=0||d<250)&&Math.hypot(m.position.x-focus.x,m.position.z-focus.z)<(mode?64:105)
   if(!m.visible)continue
   m.rotation.y=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)
-  for(let {leg,arm,s} of w.limbs){leg.rotation.x=.41*s*Math.sin(clock*5+phase)*Math.cos(f);arm.rotation.x=-leg.rotation.x}
+  // Stride follows distance along the existing pavement path, including deceleration at the ends.
+  const gait=u*len*Math.PI/.585*(Math.cos(f)<0?-1:1),weight=Math.min(1,Math.abs(Math.cos(f))*3)
+  w.torso.position.y=.027*weight*Math.abs(Math.sin(gait))
+  w.torso.rotation.y=.084*Math.cos(gait)*weight
+  w.torso.rotation.z=.013*Math.sin(gait)*weight
+  for(let {leg,arm,s,knee} of w.limbs){
+   let step=gait+(s<0?Math.PI:0)
+   const swing=Math.sin(step)*weight,lift=Math.max(0,Math.cos(step))*weight
+   knee.rotation.x=-.59*lift
+   leg.rotation.x=.36*swing+.29*lift
+   arm.rotation.x=-.32*swing+.073
+   leg.position.y=.826-.043*swing*swing
+  }
   if(mode&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
  }
  $('greet').hidden=!nearby
@@ -1172,6 +1310,7 @@ const vapor=new T.Points(smokeGeo,new T.PointsMaterial({color:0xc7c8c5,transpare
 const flashes=[-1,1].map(s=>{let m=ball(bike,0xff8e10,.049,.037,.028,s*.129,.737,.831);m.material.emissive.setHex(0xff6800);return m})
 
 function atmosphere(dt){
+ pose9(dt)
  surface.material.uniforms.time.value=clock
  const nearLake=Math.hypot(cam.position.x+3741,cam.position.z-982)<2200
  surface.visible=shore.visible=nearLake||d>1900&&!mode
@@ -1353,7 +1492,7 @@ for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[326,
  plaque(n,x,.81,z+.46,1.48,0,'#83292a');carts.push(m)
 }
 for(let [x,z,color] of [[338,-398,0x282c31],[351,-385,0xe6e4d9],[352.9,-382.7,0x888d97]]){
- const car=sedan(color)
+ const car=sedan(color);trimCar9(car,0)
  car.position.set(x,.01,z);car.rotation.y=-.87;city.add(car)
 }
 for(let [x,z,a] of [[339,-382,-.86],[353,-373,-.86],[-79,351,1.76]]){
@@ -1361,10 +1500,10 @@ for(let [x,z,a] of [[339,-382,-.86],[353,-373,-.86],[-79,351,1.76]]){
   const parked=skutik(T,false,true)
   parked.rotation.set(0,a+.3,.13)
   parked.position.set(x+i*1.08*Math.cos(a),.07,z-i*1.08*Math.sin(a))
-  city.add(parked)
+  trimMotor9(parked,i,true);city.add(parked)
  }
 }
-for(let j=0;j<5;j++){let park=skutik(T,false,true);park.rotation.set(0,.87,.16);park.position.set(-189-j*2,.08,341-j*.644);city.add(park)}
+for(let j=0;j<5;j++){let park=skutik(T,false,true);park.rotation.set(0,.87,.16);park.position.set(-189-j*2,.08,341-j*.644);trimMotor9(park,j+3,true);city.add(park)}
 for(let [x,z,angle] of [[-3169,-3822,.4],[-377,1946,.3]]){
  let group=new T.Group();group.position.set(x,0,z);group.rotation.y=angle;city.add(group)
  let mall=x>-1000
@@ -1818,6 +1957,83 @@ function dress(){
  for(let m of paintParts)m.material.color.setHex([0x191b22,0x9b2924,0x23597b,0x087862,0xddd4ae][modPaint]).convertLinearToSRGB()
  for(let m of rims)m.material.color.setHex([0x252529,0xc39c52,0xd7d7d7][modRim]).convertLinearToSRGB()
 }
+for(const [id,v] of traffic.entries()){
+ if(v.moto)trimMotor9(v.van,id)
+ else trimCar9(v.van,id,!!v.bus,!!v.no)
+}
+trimMotor9(bike,0)
+trimCar9(pickup,0)
+const upper9=new T.Group(),head9=new T.Group()
+// Rotate the jacket around the pelvis and the helmet around the neck.
+// The hand grips, delivery rack and footrests stay attached to the bike.
+for(const m of [...bike.children]){
+ const p=m.position
+ if(!m.isMesh||p.y<.94||p.z<-.34||Math.abs(p.x)>.285)continue
+ if(p.y>=1.39)head9.add(m)
+ else if(p.z<.16)upper9.add(m)
+}
+const hip9=new T.Group(),neck9=new T.Group()
+hip9.position.set(0,.832,.04);upper9.position.copy(hip9.position).multiplyScalar(-1)
+neck9.position.set(0,1.323,-.042);head9.position.copy(neck9.position).multiplyScalar(-1)
+bike.add(hip9);hip9.add(upper9);upper9.add(neck9);neck9.add(head9)
+const visor9=head9.children.find(m=>m.position.z===-.169)
+if(visor9){
+ visor9.material=new T.MeshPhongMaterial({color:0x658999,transparent:true,opacity:.31,depthWrite:false,envMap:streetEnv8,reflectivity:.46,combine:T.MixOperation})
+ visor9.renderOrder=3
+}
+const face9=new T.Group();head9.add(face9)
+ball(face9,0xb77349,.113,.14,.08,0,1.416,-.171)
+ball(face9,0xa36945,.023,.03,.021,0,1.417,-.249)
+ball(face9,0x5a3329,.037,.006,.008,0,1.379,-.249)
+for(let k of [-1,1]){
+ ball(face9,0x302122,.012,.01,.009,k*.044,1.447,-.244)
+ rod(face9,[k*.024,1.468,-.246],[k*.066,1.463,-.237],.006,0x38261d)
+ rod(face9,[k*.112,1.433,-.166],[k*.067,1.323,-.182],.012,0x272525)
+}
+batch8(face9)
+const coat9=new T.Group();upper9.add(coat9)
+for(let k of [-1,1]){
+ rod(coat9,[k*.128,1.26,-.113],[k*.096,.933,-.122],.024,0x193c40)
+ for(let i=0;i<3;i++)rod(coat9,[k*.176,1.231-i*.04,-.11-i*.027],[k*.218,1.214-i*.04,-.082-i*.036],.009,0x206e69)
+ ball(coat9,0x19746a,.083,.083,.101,k*.15,1.225,-.061)
+}
+rod(coat9,[0,.873,-.108],[0,1.291,-.134],.008,0xdac8a7)
+batch8(coat9)
+// Insulated top case with a stitched lid, steel rack and reflective corner tapes.
+const rack9=new T.Group();bike.add(rack9)
+for(let k of [-1,1]){
+ rod(rack9,[k*.134,.732,.57],[k*.208,.86,.825],.018,0x3a4044)
+ rod(rack9,[k*.205,.849,.44],[k*.205,.849,.845],.016,0x9da3a5)
+}
+function case9(w,h,l,y,c){
+ const shape=new T.Shape(),a=w*.5-.022,b=h*.5-.022
+ shape.moveTo(-a,-b);shape.lineTo(a,-b);shape.lineTo(a,b);shape.lineTo(-a,b);shape.closePath()
+ obj(rack9,new T.ExtrudeGeometry(shape,{depth:l-.044,bevelSize:.022,bevelThickness:.022,bevelSegments:5}),c,0,y,.638-l*.5+.022)
+}
+case9(.476,.306,.403,1.013,0x0c4443);case9(.499,.077,.426,1.187,0x182932)
+for(let k of [-1,1]){
+ obj(rack9,new T.BoxGeometry(.028,.253,.025),0x14272a,k*.191,1,.84)
+ obj(rack9,new T.BoxGeometry(.046,.064,.028),0xc3cebd,k*.191,1.066,.847)
+ obj(rack9,new T.BoxGeometry(.202,.022,.025),0xffbd3e,k*.115,.905,.842)
+ obj(rack9,new T.BoxGeometry(.017,.026,.34),0xffc54d,k*.237,.905,.636)
+}
+batch8(rack9)
+let caseLogo9=tag.clone();caseLogo9.layers.enable(0);caseLogo9.position.set(0,1.035,.853);bike.add(caseLogo9)
+shade7.castShadow=false
+let prevSpeed9=0
+function pose9(dt){
+ const gain=-Math.expm1(-dt*8)
+ const acc=mode&&dt>0?clamp((speed-prevSpeed9)/dt,-10,6):0
+ prevSpeed9=mode?speed:0
+ const bank=mode&&!fallen&&rideModel!==5?bike.rotation.z:0
+ hip9.rotation.z+=(bank*.29-hip9.rotation.z)*gain
+ hip9.rotation.x+=(-.018-acc*.012-hip9.rotation.x)*gain
+ neck9.rotation.z+=(-bank*.52-neck9.rotation.z)*gain
+ neck9.rotation.y+=(bank*.52-neck9.rotation.y)*gain
+ neck9.rotation.x+=(-hip9.rotation.x*.72-neck9.rotation.x)*gain
+ shade7.rotation.order='ZXY';shade7.rotation.z=-bike.rotation.z
+}
+
 dress()
 
 function fall(msg){
