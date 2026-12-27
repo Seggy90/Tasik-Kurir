@@ -1,6 +1,7 @@
 import gzip,base64,json
 s=open('game.html').read()
-p=open('game.js').read()
+p=open('scooter.js').read()+'\n'+open('game.js').read().replace("roads=await (await fetch('jalan.json')).json()","roads="+open('Tasik/Data/jalan.json').read()+";")
+s=s.replace('<script src="scooter.js"></script>','')
 i=p.index('let res=await fetch("./map.bin")');j=p.index('let s=new Int16Array',i)
 p=p[:i]+'''let raw=await new Response(new Blob([Uint8Array.from(atob("'''+base64.b64encode(gzip.compress(open('tris','rb').read(),5)).decode()+'''"),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 '''+p[j:]

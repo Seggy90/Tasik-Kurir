@@ -16,11 +16,13 @@
 #choices button:first-child{background:#ffcc70;color:#14252d}#choices button:first-child em{color:#534022}
 #choices button:hover,#cast button:hover{outline:2px solid #7be7c6}#phone h2{margin:1px 0}#phone small{font-size:10px;letter-spacing:1.4px}
 @media(max-height:530px) and (orientation:landscape){#sheet{width:94vw}#portrait{float:left;height:64vh;margin-right:18px}#screen{min-height:65vh}.profile{padding:4px 0}#choices button{padding:6px}#cast{display:flex;gap:6px}#chat{top:12px;left:auto;right:78px}}
+#extra{position:fixed;z-index:2;bottom:116px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}#extra button{font-size:12px;padding:9px}#greet{background:#ffce64;color:#13352d}#ride button{padding:6px}#ride button:not(#exit):not(#give){width:min(16vw,100px);height:56px}#left,#right{font-size:21px}#ride{max-width:99vw}#give{padding:16px 25px!important}#exit{font-size:12px}
+@media(max-height:480px){#ride{bottom:23px}#extra{bottom:95px}aside{top:4px;padding:7px 12px}#chat{top:96px}}
 </style>
 <aside><small id="cap">TASIKMALAYA　 /　 1 : 1</small><h2 id="title">Memuat pusat kota…</h2><div id="info">2 × 2 km</div><div id="bar" hidden><div id="prog"></div></div></aside>
 <div id="tools"><button id="plus">+</button><button id="minus">−</button><button id="north">N</button><button id="rot">↻</button></div>
-<nav id="menu"><select id="sel"><option>Masjid Agung</option><option>Alun-Alun</option><option>Stasiun</option><option>HZ × Cihideung</option><option>Seluruh peta</option><option>Angkot 01</option><option>Angkot 02</option><option>Angkot 03</option><option>Angkot 04</option><option>Angkot 05</option><option>Pos Polisi</option></select><button class="go" id="start">Misi kurir →</button></nav>
-<nav id="ride" hidden><button id="exit">Peta</button><button id="brake">REM</button><button id="gas">GAS</button><button class="go" id="give" hidden>Serahkan</button></nav>
+<nav id="menu"><select id="sel"><option>Masjid Agung</option><option>Alun-Alun</option><option>Stasiun</option><option>HZ × Cihideung</option><option>Seluruh peta</option><option>Angkot 01</option><option>Angkot 02</option><option>Angkot 03</option><option>Angkot 04</option><option>Angkot 05</option><option>Pos Polisi</option><option>APILL Taman Kota</option><option>APILL Alun-Alun</option></select><button class="go" id="start">Misi kurir →</button></nav>
+<div id="extra"><button id="assist" hidden>Setir manual</button><button id="greet" hidden>Sapa</button></div><nav id="ride" hidden><button id="exit">Peta</button><button id="left" aria-label="Belok kiri">◀</button><button id="right" aria-label="Belok kanan">▶</button><button id="brake">REM</button><button id="gas">GAS</button><button class="go" id="give" hidden>Serahkan</button></nav>
 <button id="chat" hidden>☏　Hubungi warga</button>
 <section id="phone" hidden aria-label="Percakapan warga">
  <div id="sheet">
@@ -34,5 +36,5 @@
  </div>
  </div>
 </section>
-<footer><a href="./">Galeri</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL　/　Microsoft · CDLA 2.0</footer>
-<script src="three.js"></script><script src="game.js"></script></html>
+<footer><a href="./">Galeri</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL　/　Microsoft · Google Open Buildings v3</footer>
+<script src="three.js"></script><script src="scooter.js"></script><script src="game.js"></script></html>

@@ -2,6 +2,7 @@ import gzip,shapely as S,numpy as np,pickle,json,struct,random,mapbox_earcut as 
 from math import *
 from collections import defaultdict
 B,R,G=[[(*row[:-1],S.from_wkb(row[-1])) for row in group] for group in json.load(gzip.open("map.json.gz"))];random.seed(7);pick=random.choice
+B.extend(({'src':'Google Open Buildings v3','confidence':score},S.from_wkb(wkb)) for score,wkb in json.load(gzip.open("tapak.gz")))
 tiles=defaultdict(list);key='Tanah'
 def tri(a,b,c,color):tiles[key].append((a,b,c,color))
 def quad(a,b,c,d,col):tri(a,b,c,col);tri(a,c,d,col)
@@ -33,8 +34,22 @@ for t,b in G:
  if t.get('leisure')=='park':
   p=coords(b.buffer(-6))
   for a,d in edges(p):strip(a,d,3,-.09,0xe4ceb2)
-  strip((358,26),(444,49),3,-.08,0xe0c6a1);strip((410,5),(392,70),3,-.08,0xe0c6a1);top(ring(401,37,11,24),-.07,0xe0c6a1)
+  # Central field facing Pendopo. Preserve the mapped outline.
+  for pad,col,y in [(3,0xb27559,-.094),(7,0x71a152,-.081)]:
+   top(coords(b.buffer(-pad)),y,col)
+  for p0,p1 in edges(coords(b.buffer(-4))):strip(p0,p1,.16,-.075,0xf6e1c7)
+ if 'sport' in t:
+  top(coords(b),-.09,0xad654b)
+  top(coords(b.buffer(-2)),-.08,0x497f76)
+  for p0,p1 in edges(coords(b.buffer(-3))):strip(p0,p1,.2,-.07,0xffffff)
 key='Jalan'
+for _,X,Z,continuous,arms in json.load(open('signals.json')):
+ for dx,dz,w in arms:
+  for f in np.arange(-w*.45,w*.46,.87):
+   p=(X-dx*8+dz*f,Z-dz*8-dx*f)
+   strip(p,(p[0]-dx*2.8,p[1]-dz*2.8),.44,.042,0xf0ece4)
+  strip((X-dx*11.7,Z-dz*11.7),(X-dx*12.1,Z-dz*12.1),w*.46,.046,0xffffff,-w*.244)
+
 def line(p,w,h,c):
  for a,b in zip(p,p[1:]):strip(a,b,w,h,c)
  for a in p:top(ring(*a,w/2,8),h,c)
@@ -48,7 +63,14 @@ for k,name,w,l in R:
    for off in [-.54,.54]:strip(a,b,.15,.048,0x382e28,off)
   continue
  streets.append([name,w,np.round(p,2).tolist()])
- line(p,w+(.44 if w<6 else 3),-.05,0xc2b7a2);line(p,w,0,0x505660 if w>5 else 0x797973)
+ sidewalk=name in ['Jalan Stasion','Jalan Tarumanagara','Jalan Raden Adipati Aria Wiratanuningrat','Jalan Tentara Pelajar','Jalan Otto Iskandardinata','Jalan Kyai Haji Zaenal Mustofa']
+ line(p,w+(3.34 if sidewalk else .44 if w<6 else 3),-.05,0xc2b7a2)
+ if sidewalk:
+  for a,b in zip(p,p[1:]):
+   for sign in [-1,1]:
+    strip(a,b,1.52,-.028,0xb4aba0,sign*(w/2+.84))
+    strip(a,b,.12,-.018,0xe0d4bf,sign*(w/2+.08))
+ line(p,w,0,0x505660 if w>5 else 0x797973)
  if w>=7:
   for a,b in zip(p,p[1:]):
    for o in [-1,1]:strip(a,b,.13,.012,0xd9d5c3,o*(w/2-.32))
@@ -146,20 +168,22 @@ for t,b in B:
  name=t.get('name','');mos=name=='Masjid Agung';st=name=='Stasiun Tasikmalaya'
  levels=1 if b.area<105 else pick([1,2,2]) if b.area<360 else pick([2,2,3,4])
  if t.get('building:levels','').isdigit():levels=int(t['building:levels'])
+ shop=b.distance(S.LineString([(-88,370),(-437,257)]))<18 and not name
+ if shop:levels=2+(b.area>160)
  h=11 if mos else 6 if st else max(1,levels)*3.45+random.random()*.5
  data.append([t.get('src','OSM'),name,round(h,2),np.round(p,2).tolist()])
  c=0xfff5de if mos or st else pick([0xe6d4b6,0xcac4b8,0xfbf0d5,0xd1ddce,0xe7bc96,0xeae1ce,0xb9c8cc])
  roof=pick([0xba6046,0xc37250,0x9f503c,0x825045,0xbd7452,0x777e80,0x97503d,0xa58674])
  if mos:
   mosque(x,y);continue
- detailed=S.intersects(corridor,b)
+ detailed=shop or S.intersects(corridor,b)
  wall(p,-.15,h,c)
  if detailed:
   for a0,d0 in edges(p):
    aa,dd=[(xx+(xx-x)*.084,yy+(yy-y)*.084) for xx,yy in [a0,d0]]
    quad(pt(a0,h),pt(d0,h),pt(dd,h),pt(aa,h),0x655446)
    quad(pt(aa,h),pt(dd,h),pt(dd,h-.17),pt(aa,h-.17),0x7b4932)
- if len(p)==4 and b.area<460:
+ if not shop and len(p)==4 and b.area<460:
   a,d,e,f=[(xx+(xx-x)*.084,yy+(yy-y)*.084) for xx,yy in p] if detailed else p
   if dist(a,d)<dist(d,e):a,d,e,f=d,e,f,a
   def peak(a,d):return ((a[0]+d[0]+x)*.333333,h+min(3,sqrt(b.area)*.17),(a[1]+d[1]+y)*.333333)
@@ -185,7 +209,7 @@ for t,b in B:
     if (detailed and j<2) or (abs(x)<180 and abs(y)<220):
      for u in (q,(q+r)/2,r):quad(at(u-.045,z,.118*sign),at(u+.045,z,.118*sign),at(u+.045,z+1.7,.118*sign),at(u-.045,z+1.7,.118*sign),0xeae7da)
      quad(at(q-.12,z,.28*sign),at(r+.12,z,.28*sign),at(r+.12,z-.155,.28*sign),at(q-.12,z-.155,.28*sign),0xddd5bc)
-  if detailed:
+  if detailed and not name:
    def front(q,r,z,H,off,col):quad(at(q,z,off*sign),at(r,z,off*sign),at(r,H,off*sign),at(q,H,off*sign),col)
    trim=[0x27665f,0xb65138,0x88502f,0x385467,0xd68a2d][int(abs(x+y))%5]
    front(0,L,.05,.38,.08,0x80756b)
@@ -212,6 +236,7 @@ tree=S.STRtree([b for t,b in B]+roadobs)
 parks+=[(random.uniform(-995,995),random.uniform(-995,995)) for _ in range(2700)]
 parks+=list(G[0][1].buffer(-3).exterior.interpolate(float(i)).coords[0] for i in range(0,340,8))
 for x,y in parks:
+ if -455<x<-70 and abs(y-369.64-(x+87.66)*.3229)<11:continue
  if max(abs(x),abs(y))>995 or len(tree.query(S.Point(x,y),predicate='dwithin',distance=.85)):continue
  r=random.uniform(1.5,3.6);h=r*1.86
  cone(x,y,-.14,h,.24,.14,0x745a42,5);c=pick([0x548048,0x668f42,0x769741,0x40795b,0x46754b])
@@ -272,7 +297,7 @@ for k,n,w,l in R:
    X,Y=atp(0,q)
    if walk or 'Zaenal' in n:
     cone(X,Y,.03,.65,.102,.086,0x3c4144,8);cone(X,Y,.51,.59,.108,.107,0xffbb53,8)
-   if int((i-10)/4.5)%4==0:
+   if int((i-10)/4.5)%4==0 and not 'Stasion' in n:
     X,Y=atp(0,q+.47)
     cone(X,Y,-.06,4.16,.092,.067,0x243333)
     cone(X,Y,4.16,4.54,.14,.21,0xffe6a4)
@@ -305,32 +330,6 @@ for src,n,h,p in data:
    f,g=pt2(L*j/N+.08),pt2(L*(j+1)/N-.08)
    if not poly.exterior.is_ccw:f,g=g,f
    fronts.append([*f,*g,round(min(h-.24,7.35),2),int(abs(cx*7+cy*11)+j)%4])
-# Illustrative infill only. Never write inferred shops into OSM/MS footprints.
-key='Ruko_Ilustrasi'
-blocks=S.STRtree([b for _,b in B]+[line.buffer(max(1,w/2)) for _,_,w,line in R])
-rng=random.Random(102)
-for side in [-1,1]:
- for j in range(47):
-  start=11+j*7.3
-  def local(u,v):return (-87.66-.9516*(start+u)+side*.3072*v,369.64-.3072*(start+u)-side*.9516*v)
-  def fp(lo,hi):return [local(u,v) for u,v in [(0,lo),(7.26,lo),(7.26,hi),(0,hi)]]
-  p=fp(7,18)
-  if len(blocks.query(S.Polygon(p),predicate='intersects')):continue
-  height=rng.choice([7.7,8,8.4,9,11.3,12])
-  c=rng.choice([0xbfab93,0xe8dece,0x909a9e,0xcaa884,0xb7b4ab])
-  wall(p,-.1,height,c);top(p,height,0x767775)
-  a,b=local(.14,6.94),local(7.11,6.94)
-  if side==-1:a,b=b,a
-  fronts.append([*np.round(a,2),*np.round(b,2),7,rng.randrange(4)])
-  for u in [.07,7.18]:cone(*local(u,6.85),-.04,height,.145,.145,c,6)
-  for y,dep,col in [(3.36,5.52,rng.choice([0x3c7477,0x963e32,0x3b5168,0xe5b055])),(height,6.6,0xe4ddc9)]:
-   roof=fp(dep,7.4);wall(roof,y,y+.19,col);top(roof,y+.19,col)
-  if height>10:
-   for u in [.6,2.8,5]:
-    a,b=local(u,6.92),local(u+1.75,6.92)
-    quad(pt(a,8),pt(b,8),pt(b,9.9),pt(a,9.9),0x344a58)
-    strip(a,b,.53,8,0xeae0d0)
-  strip(local(0,4),local(7.3,4),6,.04,0x999a95,side*2.9)
 # Fence, decorative parasols and landscape near the eastern entrance.
 key='Taman_Depan'
 for z in [-1,1]:
