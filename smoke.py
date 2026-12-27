@@ -12,12 +12,28 @@ html = (root / 'Tasik-Kurir.html').read_text()
 anchor = 'requestAnimationFrame(frame)}'
 assert html.count(anchor) == 1
 fixture = """window.qa={
- state:()=>({speed,heading,gear,fallen,engine,view,stage,done,remaining,
+ state:()=>({speed,steer8,wobble8,heading,gear,fallen,engine,view,stage,done,remaining,
  money:account.money,stars:account.stars,rideModel,contract:contract?.name,clock,
  red:arms.some(a=>a.state===0),green:arms.some(a=>a.state===2)}),
  skipDraw:()=>{r.render=()=>{}},
  arrive:()=>{bike.position.copy(target.position);bike.position.y=0;speed=0;release()},
- corner:()=>{speed=14;turnR=true},
+ corner:()=>{speed=16;turnR=true;steer8=-1},
+ collision:()=>{
+  release();speed=9
+  const dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
+  const obstacle=traffic[0];obstacle.dir=dir
+  obstacle.van.position.copy(bike.position).addScaledVector(dir,2)
+ },
+ steering:()=>{
+  const sample=(x,v,n)=>{
+   release();let rate
+   for(let i=0;i<n;i++)rate=steerStep8(.25/n,x,v)
+   return rate
+  }
+  const rates=[sample(.5,4,15),sample(1,4,15),sample(1,16,15),sample(1,4,5)]
+  steerStep8(.25,0,4);rates.push(steer8);release()
+  return rates
+ },
  }
  """
 with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
@@ -69,7 +85,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         for _ in range(5):
             click('#season')
             tick()
+        half, full, fast, coarse, released = t.evaluate('qa.steering()')
+        assert abs(half * 2 - full) < .001 and fast < full
+        assert abs(coarse - full) < .001 and 0 < released < .06
         t.evaluate('qa.corner()')
+        turn = tick()
+        assert turn['wobble8'] > 0 and not turn['fallen']
+        t.evaluate('qa.collision()')
         assert tick()['fallen']
         click('#startMotor')
         assert tick()['engine']
