@@ -57,6 +57,86 @@ for k,name,w,l in R:
    x,y=l.interpolate(d).coords[0];a,b=l.interpolate(d+1).coords[0]
    for z in [-1,1]:parks.append((x+(b-y)*(w/2+1.9)*z,y-(a-x)*(w/2+1.9)*z))
 json.dump(streets,open('Tasik/Data/jalan.json','w'),separators=(',',':'))
+def mosque(x,y):
+ cream=0xffefd0;gold=0xe3ac4a;dark=0x1c4447;stone=0xe2d3b7;green=0x26746f
+ def loc(u,v):return (x+.916*u-.402*v,y+.402*u+.916*v)
+ def rect(w,d,base,H,c,u=0,v=0):
+  poly=[loc(u+a,v+b) for a,b in [(-w,-d),(w,-d),(w,d),(-w,d)]]
+  wall(poly,base,H,c);top(poly,H,c)
+ def post(a,b,z,h,r,s,c,n=16):
+  cone(a,b,z,h,r,s,c,n)
+  if s:top(ring(a,b,s,n),h,c)
+ def cup(a,b,z,r):
+  for k in range(13):
+   f=k/13*pi*.5;g=(k+1)/13*pi*.5
+   cone(a,b,z+r*.81*sin(f),z+r*.81*sin(g),r*cos(f),r*cos(g),0xecd39a if k>0 else gold,48)
+  for j in range(24):
+   ang=j*tau/24
+   def rib(t,A):return (a+(r+.056)*cos(t)*cos(A),z+(r+.056)*.81*sin(t),b+(r+.056)*cos(t)*sin(A))
+   for k in range(12):
+    f=k*pi/24;g=f+pi/24
+    quad(rib(f,ang),rib(g,ang),rib(g,ang+.015),rib(f,ang+.015),gold)
+  h=z+r*.81
+  post(a,b,h-.12,h+.52,.12*r,.04*r,gold)
+  post(a,b,h+.5,h+2.5,.12,0,0xb77e25)
+  for i in range(3):post(a,b,h+.6+i*.38,h+.93+i*.38,.21-i*.03,.12,gold)
+ for i in range(5):rect(27.4-i*.28,24.5-i*.28,i*.17-.1,i*.17+.17,stone)
+ rect(23,20,.82,10.8,dark)
+ for z in [1,5.65,10.3]:
+  rect(25.5,22.5,z-.18,z+.12,cream);rect(25.8,22.8,z+.12,z+.26,gold)
+ for k in range(4):
+  W=25 if k%2==0 else 22;D=22 if k%2==0 else 25
+  def point(u,v,h):
+   a,b=loc(*[(u,v),(-v,u),(-u,-v),(v,-u)][k]);return (a,h,b)
+  count=11 if k%2==0 else 9;L=W*2/count
+  for j in range(count):
+   u=-W+L*j
+   a,_,b=point(u,D,0)
+   for z in [1.26,5.91]:
+    post(a,b,z,z+3,.36,.32,cream,8);post(a,b,z,z+.57,.48,.43,stone,8);post(a,b,z+2.26,z+2.52,.33,.53,gold,8)
+    def arc(i,hh=0,offset=0):
+     t=i/16*pi;return point(u+L/2-(L/2-.31)*cos(t),D+.31+offset,z+2.5+1.52*sin(t)**1.3+hh)
+    for i in range(16):
+     p1,p2=arc(i),arc(i+1)
+     quad(p1,p2,(p2[0],z+4.36,p2[2]),(p1[0],z+4.36,p1[2]),cream)
+     quad(arc(i,0,.05),arc(i+1,0,.05),arc(i+1,.125,.05),arc(i,.125,.05),gold)
+    if z>2:quad(point(u,D,z),point(u+L,D,z),point(u+L,D,z+.63),point(u,D,z+.63),green)
+  for i in range(-3,4):
+   a,_,b=point(i*1.9,D+2,0);post(a,b,.4,7.8,.28,.25,cream,10)
+  for z,w,h,c in [(7.7,6.65,8.1,gold),(8.1,6.92,8.45,cream)]:
+   quad(point(-w,D+2.75,z),point(w,D+2.75,z),point(w,D+2.75,h),point(-w,D+2.75,h),c)
+   quad(point(-w,D+2.75,h),point(w,D+2.75,h),point(w,D,h),point(-w,D,h),c)
+ rect(25.25,22.25,10.54,11.1,cream)
+ rect(16,16,11,12.3,green);rect(16.3,16.3,12.3,12.68,stone)
+ post(x,y,12.6,15,14,14,cream,48)
+ for j in range(40):
+  ang=j*tau/40
+  def q(a,h):return x+14.06*cos(a),h,y+14.06*sin(a)
+  quad(q(ang,12.9),q(ang+.104,12.9),q(ang+.104,14.65),q(ang,14.65),dark)
+ post(x,y,14.88,15.28,14,14.55,gold,48);cup(x,y,15.3,14.32)
+ for u in [-1,1]:
+  for v in [-1,1]:
+   a,b=loc(17*u,15*v);post(a,b,11,12.1,5.6,5.55,stone);cup(a,b,12,5.48)
+   a,b=loc(25*u,22*v)
+   for low,hi,R,r,c in [(0,2,2.85,2.6,stone),(2,11,2.48,2.1,cream),(11,25,2.1,1.42,cream),(25,32,1.4,1.2,cream),(32,34,1.18,1.18,green)]:
+    post(a,b,low,hi,R,r,c)
+   for h,r in [(10,2.2),(19,1.87),(25,1.55),(30,1.4),(34,1.22)]:
+    post(a,b,h-.85,h,r,r+.78,stone);post(a,b,h,h+.2,r+.78,r+.78,gold);post(a,b,h+.2,h+.55,r+.73,r+.73,green)
+   for j in range(8):
+    ang=tau*j/8
+    for h,H,r1,r2 in [(11.3,18,2.17,1.85),(19.6,24,1.76,1.53),(25.6,29,1.44,1.34)]:
+     def q(ang,r,h):return (a+r*cos(ang),h,b+r*sin(ang))
+     quad(q(ang,r1,h),q(ang+.2,r1,h),q(ang+.2,r2,H),q(ang,r2,H),green)
+   cup(a,b,34.5,1.96)
+ # tiled forecourt, reflecting basin and planted beds
+ for v in [-12,12]:
+  rect(5.3,5.4,.0,.24,stone,36,v);rect(5,5,.24,.3,0x688445,36,v)
+ a,b=loc(37,0)
+ for H,r,c in [(.4,5.8,stone),(.44,5.36,0x449997),(.87,2.25,cream),(1.26,1.05,green),(2.3,.35,stone)]:post(a,b,-.06,H,r,r,c,32)
+ for i in range(16):
+  t=tau*i/16
+  post(a+cos(t)*3.7,b+sin(t)*3.7,.44,.95,.105,.04,0xe3f3ed,6)
+
 data=[]
 for t,b in B:
  b=b.simplify(.19);p=coords(b);x,y=b.centroid.coords[0];key='Blok_%s_%s'%(int((x+1000)//250),int((y+1000)//250))
@@ -67,17 +147,10 @@ for t,b in B:
  data.append([t.get('src','OSM'),name,round(h,2),np.round(p,2).tolist()])
  c=0xfff5de if mos or st else pick([0xe6d4b6,0xcac4b8,0xfbf0d5,0xd1ddce,0xe7bc96,0xeae1ce,0xb9c8cc])
  roof=pick([0xba6046,0xc37250,0x9f503c,0x825045,0xbd7452,0x777e80,0x97503d,0xa58674])
- wall(p,-.15,h,c)
- top([(a+h*.44,d+h*.32) for a,d in p],-.112,0x626e52)
  if mos:
-  top(p,h,c);wall(p,h-1,h,0xd5af59)
-  dome(x,y,h,12)
-  for a,d in p:
-   u=x+(a-x)*.66;v=y+(d-y)*.66;dome(u,v,h,5)
-   cone(a,d,0,30,2.25,1.25,c,12)
-   for z in [8,17,26,30]:cone(a,d,z-1,z,1.65,2.5,0xdfb363,12);cone(a,d,z,z+.6,2.5,1.4,c,12)
-   dome(a,d,30.6,1.7)
- elif len(p)==4 and b.area<460:
+  mosque(x,y);continue
+ wall(p,-.15,h,c)
+ if len(p)==4 and b.area<460:
   a,d,e,f=p
   if dist(a,d)<dist(d,e):a,d,e,f=d,e,f,a
   def peak(a,d):return ((a[0]+d[0]+x)*.333333,h+min(3,sqrt(b.area)*.17),(a[1]+d[1]+y)*.333333)
@@ -100,9 +173,13 @@ for t,b in B:
    for i in range(n):
     q=(i+.18)*L/n;r=(i+.82)*L/n
     quad(at(q,z,.06*sign),at(r,z,.06*sign),at(r,z+1.65,.06*sign),at(q,z+1.65,.06*sign),0x305458 if mos else 0x435969)
+    if abs(x)<180 and abs(y)<220:
+     for u in (q,(q+r)/2,r):quad(at(u-.045,z,.118*sign),at(u+.045,z,.118*sign),at(u+.045,z+1.7,.118*sign),at(u-.045,z+1.7,.118*sign),0xeae7da)
+     quad(at(q-.12,z,.28*sign),at(r+.12,z,.28*sign),at(r+.12,z-.155,.28*sign),at(q-.12,z-.155,.28*sign),0xddd5bc)
   if (levels>1 or st) and hypot(x,y)<520:
    quad(at(0,3.3,0),at(L,3.3,0),at(L,3,sign*.85),at(0,3,sign*.85),pick([0xb84b36,0x367b78,0xd99d3e,0xe3dbc2]) if not mos else 0xdab865)
 json.dump(data,open('Tasik/Data/bangunan.json','w'),separators=(',',':'))
+leaves=[]
 key='Pepohonan'
 tree=S.STRtree([b for t,b in B]+roadobs)
 parks+=[(random.uniform(-995,995),random.uniform(-995,995)) for _ in range(2700)]
@@ -111,8 +188,8 @@ for x,y in parks:
  if max(abs(x),abs(y))>995 or len(tree.query(S.Point(x,y),predicate='dwithin',distance=.85)):continue
  r=random.uniform(1.5,3.6);h=r*1.86
  cone(x,y,-.14,h,.24,.14,0x745a42,5);c=pick([0x548048,0x668f42,0x769741,0x40795b,0x46754b])
- cone(x,y,h-r*.72,h,.2,r,c,6);cone(x,y,h,h+r*.94,r,0,c,6)
- top(ring(x+h*.44,y+h*.32,r,7),-.061,0x586844)
+ leaves.append([round(x,2),round(y,2),round(h,2),round(r,2)])
+
 # Interpretasi pos Taman Kota di koridor HZ, bukan pengukuran tapak.
 key='Pos_Taman_Kota'
 def booth(w,d,h,H,c):
@@ -126,6 +203,24 @@ booth(3.45,2.45,3.25,3.52,0xece3d4)
 for a in [-2.9,-1,1,2.9]:
  for d in [-2,2]:cone(-6+a*.84-d*.54,22+a*.54+d*.84,0,3.3,.15,.15,0xe9e6d6)
 
+for a,b in [(-31,-2),(-35,33),(-33,38),(-77,43),(-87,39)]:
+ leaves.append([a,b,7.8,3.4]);cone(a,b,0,7.2,.31,.22,0x745b41)
+for k,n,w,l in R:
+ if w<7:continue
+ for i in np.arange(8,l.length-3,34):
+  x,y=l.interpolate(i).coords[0];a,b=l.interpolate(i+1).coords[0]
+  if abs(x)>600 or abs(y)>980:continue
+  u,v=(b-y),(x-a);X,Y=x+u*(w/2+.73),y+v*(w/2+.73)
+  cone(X,Y,-.1,6.6,.105,.06,0x364047,6);cone(X,Y,.01,.65,.19,.165,0x222a34,8)
+  strip((X,Y),(X-u*1.9,Y-v*1.9),.16,6.57,0x262c34)
+  for j in [-1,1]:
+   quad((X+.06*j,6.44,Y),(X+.06*j,6.6,Y),(X-u*1.9+.06*j,6.6,Y-v*1.9),(X-u*1.9+.06*j,6.44,Y-v*1.9),0x3e4448)
+  strip((X-u*1.52,Y-v*1.52),(X-u*2.3,Y-v*2.3),.36,6.45,0xffedbc)
+  if abs(x)<180 and abs(y)<200:
+   cone(X,Y,6.55,7.34,.038,.033,0x222a30)
+   for z,C in [(6.65,0xfdf8ea),(6.97,0xe02c22)]:
+    quad((X,z,Y),(X+.94,z,Y+.24),(X+.94,z+.32,Y+.24),(X,z+.32,Y),C)
+json.dump(leaves,open('trees.json','w'))
 # export
 doc=dict(asset=dict(version='2.0',generator='Tasik • AEQD',copyright='© OpenStreetMap contributors ODbL, Microsoft CDLA Permissive 2.0'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],materials=[dict(doubleSided=True,pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=1))],bufferViews=[],accessors=[])
 buf=bytearray();web=open('tris','wb')
@@ -141,7 +236,7 @@ for name,T in tiles.items():
  n[np.linalg.norm(n,axis=1)<.5]=[0,1,0]
  rgb=((co[:,None]>>[16,8,0])&255)
  light=.73+.27*np.maximum(0,n@[-.51,.79,-.34])
- baked=(rgb*light[:,None]).astype('uint8')
+ baked=rgb.astype('uint8')
  raw=np.zeros((len(T),22),np.uint8);raw[:,:18]=np.rint(v*[32,512,32]).astype('<i2').reshape(-1,9).view('uint8');raw[:,18:21]=baked;web.write(raw.tobytes())
  colors=np.column_stack([np.round(255*(rgb/255)**2.2),np.full(len(T),255)]).astype('uint8')
  a=dict(POSITION=acc(v.reshape(-1,3),'VEC3'),NORMAL=acc(n.repeat(3,0),'VEC3'),COLOR_0=acc(colors.repeat(3,0),'VEC4',5121))
