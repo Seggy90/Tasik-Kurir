@@ -43,7 +43,9 @@ material.onBeforeCompile=shader=>{
  if(P.y<0. && base.b>base.r*2. && base.b>base.g){
    diffuseColor.rgb=vec3(.12,.39,.45)+.12*stone(uv*vec2(.8,3.7));
  }else if(P.y<.06){
-   if(base.r>.68){
+   if(base.r>.68 && P.y>.006 && dot(base.rgb,vec3(1.))>2.3){
+    diffuseColor.rgb*=.75+.22*stone(uv*18.);
+   }else if(base.r>.68){
     vec2 paving=mat2(.916,-.402,.402,.916)*uv*vec2(1.6,3.2);
     paving.x+=mod(floor(paving.y),2.)*.5;
     vec2 g=abs(fract(paving)-.5);
@@ -53,6 +55,9 @@ material.onBeforeCompile=shader=>{
     diffuseColor.rgb*=.58+.36*stone(uv*.85)+.23*stone(uv*14.);line=.11*noise;
    }else{
     float grain=stone(uv*24.);
+    float asphaltPatch=stone(uv*.47+stone(uv*2.)*.15);
+    float seam=abs(asphaltPatch-.48);
+    base*=.91+.11*smoothstep(.48,.51,asphaltPatch)-.22*(1.-smoothstep(.001,.009,seam))*fade;
     float damp=stone(uv*.28)*.63+stone(uv*1.15)*.25+stone(uv*7.)*.12;
     float puddle=smoothstep(.44,.59,damp)*wet;
     vec3 body=base*(.55+.27*grain+.22*stone(uv*69.)+.25*stone(uv*2.2))*(1.-wet*.5);
@@ -459,7 +464,7 @@ $('repeat').onclick=()=>{if(voice.paused)playLine();else{stopVoice();$('repeat')
 function closeTalk(){$("portrait").hidden=$("repeat").hidden=false;stopVoice();$('phone').hidden=true;talking=false;last=performance.now();dirty=true}
 $('closeTalk').onclick=closeTalk
 function showTalk(){release();music.volume=sound?.02:0;
- talking=true;turnL=turnR=gas=brake=false;$('phone').hidden=false
+ talking=true;release();$('phone').hidden=false
  $('context').textContent=mode?'ANTAR PAKET   /   '+(stage+1)+' DARI 3':'TELEPON   /   MANG DADANG'
 }
 function say(j,k,choices){
@@ -578,9 +583,85 @@ for(let boundary of [lake,island]){
 }
 shore.count=count;city.add(shore)
 
+// Forecourts follow the mapped roads. Architectural details are illustrative.
+for(const [name,w,path] of roads){
+ const walk=name==='Jalan Cihideung'
+ if(!walk&&!/Stasion|Tarumanagara|Zaenal Mustofa|Empang|Otto Iskandardinata/.test(name))continue
+ for(let j=1;j<path.length;j++){
+  const a=path[j-1],b=path[j]
+  ribbon(a,b,w+(walk?26:17),-.102,0xb6ac9d)
+  if(walk)ribbon(a,b,12,.018,0xc5b4a1)
+ }
+}
+floorPoly([[318,-401],[345,-412],[376,-374],[350,-356],[321,-379]],-.073,0xbcbaba)
+floorPoly([[-116,344],[-57,347],[-72,397],[-128,381]],-.079,0xbca997)
+const trims=[]
+function frontage(x,z,angle){
+ const c=Math.cos(angle),s=Math.sin(angle)
+ return function(u,h,v,width,height,depth,color){
+  trims.push([x+c*u+s*v,h,z-s*u+c*v,angle,width,height,depth,color])
+ }
+}
+// Covered drop-off, station columns and railings parallel to the station footprint.
+{
+ const add=frontage(347.5,-399.7,-.878)
+ for(let u=-12;u<=24;u+=3){
+  add(u,1.92,3,.23,3.88,.23,0xece4cb)
+  add(u,.49,3,.37,.98,.37,0x585a58)
+  add(u,3.72,1.54,.13,.2,3.48,0x424952)
+ }
+ add(6,3.9,1.55,37,.18,3.65,0x607079)
+ add(6,3.81,3.35,37,.32,.14,0xf8ebd5)
+ add(6,3.66,3.36,37,.09,.16,0xe3803d)
+ const fence=frontage(340,-378,-.836)
+ for(let u=-12;u<1;u+=.22)fence(u,.69,0,.035,1.26,.04,0x354548)
+ for(let y of [.28,1.14])fence(-5.5,y,0,13,.062,.082,0x323b40)
+ for(let u=-12;u<=1;u+=3.25)fence(u,.72,0,.28,1.46,.29,0xd5cabc)
+ for(let i=0;i<7;i++)fence(-11+1.75*i,.024,1.9,1.12,.02,.1,0xe8e2cd)
+}
+// Recessed shop windows, projecting cornices and striped awnings.
+function arcade(x,z,angle,n,accent){
+ const box=frontage(x,z,angle)
+ for(let j=0;j<n;j++){
+  const u=(j-(n-1)/2)*3.2
+  box(u,5.1,-1.26,3.2,10.2,2.4,0xd3c6af)
+  for(let k=0;k<3;k++){
+   const y=1.62+k*3.15
+   box(u,y,0,2.88,2.52,.16,0x203746)
+   for(let t of [-1,0,1])box(u+t*.95,y,.09,.056,2.55,.12,0x9a9992)
+   box(u,y+.63,.1,2.9,.065,.12,0xb9bfb4)
+   box(u,y-1.28,.15,3.18,.24,.48,0x948a7f)
+   box(u+1.52,y,.14,.19,3.2,.44,0xf1e5cd)
+  }
+  for(let t=0;t<8;t++)box(u-1.4+t*.4,3.07,.95,.399,.14,2,t%2?accent:0xe6d7bd)
+  box(u,3.54,.33,3.2,.82,.29,accent)
+  box(u,9.86,.28,3.2,.45,.7,0xf1e8d7)
+ }
+}
+arcade(-103.8,356.95, -.312,5,0x893634)
+arcade(-105.6,371.6,2.83,5,0x296666)
+arcade(-74,359.6,.16,4,0x94643a)
+// Utility poles and sagging cable runs, batched with the shop trim.
+for(let [x,z,angle,len] of [[340,-378,-.836,22],[-103,358.9,-.312,26],[-113,355.68,-.312,26]]){
+ let add=frontage(x,z,angle)
+ for(let u of [-len/2,len/2]){
+  add(u,4.2,0,.16,8.4,.16,0x505255)
+  add(u,7.94,0,.14,.12,1.84,0x353938)
+ }
+ for(let k=-2;k<=2;k++)for(let i=0;i<40;i++){
+  let u=(i+.5)/40-.5
+  add(u*len,7.92-(.68+.14*k)*(1-4*u*u),k*.36,len/40+.03,.04,.035,0x20242a)
+ }
+}
+const trimMesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),trims.length)
+trims.forEach(([x,y,z,a,w,h,d,color],i)=>{
+ dummy.position.set(x,y,z);dummy.rotation.set(0,a,0);dummy.scale.set(w,h,d);dummy.updateMatrix()
+ trimMesh.setMatrixAt(i,dummy.matrix);trimMesh.setColorAt(i,new T.Color(color).convertLinearToSRGB())
+})
+trimMesh.castShadow=trimMesh.receiveShadow=true;city.add(trimMesh)
 const regionGeo=new T.BufferGeometry()
 regionGeo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));regionGeo.setAttribute('color',new T.Uint8BufferAttribute(ink,3,true));regionGeo.computeVertexNormals()
-city.add(new T.Mesh(regionGeo,roadMaterial));vertices=ink=null
+const district=new T.Mesh(regionGeo,roadMaterial);district.receiveShadow=true;city.add(district);vertices=ink=null
 function plaque(name,x,y,z,w,angle=0,bg='#0b564b'){
  let c=document.createElement('canvas');c.width=768;c.height=120
  let a=c.getContext('2d');a.fillStyle=bg;a.fillRect(0,0,768,120);a.strokeStyle='#fffaeb';a.lineWidth=5;a.strokeRect(7,7,754,106)
@@ -589,10 +670,12 @@ function plaque(name,x,y,z,w,angle=0,bg='#0b564b'){
  m.position.set(x,y,z);m.rotation.y=angle;city.add(m)
  let rear=m.clone();rear.rotation.y+=Math.PI;city.add(rear)
 }
-for(let [n,x,z,w,h,angle] of [['STASIUN TASIKMALAYA',351,-391,17,6,-.68],['MASJID AGUNG',-45,7,15,6,1.16],['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
+for(let [n,x,z,w,h,angle] of [['STASIUN TASIKMALAYA',345.4,-396.78,13,5,-.878],['MASJID AGUNG',-45,7,15,6,1.16],['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
  plaque(n,x,h,z,w,angle,'#183345')
  for(let s of [-1,1]){let a=x+s*w*.39*Math.cos(angle),b=z-s*w*.39*Math.sin(angle);rod(city,[a,0,b],[a,h,b],.118,0x424745)}
 }
+plaque('KAIN  •  BATIK  •  BORDIR',-103.98,3.54,357.48,5,-.312,'#802d29')
+plaque('TOKO SANDANG',-105.43,3.54,371.07,5,2.83,'#184349')
 for(let [n,a,b,angle] of [['Jl. HZ Mustofa',1,19,-.55],['Jl. Otista',56,4,1.32],['Jl. Cihideung',-98,371,1.25],['Jl. Stasion',338,-379,.76],['Wilujeng sumping',349,52,1.48],['Alun-Alun',444,84,1.37],['Ati-ati • Sakola',297,49,1.33]]){
  rod(city,[a,0,b],[a,3.1,b],.048,0x394346);plaque(n,a,3.15,b,3.25,angle)
 }
@@ -817,8 +900,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ride #gas,#ride #brake{bottom:32px;width:clamp(50px,14vw,86px);height:76px;border-radius:21px}#gas{right:10px}#brake{right:clamp(66px,18vw,106px)}
 #extra{bottom:125px;left:25%}#weather{left:14px;top:174px;font-size:12px}#panel5{top:61px;right:10px;display:grid;gap:4px}
 #panel5 button,#actions button{padding:8px;font-size:12px;background:#102731ec}
-#wheel{bottom:34px;left:14px;width:105px;height:105px;background:#0e242bbb;border:2px solid #b9ffe075;border-radius:50%;display:grid;place-items:center}
-#wheel i{width:46px;height:46px;background:#a9f1d9;border-radius:50%;box-shadow:0 2px 9px #071c2a80}
+#wheel{bottom:32px;left:10px;display:flex;gap:5px}
+#wheel button{width:clamp(46px,14vw,72px);height:68px;padding:0;font:700 33px/1 Arial;border-radius:19px;border:1px solid #b1eadd80;background:#112c38ed;color:#fff;box-shadow:inset 0 -4px #06161d70}
+#wheel #back6{color:#ffcf78}
+#wheel button.on,#wheel button:active,#wheel #back6:active,#wheel #back6.on{background:#8de9cd;color:#102d35;transform:translateY(2px)}
 #dash{top:121px;left:14px;border:2px solid #f3f2dc77;border-radius:18px;width:138px;height:138px}
 #actions{bottom:115px;right:10px;display:flex;gap:4px;max-width:210px;justify-content:end;flex-wrap:wrap}
 #startMotor{bottom:203px;left:50%;transform:translateX(-50%);background:#ffc153;color:#112229}
@@ -828,19 +913,34 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #sheet button{margin:4px 0}#sheet input{width:100%;padding:12px;font-size:18px}
 #cast p{line-height:1.5}#cast button{white-space:normal}
 body.riding aside{max-width:calc(100vw - 98px);padding:9px 12px;top:10px}body.riding h2{font-size:17px}body.riding small{letter-spacing:.3px}
-@media(max-width:540px){#dash{width:110px;height:110px}#cockpit{bottom:30px;font-size:11px;padding:6px;min-width:78px;left:49%}#cockpit em{font-size:10px}#extra{bottom:164px;left:24%}#wheel{width:88px;height:88px}footer{font-size:8px}#actions{max-width:190px}#panel5 button{padding:9px 6px}}
-@media(max-height:500px){#dash{width:90px;height:90px;top:98px}#panel5{display:flex;top:9px;right:62px}#panel5 button{padding:7px;font-size:11px}#actions{max-width:180px}body.riding aside{max-width:35vw}#wheel{height:86px;width:86px}#extra{bottom:70px}#weather{top:143px}#startMotor{bottom:120px}}
+@media(max-width:540px){#dash{width:110px;height:110px}#cockpit{bottom:30px;font-size:11px;padding:6px;min-width:78px;left:49%}#cockpit em{font-size:10px}#extra{bottom:164px;left:24%}footer{font-size:8px}#actions{max-width:190px}#panel5 button{padding:9px 6px}}
+@media(max-height:500px){#dash{width:90px;height:90px;top:98px}#panel5{display:flex;top:9px;right:62px}#panel5 button{padding:7px;font-size:11px}#actions{max-width:180px}body.riding aside{max-width:35vw}#extra{bottom:114px;left:16%}#weather{top:143px}#startMotor{bottom:120px}}
+#gear5{background:transparent}
+#ride #give{bottom:105px}
+@media(max-width:630px){
+ #cockpit{left:10px;transform:none;bottom:105px;pointer-events:none}
+ #extra{left:10px;bottom:159px;transform:none}
+ #actions{max-width:48vw}
+ #ride #give{bottom:215px}
+ #startMotor{bottom:273px}
+}
+body.riding:has(#give:not([hidden])) #cockpit{visibility:hidden}
+
 </style>`)
 document.body.insertAdjacentHTML('beforeend',`
 <button id="weather">Cuaca · Pagi</button>
 <section id="controls5" hidden>
  <canvas id="dash" width="288" height="288" aria-label="GPS"></canvas>
  <div id="panel5"><button id="camera5">Belakang</button><button id="season">Pagi</button><button id="service5">Kurir</button><button id="sound5">Suara ✓</button></div>
- <div id="wheel" aria-label="Joystick"><i></i></div>
+ <div id="wheel" role="group" aria-label="Kendali arah">
+  <button id="left6" aria-label="Belok kiri">←</button>
+  <button id="back6" aria-label="Mundur">↓</button>
+  <button id="right6" aria-label="Belok kanan">→</button>
+ </div>
  <div id="actions"><button id="turnL">◀ Sein</button><button id="turnR">Sein ▶</button><button id="light5">Lampu</button><button id="stand5">Standar</button><button id="horn5">Klakson</button><button id="clutch">Kopling</button><button id="down5">−</button><button id="up5">+</button></div>
  <button id="startMotor" hidden>Starter</button><div id="cockpit"></div>
 </section>`)
-let engine=true,gear=1,clutch=false,stand=false,fallen=false,steering=0,warning='',until=0,damage=0,started=0,contract=null,codOK=false,gearTimer=0
+let engine=true,gear=1,clutch=false,stand=false,fallen=false,reverseHeld=false,backing=false,warning='',until=0,damage=0,started=0,contract=null,codOK=false,gearTimer=0
 const account={money:20000,fuel:100,energy:100,jobs:0,streak:0,stars:5,tune:0,complaints:0}
 try{Object.assign(account,JSON.parse(localStorage.getItem('tasik5')||'{}'))}catch{}
 function save(){try{localStorage.setItem('tasik5',JSON.stringify(account))}catch{}}
@@ -887,24 +987,36 @@ function hold(id,fn){
  el.onlostpointercapture=el.onpointercancel=()=>fn(false)
 }
 hold('clutch',v=>clutch=v)
-function stick(e){
- const box=$('wheel').getBoundingClientRect()
- steering=e?clamp((e.clientX-box.left-box.width/2)/(box.width*.38),-1,1):0
- $('wheel').firstElementChild.style.transform='translateX('+steering*24+'px)'
+const pressed=new Map()
+function direction(){
+ const keys=new Set(pressed.values())
+ turnL=keys.has('left6');turnR=keys.has('right6');reverseHeld=keys.has('back6')
+ for(let id of ['left6','right6','back6'])$(id).classList.toggle('on',keys.has(id))
 }
-$('wheel').onpointerdown=e=>{$('wheel').setPointerCapture(e.pointerId);stick(e)}
-$('wheel').onpointermove=e=>{if($('wheel').hasPointerCapture(e.pointerId))stick(e)}
-$('wheel').onlostpointercapture=$('wheel').onpointercancel=()=>stick(null)
-function release(){stick(null);gas=brake=clutch=turnL=turnR=false}
+for(let el of $('wheel').children){
+ el.onpointerdown=e=>{
+  el.setPointerCapture(e.pointerId);pressed.set(e.pointerId,el.id);direction()
+ }
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
+  if(pressed.delete(e.pointerId))direction()
+ }
+ el.oncontextmenu=e=>e.preventDefault()
+}
+function release(){
+ pressed.clear();direction();gas=brake=clutch=false
+ if(backing)speed=0
+ backing=false
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+const arrows={KeyA:'left6',ArrowLeft:'left6',KeyD:'right6',ArrowRight:'right6',ArrowDown:'back6'}
 onblur=release
 onkeydown=e=>{
  if(talking){if(e.code==='Escape')closeTalk();return}
  if(!mode||done)return
  let c=e.code
- if(['ArrowLeft','KeyA'].includes(c))turnL=true
- if(['ArrowRight','KeyD'].includes(c))turnR=true
+ if(arrows[c]){e.preventDefault();if(!e.repeat){pressed.set(c,arrows[c]);direction()}}
  if(['ArrowUp','KeyW'].includes(c))gas=true
- if(['ArrowDown','KeyS'].includes(c))brake=true
+ if(c==='KeyS')brake=true
  if(c==='Space'){clutch=true;e.preventDefault()}
  if(e.repeat)return
  let id=({KeyH:'horn5',KeyQ:'turnL',KeyE:'turnR',KeyL:'light5',KeyC:'camera5',KeyK:'stand5',KeyR:'startMotor',KeyB:'service5',KeyT:'season',KeyF:remaining<4?'give':'greet'})[c]
@@ -913,10 +1025,9 @@ onkeydown=e=>{
  if(c.startsWith('Control'))shift(-1)
 }
 onkeyup=e=>{
- if(['KeyA','ArrowLeft'].includes(e.code))turnL=false
- if(['KeyD','ArrowRight'].includes(e.code))turnR=false
+ if(pressed.delete(e.code))direction()
  if(['KeyW','ArrowUp'].includes(e.code))gas=false
- if(['KeyS','ArrowDown'].includes(e.code))brake=false
+ if(e.code==='KeyS')brake=false
  if(e.code==='Space')clutch=false
 }
 
@@ -1093,15 +1204,20 @@ function fall(msg){
 function restore(){release();engine=true;gear=1;fallen=stand=false;bike.rotation.z=0;remaining=Infinity;lastNav=-1;damage=0}
 function drive(dt){
  timer+=dt
- let p=bike.position.clone(),turn=clamp(-steering+Number(turnL)-Number(turnR),-1,1)
+ let p=bike.position.clone(),turn=Number(turnL)-Number(turnR)
+ // Keep speed unsigned for the HUD, fuel, delivery and collision thresholds.
+ const reverse=reverseHeld&&!gas&&!brake&&!fallen&&!stand&&engine&&!clutch
+ if(backing&&!reverse)speed=0
+ backing=reverse&&(backing||speed===0)
+ if(backing)turn*=-.55
  if(!fallen&&!stand)heading+=turn*dt*(speed<1?1.83:Math.min(1.83,10/speed))
  let dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading)),side=new T.Vector3(-dir.z,0,dir.x)
  let [lamp,L]=lightAt(p,dir)
- let powering=gas&&engine&&!stand&&!clutch&&gear&&clock>gearTimer&&account.fuel>0
+ let powering=gas&&!reverseHeld&&engine&&!stand&&!clutch&&gear&&clock>gearTimer&&account.fuel>0
  let vmax=[0,6.8,10,13,16,20][gear]*(account.energy<10?.66:1)
- speed=Math.max(0,speed+dt*(brake?-12:powering&&speed<vmax?[4.3,4.6,4,4.95,3.9,3.05][rideModel]+account.tune*.55:clutch?-1:-2.5))
+ speed=backing?Math.min(1.6,speed+dt*3):Math.max(0,speed+dt*(brake||reverseHeld?-12:powering&&speed<vmax?[4.3,4.6,4,4.95,3.9,3.05][rideModel]+account.tune*.55:clutch?-1:-2.5))
  if(speed>11&&Math.abs(turn)>(wet?.69:.88))fall('Terjatuh saat menikung')
- let step=speed*dt,next=p.clone().addScaledVector(dir,step),seg=roadAt(next.x,next.z)
+ let step=(backing?-speed:speed)*dt,next=p.clone().addScaledVector(dir,step),seg=roadAt(next.x,next.z)
  if(!seg||inside(next.x,next.z,marketArea)||inside(next.x,next.z,lake)){
   if(speed>8)fall('Keluar badan jalan')
   else if(speed>0)notice(seg?'Batas kurir di tepi pasar':'Tepi jalan · putar setang',.85)
@@ -1111,15 +1227,15 @@ function drive(dt){
    let r=v.moto?.65:1.14
    if(!v.dir||v.van.position.distanceToSquared(next)>(v.bus?45:16))continue
    let gap=next.clone().sub(v.van.position),along=gap.dot(v.dir)
-   if(Math.abs(along)<(v.moto?1.44:v.bus?5.9:2.65)&&Math.abs(gap.x*v.dir.z-gap.z*v.dir.x)<r&&gap.dot(dir)<0){
+   if(Math.abs(along)<(v.moto?1.44:v.bus?5.9:2.65)&&Math.abs(gap.x*v.dir.z-gap.z*v.dir.x)<r&&gap.dot(dir)*step<0){
     if(speed>5)fall('Tabrakan')
     speed=step=0;break
    }
   }
   if(step)p.copy(next)
  }
- if(step&&lamp===0&&L>12&&L-step<=12){account.streak=0;notice('Menerobos lampu merah · streak putus');damage++}
- odometer+=step;account.fuel=Math.max(0,account.fuel-step*.004);account.energy=Math.max(0,account.energy-step*.005)
+ if(step>0&&lamp===0&&L>12&&L-step<=12){account.streak=0;notice('Menerobos lampu merah · streak putus');damage++}
+ odometer+=step;account.fuel=Math.max(0,account.fuel-Math.abs(step)*.004);account.energy=Math.max(0,account.energy-Math.abs(step)*.005)
  if(!account.fuel)engine=false
  bike.userData.spin(odometer);bike.position.copy(p);bike.rotation.y=heading
  if(!fallen)bike.rotation.z=stand?.17:turn*Math.min(speed*.036,.34)
@@ -1138,7 +1254,7 @@ function drive(dt){
  let n=contract?.index===8?'Sprint fiktif · '+Math.max(0,Math.ceil(195-timer+started))+' dtk':seg?.name||'Gang lingkungan'
  $('title').textContent=contract?contract.name:ready?people[stage][0]:'Antar ke '+names[stage]
  $('info').textContent=clock<until?warning:ready?'Tekan '+(contract?'Serahkan':'Ngobrol'):L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
- $('cockpit').innerHTML=Math.round(speed*3.6)+' km/j · <b id="gear5">'+(gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
+ $('cockpit').innerHTML=Math.round(speed*3.6)+' km/j · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent=contract?'Serahkan':'Ngobrol'
  target.visible=!ready
  for(let [id,on] of [['gas',gas],['brake',brake],['clutch',clutch],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
@@ -1172,7 +1288,7 @@ $('greet').onclick=()=>{
  $('sheet').scrollTop=0
 }
 
-jump();$("chat").hidden=false;function leg(){restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
+jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){$('visor').hidden=true;if(v){audioStart();if(sound)music.play().catch(()=>{})}else{music.pause();save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
 if(v){stage=timer=bonus=0;leg()}else{$('cap').textContent='TASIKMALAYA　 /　 1 : 1';jump()}}
