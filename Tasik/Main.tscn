@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="PackedScene" path="res://Pusat.glb" id="1"]
+[ext_resource type="Script" path="res://camera.gd" id="2"]
+[node name="Tasik" type="Node3D"]
+[node name="Pusat" parent="." instance=ExtResource("1")]
+[node name="Matahari" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-55,-38,0)
+light_energy = 0.85
+[node name="Camera" type="Camera3D" parent="."]
+current=true
+far=4800.0
+script=ExtResource("2")
+[node name="Info" type="Label" parent="."]
+offset_left=12.0
+offset_top=12.0
+theme_override_colors/font_outline_color=Color(0,0,0,1)
+theme_override_constants/outline_size=5
+text="TASIKMALAYA    /    1 : 1     •     WASD geser   /   seret putar   /   roda zoom   /   1–5 lokasi\n© OpenStreetMap contributors • openstreetmap.org/copyright • Microsoft"
