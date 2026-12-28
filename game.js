@@ -2045,7 +2045,8 @@ for(const [X,Z,A,count] of [[-95.9,352.6,1.38,4],[-93,337.1,1.38,5],[-90,321.5,1
  const mosqueEdges=[[[-110.52, 35.35], [-95.6, 45.55]], [[-95.6, 45.55], [-71.16, 51.52]], [[-64.95, 53.03], [-53.6, 55.8]], [[-53.6, 55.8], [-42.95, 54.3]], [[-42.95, 54.3], [-24.6, 44.83]], [[-24.6, 44.83], [-16.82, 38.12]], [[-9.61, 31.27], [11.0, 4.12]], [[11.0, 4.12], [12.0, -1.0]], [[12.0, -1.0], [9.0, -3.75]], [[9.0, -3.75], [-52.58, -20.03]], [[-59.54, -21.87], [-84.38, -28.44]], [[-91.73, -30.38], [-95.4, -31.35]], [[-95.4, -31.35], [-100.65, -29.25]], [[-100.65, -29.25], [-114.0, 15.2]], [[-114.0, 15.2], [-114.29, 27.73]]]
  const iron=0x232c2b,bronze=0xb88a46,piers=new Set()
  for(const [a,b] of mosqueEdges){
-  const [l,put]=segment(a,b),n=Math.ceil(l/3.53),step=l/n
+  const front=a[1]>32||a[0]>-12&&b[1]>0
+  const [l,put]=segment(a,b),n=Math.ceil(l/(front?4.35:3.53)),step=l/n
   put(l/2,.021,l,.21,.232,0x77786e)
   put(l/2,.151,l,.057,.252,0xa8a496)
   for(const h of [.31,.49])put(l/2,h,l,.041,.047,iron)
@@ -2053,10 +2054,10 @@ for(const [X,Z,A,count] of [[-95.9,352.6,1.38,4],[-93,337.1,1.38,5],[-90,321.5,1
    const m=Math.ceil(step/.157),u=j*step
    for(let k=0;k<m;k++){
     const x=u+step*(k+.5)/m,t=(k+.5)/m
-    const crown=1.62+.232*(2*t-1)**2
+    const crown=1.47+.394*(2*t-1)**2
     put(x,(crown+.28)/2,.029,crown-.074,.035,iron)
     put(x,crown-.045,step/m+.002,.042,.044,iron)
-    put(x,crown+.085,.046,.052,.046,0x41433b)
+    put(x,crown+.068,.047,.103,.046,bronze)
    }
   }
   for(let i=0;i<=n;i++){
@@ -2064,15 +2065,16 @@ for(const [X,Z,A,count] of [[-95.9,352.6,1.38,4],[-93,337.1,1.38,5],[-90,321.5,1
    if(end&&piers.has(p.join()))continue
    if(end)piers.add(p.join())
    const gate=end&&!mosqueEdges.some(row=>row[0]!==a&&(row[0].join()===p.join()||row[1].join()===p.join()))
-   const x=i*step,w=gate?.44:.123
-   put(x,.983,w,2.018,w,gate?0x686862:iron)
+   const x=i*step,w=gate?.207:.114
+   put(x,.983,w,2.018,w,iron)
    put(x,.254,w+.088,.536,w+.088,0x4c504e)
    put(x,1.92,w+.052,.062,w+.052,bronze)
    put(x,1.989,w+.072,.073,w+.072,iron)
-   if(gate){
-    const light=ball(city,0xf1e5c6,.185,.188,.185,p[0],2.235,p[1])
+   if(gate||front&&i<n){
+    const light=ball(city,0xf1e5c6,.185,.188,.185,a[0]+(b[0]-a[0])*i/n,2.235,a[1]+(b[1]-a[1])*i/n)
     light.material.emissive.setHex(0x594622)
-    put(x,2.052,.308,.081,.308,bronze)
+    put(x,2.052,.328,.11,.328,bronze)
+    put(x,1.57,w+.035,.067,w+.035,bronze)
    }
   }
  }
@@ -2213,11 +2215,11 @@ for(let [n,x,z,w,h,angle] of [['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. S
     if(entry)steps=3-Math.abs(i-5)
     for(let j=0;j<4;j++){
      const h=1.07+Math.min(j,3-j)*.53+(steps-2)*.79
-     bay(u+pitch*((j+.5)/4-.5),5.86+h/2,.122,pitch/4+.006,h,.134,0xb69357)
+     bay(u+pitch*((j+.5)/4-.5),5.86+h/2,.122,pitch/4+.006,h,.134,0xf4f1e7)
     }
     for(let j=0;j<7;j++)for(let n=0;n<3;n++){
      const xx=u+(j-3)*.524
-     const tile=bay(xx,9.05+n*.55,.175,.272,.272,.075,0xe0dfd2)
+     const tile=bay(xx,9.05+n*.55,.175,.272,.272,.075,0xb6afa3)
      tile.rotateZ(.7854)
     }
    }else{
@@ -2227,12 +2229,97 @@ for(let [n,x,z,w,h,angle] of [['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. S
   bay(0,5.6,.28,L*2+.4,.245,.58,white)
   bay(0,10.61,.256,L*2+.4,.209,.63,white)
  }
+ const basalt=0x504c49
+ for(const side of [-1,1]){
+  for(let k=0;k<13;k++)block(side*(7.9+.34*k),1.47,25.03,.035,1.02,.035,basalt)
+  for(let y of [1.1,1.86,1.99])block(side*9.94,y,25.03,4.17,.048,.051,grey)
+  block(side*9.94,.494,25.03,4.24,1,.94,basalt)
+ }
  for(let i=0;i<6;i++)block(0,.063+.157*i,26.87-.368*i,15.28-i*.17,.17,1.17,i%2?0x787570:0x878481)
- // Geometric paving and palms in the eastern court.
- for(let j=0;j<25;j++){
-  const z=27.5+j*.61
-  block(0,.027,z,36,.033,.608,j%6===0?0x797371:j%2?0xd2cabe:0xddd7ca)
-  for(let i=-11;i<=11;i++)block(i*1.5,.047,z,.015,.008,.608,0x928880)
+ // Covered walk and entry garden. Keep thresholds clear of the delivery route.
+ const leafForm=new T.SphereGeometry(1,8,5)
+ function colonnade(x,z,w,d){
+  block(x,.084,z,w,.128,d,0xd4cabb)
+  block(x,3.72,z,w+.21,.34,d+.21,white)
+  block(x,3.93,z,w+.25,.084,d+.25,trim)
+  const nx=Math.ceil((w-1)/4),nz=Math.ceil((d-1)/4)
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const a=x+(i/nx-.5)*(w-.89),b=z+(j/nz-.5)*(d-.89)
+   block(a,.61,b,.45,1.13,.45,basalt)
+   block(a,1.16,b,.475,.052,.475,grey)
+   block(a,2.36,b,.312,2.43,.312,white)
+   block(a,3.45,b,.54,.23,.54,cream)
+  }
+ }
+ colonnade(20,35.5,4.1,21)
+ colonnade(13,48.16,18.1,4.1)
+ colonnade(-19.8,32.2,4.1,14.5)
+ // Freestanding letters in two colours on the outer fascia.
+ const letters=document.createElement('canvas')
+ letters.width=1536;letters.height=256
+ const ink=letters.getContext('2d')
+ ink.textAlign='center';ink.lineWidth=4
+ for(const [s,y,size,c] of [['MASJID AGUNG',146,165,'#36bf55'],['KOTA TASIKMALAYA',242,94,'#2864ba']]){
+  ink.font='900 '+size+'px Arial'
+  ink.strokeStyle='#203933';ink.strokeText(s,768,y)
+  ink.fillStyle=c;ink.fillText(s,768,y)
+ }
+ const lettering=new T.Mesh(new T.PlaneGeometry(12.3,2.05),new T.MeshBasicMaterial({map:new T.CanvasTexture(letters),alphaTest:.42}))
+ lettering.position.set(10.9,5.01,49.99);mosque.add(lettering)
+ for(let i=-2;i<=2;i++)block(10.9+i*2.43,4.79,49.865,.042,1.74,.044,basalt)
+ for(let h of [4.26,5.38])block(10.9,h,49.87,10.3,.029,.033,basalt)
+ // Banded stone paving with staggered joints, continuing through the open gates.
+ for(let j=0;j<58;j++){
+  const z=27.42+j*.618,w=j<33?35.6:j<37?8:7.25
+  const x=j<33?0:-.91
+  const shade=[0xe0d6c3,0xddd1bd,0xe5dbc9,0x917f70,0x998573,0x907e70][j%6]
+  block(x,.032,z,w,.045,.619,shade)
+  block(x,.056,z-.30,w,.005,.011,0x70675d)
+  for(let u=-w/2+.5+j%2*.62;u<w/2;u+=1.24)block(x+u,.056,z,.013,.005,.61,0x8e8579)
+ }
+ for(const side of [-1,1]){
+  // Open paired leaves folded into the court, on the original fence endpoints.
+  const x=side<0?-5.71:3.47,z=side<0?61.38:65.17
+  for(let y of [.23,.44,1.61])block(x,y,z-2.13,.095,.073,4.26,0x222c29)
+  for(let k=0;k<=26;k++){
+   const u=z-k*.163
+   block(x,.949,u,.045,1.585,.045,0x222c29)
+   drum(x,u,1.74,.125,.047,.002,gold,5,metal)
+  }
+  block(x,.949,z-4.26,.118,1.79,.118,basalt)
+  drum(x,z-4.26,.112,.119,.091,.091,basalt)
+  // Lawn beds and ornamental shrubs set back from the diagonal road.
+  const bx=side<0?-10.61:10.5,bz=side<0?49.62:55.21
+  const w=side<0?8.92:11.37
+  block(bx,.044,bz,w,.09,7.49,0x648038)
+  for(let e of [-1,1]){
+   block(bx,.132,bz+e*3.76,w+.16,.243,.136,grey)
+   block(bx+e*w/2,.132,bz,.144,.243,7.54,grey)
+  }
+  for(let i=0;i<9;i++){
+   const u=bx+w*(i-4)/10
+   ball(trees,i%3?0x426127:0x668433,w/15,.39,.48,u,.394,bz+2.95)
+   if(i%3===1){
+    drum(u,bz,.05,.72,.104,.085,basalt)
+    for(let j=0;j<11;j++){
+     const a=2*Math.PI*j/11
+     const leaf=obj(trees,leafForm,j%2?0x466e35:0x73923f,u+.48*Math.sin(a),1.07,bz+.48*Math.cos(a));leaf.scale.set(.136,.121,.76)
+     leaf.rotation.order='YXZ';leaf.rotation.set(-.49,a,0)
+    }
+   }
+  }
+ }
+ // Pleated closed payung geulis along the fence.
+ for(const [x,z] of [[-22,50.5],[-10,58.2],[6.4,64.9],[20,67.8],[28,70.2]]){
+  block(x,.29,z,.641,.58,.641,basalt)
+  drum(x,z,.56,1.28,.192,.137,bronze)
+  for(let y of [.65,1.51,1.69])drum(x,z,y,.064,.224,.224,gold)
+  drum(x,z,1.75,4.44,.671,.115,0xc79c46,20,metal)
+  for(let j=0;j<20;j++){
+   const a=j*Math.PI/10
+   rod(metal,[x+.669*Math.sin(a),1.76,z+.669*Math.cos(a)],[x+.113*Math.sin(a),6.19,z+.113*Math.cos(a)],.031,bright)
+  }
+  ball(metal,gold,.138,.169,.138,x,6.28,z)
  }
  const blades=[[],[],[]]
  for(const side of [-1,1])for(let n=0;n<3;n++){
