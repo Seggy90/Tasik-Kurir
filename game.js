@@ -253,13 +253,13 @@ obj(bike,new T.TorusGeometry(.153,.011,8,40),0x23272a,0,1.423,-.063).rotation.x=
 obj(bike,new T.TorusGeometry(.164,.005,8,40),0x363638,0,1.461,-.066).rotation.x=Math.PI/2
 const shade7=new T.Mesh(new T.PlaneGeometry(1.34,2.67),new T.MeshBasicMaterial({map:soft7,transparent:true,color:0x06060a,opacity:.81,depthWrite:false}))
 shade7.rotation.x=-Math.PI/2;shade7.position.y=.052;bike.add(shade7)
-const tail7=ball(bike,0xd90e1b,.142,.039,.054,0,.708,.786)
+const tail7=ball(bike,0xd90e1b,.078,.068,.02,0,.734,.881)
 tail7.material=new T.MeshBasicMaterial({color:0xe22216})
 for(let k of [-1,1]){
  rod(bike,[k*.262,1.041,-.51],[k*.41,1.256,-.49],.011,0x292b2e)
  ball(bike,0x171d22,.088,.052,.029,k*.422,1.263,-.493)
  ball(bike,0x92aece,.076,.04,.015,k*.422,1.265,-.471)
- ball(bike,0xe5a344,.037,.019,.026,k*.151,.715,.752)
+ ball(bike,0xe5a344,.023,.019,.027,k*.121,.716,.818)
  rod(bike,[k*.052,.716,.839],[k*.101,.716,.828],.006,0xffac82)
 }
 rod(bike,[.165,.378,.831],[.165,.401,.89],.046,0xaeb3b8)
@@ -839,7 +839,7 @@ function trimMotor9(root,id,parked=false){
    const a=j*.5655
    spring.push([-.129+.028*Math.sin(a),.294+j*.0037,.632-j*.001+.024*Math.cos(a)])
   }
-  seam10(detail,0xba2933,.005,spring)
+  seam10(detail,0xc8cacf,.006,spring)
   for(let j=0;j<3;j++)rod(detail,[.21,.297+j*.012,.514+j*.075],[.21,.31+j*.012,.564+j*.075],.009,0x2e3439)
  }
  if(!main&&!parked)rider10(root,root,coats9[id%8],false)
@@ -1665,7 +1665,8 @@ for(let [,w,p] of roads)if(w>=7)for(let j=1;j<p.length;j++){
 const smokeGeo=new T.BufferGeometry(),smokePos=new Float32Array(66)
 smokeGeo.setAttribute('position',new T.BufferAttribute(smokePos,3))
 const vapor=new T.Points(smokeGeo,new T.PointsMaterial({color:0xc7c8c5,transparent:true,opacity:.12,size:.09,depthWrite:false}));vapor.frustumCulled=false;bike.add(vapor)
-const flashes=[-1,1].map(s=>{let m=ball(bike,0xff8e10,.049,.037,.028,s*.129,.737,.831);m.material.emissive.setHex(0xff6800);return m})
+const popSignals=['Sein kiri','Sein kanan'].map(name=>bike.getObjectByName(name))
+const flashes=[-1,1].map(s=>{let m=ball(bike,0xff8e10,.025,.02,.029,s*.122,.718,.823);m.material.emissive.setHex(0xff6800);return m})
 
 function atmosphere(dt){
  pose9(dt)
@@ -1681,7 +1682,10 @@ function atmosphere(dt){
  wetValue.value=+wet;afterDark.value=+night
  nightLamps.visible=night||wet;beam.intensity=lit&&mode?(wet||night?92:16):0
  lens8.material.color.setHex(lit?0xfff5c4:0x8394a1)
- flashes.forEach((m,j)=>m.visible=blink===(j?1:-1)&&clock%1<.5)
+ flashes.forEach((m,j)=>{
+  m.visible=blink===(j?1:-1)&&clock%1<.5
+  popSignals[j].material.emissive.setHex(m.visible?0xff8700:0x351600)
+ })
  scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);scene.fog.color.setHex([0xded8cd,0xc5d4e3,0x8a9bad,0x996963,0x192435][period]).convertLinearToSRGB()
  if(mode||follow>=0||d<230){scene.fog.near=mode?14:d*.58;scene.fog.far=(mode?0:d)+[197,440,128,246,157][period]}
  rain.visible=wet
@@ -2322,7 +2326,7 @@ for(let m of [...bike.children]){
   m.material.reflectivity=.086
  }
 }
-const lens8=ball(bike,0xffefd8,.033,.014,.007,0,.696,-.894)
+const lens8=ball(bike,0xffefd8,.023,.022,.006,0,.714,-.852)
 lens8.material=new T.MeshBasicMaterial({color:0xfff6ca})
 for(let k of [-1,1]){
  const mirror=ball(bike,0xaab7c9,.066,.058,.016,k*.422,1.266,-.462)
@@ -2334,7 +2338,7 @@ for(let k of [-1,1]){
 }
 const cuff8=rod(bike,[.165,.273,.514],[.165,.372,.823],.069,0x87929a)
 cuff8.material=new T.MeshPhongMaterial({envMap:streetEnv8,reflectivity:.63,combine:T.MixOperation,color:0x899098})
-const machines=['Beat','Vario','Supra','NMAX','Revo','Pickup']
+const machines=['BeAT Pop','Vario','Supra','NMAX','Revo','Pickup']
 let rideModel=0,modPaint=0,modRim=0,exhaust=0
 let paintParts=[],rims=[]
 bike.traverse(m=>{
@@ -2342,8 +2346,8 @@ bike.traverse(m=>{
  if(m.material?.isMeshPhongMaterial){
   m.material=m.material.clone()
   if(m.name==='Velg')rims.push(m)
-  if(m.parent.name==='BeAT'){
-   if(m.material.color.getHex(T.LinearSRGBColorSpace)===0x191b22){paintParts.push(m);finish11(m)}
+  if(m.parent.name==='BeAT Pop'){
+   if(m.material.color.getHex(T.LinearSRGBColorSpace)===0x788ca6){paintParts.push(m);finish11(m)}
    if(m.name==='Sadel'){m.material.specular.setRGB(.035,.035,.037);m.material.shininess=8}
   }else if(m.geometry.type==='BufferGeometry'&&m.material.color.b<.27)paintParts.push(m)
  }
@@ -2365,7 +2369,7 @@ function dress(){
  beam.visible=true;beam.target.visible=true
  bike.scale.set([1,1.04,.91,1.17,.92,1][rideModel],1,[1,1.05,1.08,1.14,1.02,1][rideModel])
  pipe.visible=!truck&&!!exhaust;fairing.visible=[1,3].includes(rideModel)
- for(let m of paintParts)m.material.color.setHex([0x191b22,0x9b2924,0x23597b,0x087862,0xddd4ae][modPaint]).convertLinearToSRGB()
+ for(let m of paintParts)m.material.color.setHex([0x788ca6,0x9b2924,0x23597b,0x087862,0xddd4ae][modPaint]).convertLinearToSRGB()
  for(let m of rims)m.material.color.setHex([0x252529,0xc39c52,0xd7d7d7][modRim]).convertLinearToSRGB()
 }
 for(const [id,v] of traffic.entries()){
