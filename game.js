@@ -26,9 +26,58 @@ function sampleTile26(i){
 }
 const [tar26,stone26,stucco26,roof26]=[0,1,2,3].map(sampleTile26)
 sample26.dispose();sample26.image=null
+// Pack tangent slopes, perceptual roughness and cavity occlusion into one
+// linear RGBA texture per material. Height is estimated from the local albedo.
+function relief29(src,rough,strength){
+ const c=src.image,w=c.width,h=c.height
+ const rgba=c.getContext('2d').getImageData(0,0,w,h).data
+ const height=new Float32Array(w*h)
+ for(let i=0;i<height.length;i++){
+  const j=(i%w+(h-1-Math.floor(i/w))*w)*4
+  height[i]=(rgba[j]+2*rgba[j+1]+rgba[j+2])/1020
+ }
+ const data=new Uint8Array(w*h*4),byte=x=>Math.round(Math.min(1,Math.max(0,x))*255)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=x+y*w,l=height[x?i-1:i],r=height[x<w-1?i+1:i]
+  const b=height[y?i-w:i],t=height[y<h-1?i+w:i]
+  const pit=(l+r+b+t)*.25-height[i]
+  data[4*i]=byte(.5+(l-r)*strength)
+  data[4*i+1]=byte(.5+(b-t)*strength)
+  data[4*i+2]=byte(rough+pit*.52+.16*(.5-height[i]))
+  data[4*i+3]=byte(1-Math.min(.32,Math.max(0,pit)*1.35))
+ }
+ const map=new T.DataTexture(data,w,h)
+ map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+ map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+ map.anisotropy=2;map.needsUpdate=true
+ return map
+}
+const asphalt29=relief29(tar26,.79,.64),concrete29=relief29(stone26,.78,.45)
+const plaster29=relief29(stucco26,.91,.36),clay29=relief29(roof26,.66,.48)
+// Use the projection axes from the albedo pass. Correct mirrored tiles
+// and project the height gradient into the actual surface tangent plane.
+function reliefShader29(s){
+ s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+ #include <roughnessmap_fragment>
+ roughnessFactor=clamp(sample29.b,.12,1.);
+ `).replace('#include <normal_fragment_maps>',`
+ #include <normal_fragment_maps>
+ vec2 slope29=(sample29.rg*2.-1.)*mix(vec2(1.),vec2(-1.),mod(floor(at29),2.))*depth29;
+ vec3 grad29=axis29.y>.55?vec3(slope29.x,0.,slope29.y):
+  (axis29.x>axis29.z?vec3(0.,slope29.y,slope29.x):vec3(slope29,0.));
+ grad29=mat3(viewMatrix)*grad29;
+ normal=normalize(normal+grad29-normal*dot(grad29,normal));
+ `).replace('#include <aomap_fragment>',`
+ #include <aomap_fragment>
+ reflectedLight.indirectDiffuse*=sample29.a;
+ `)
+}
 // World mapping for instanced surfaces, independent of the size of each box.
 function finish26(mat,floor=false){
+ mat=new T.MeshStandardMaterial({map:mat.map,roughness:.85})
  mat.onBeforeCompile=s=>{
+  s.uniforms.reliefField={value:floor?concrete29:plaster29}
+  s.uniforms.rainSurface={value:wetValue}
   s.uniforms.minField={value:floor?stone26:stucco26}
   const vary='varying vec3 pos26;\n'
   s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -37,9 +86,14 @@ function finish26(mat,floor=false){
      p26=instanceMatrix*p26;
     #endif
     pos26=(modelMatrix*p26).xyz;`)
-  s.fragmentShader=vary+'uniform sampler2D minField;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader=vary+'uniform sampler2D minField,reliefField;uniform float rainSurface;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 N26=abs(normalize(cross(dFdx(pos26),dFdy(pos26))));
     vec2 st26=N26.y>.65?pos26.xz:vec2(N26.x>N26.z?pos26.z:pos26.x,pos26.y);
+    vec3 axis29=N26;
+    vec2 at29=st26*${floor?'vec2(.54)':'vec2(.196,.24)'};
+    vec4 sample29=texture2D(reliefField,at29);
+    sample29.b-=rainSurface*(N26.y>.65?.32:.105);
+    float depth29=${floor?'.64':'.38'}*(1.-smoothstep(12.,60.,length(cameraPosition-pos26)));
     float d26=length(cameraPosition-pos26);
     float f26=1.-smoothstep(30.,145.,d26);
     ${floor?`
@@ -52,6 +106,7 @@ function finish26(mat,floor=false){
      diffuseColor.rgb*=max(vec3(.45),1.+f26*((wash26-.81)*1.08-rim26*.21));
     `}
   `)
+  reliefShader29(s)
  }
  mat.customProgramCacheKey=()=>floor?'pavers26':'stucco26'
  return mat
@@ -78,11 +133,11 @@ function lighting(xx,zz){
  sx=xx;sz=zz;warm.position.set(xx+165,154,zz-106);warm.target.position.set(xx,0,zz)
  r.shadowMap.needsUpdate=true
 }
-let chunks=[];let material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),bins=new Map()
+let chunks=[];let material=new T.MeshStandardMaterial({roughness:.85,vertexColors:true,side:T.DoubleSide}),bins=new Map()
 roadMaterial=material
 material.onBeforeCompile=shader=>{
- Object.assign(shader.uniforms,{tarField:{value:tar26},stoneField:{value:stone26},wallField:{value:stucco26},roofField:{value:roof26},wet:wetValue,evening:afterDark,mirrorPass,mirrorTex:{value:waterRT.texture},mirrorMatrix:waterMat})
- shader.fragmentShader='uniform sampler2D tarField,stoneField,wallField,roofField;uniform float wet,evening,mirrorPass;uniform sampler2D mirrorTex;uniform mat4 mirrorMatrix;\n'+shader.fragmentShader
+ Object.assign(shader.uniforms,{tar29:{value:asphalt29},stone29:{value:concrete29},wall29:{value:plaster29},tile29:{value:clay29},tarField:{value:tar26},stoneField:{value:stone26},wallField:{value:stucco26},roofField:{value:roof26},wet:wetValue,evening:afterDark,mirrorPass,mirrorTex:{value:waterRT.texture},mirrorMatrix:waterMat})
+ shader.fragmentShader='uniform sampler2D tar29,stone29,wall29,tile29,tarField,stoneField,wallField,roofField;uniform float wet,evening,mirrorPass;uniform sampler2D mirrorTex;uniform mat4 mirrorMatrix;\n'+shader.fragmentShader
  shader.vertexShader='varying vec3 vCity;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCity=position;')
  shader.fragmentShader="float randomTile(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat stone(vec2 p){\n vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);\n return mix(mix(randomTile(i),randomTile(i+vec2(1.,0.)),f.x),mix(randomTile(i+vec2(0.,1.)),randomTile(i+1.),f.x),f.y);\n}\n"+'varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec3 P=vCity; vec2 uv=P.xz;
@@ -92,6 +147,10 @@ material.onBeforeCompile=shader=>{
  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));
  vec3 base=diffuseColor.rgb;
  float fade=1.-smoothstep(45.,185.,distance(cameraPosition,P));
+ vec3 axis29=axis26;
+ vec2 at29=uv;
+ vec4 sample29=vec4(.5,.5,.88,1.);
+ float depth29=1.-smoothstep(9.,52.,distance(cameraPosition,P));
  float line=0.;if(mirrorPass>.5 && P.y<.11)discard;
  if(P.y<0. && base.b>base.r*2. && base.b>base.g){
    diffuseColor.rgb=vec3(.12,.39,.45)+.12*stone(uv*vec2(.8,3.7));
@@ -99,6 +158,9 @@ material.onBeforeCompile=shader=>{
    if(base.r>.68 && P.y>.006 && P.y<.05 && dot(base.rgb,vec3(1.))>2.3){
     diffuseColor.rgb*=.75+.22*stone(uv*18.);
    }else if(base.r>.68){
+    at29=uv*.57;
+    sample29=texture2D(stone29,at29);
+    sample29.b-=wet*.36;
     vec2 paving=mat2(.916,-.402,.402,.916)*uv*vec2(1.6,3.2);
     paving.x+=mod(floor(paving.y),2.)*.5;
     vec2 g=abs(fract(paving)-.5);
@@ -108,6 +170,8 @@ material.onBeforeCompile=shader=>{
    }else if(base.g>.52){
     diffuseColor.rgb*=.58+.36*stone(uv*.85)+.23*stone(uv*14.);line=.11*noise;
    }else{
+    at29=uv*.345;
+    sample29=texture2D(tar29,at29);
     vec3 gravel=texture2D(tarField,uv*.345).rgb;
     vec3 fine=texture2D(tarField,mat2(.8,.6,-.6,.8)*uv*.89).rgb;
     float grain=mix(.5,gravel.g,fade);
@@ -123,6 +187,8 @@ material.onBeforeCompile=shader=>{
     base*=.91+.11*smoothstep(.48,.51,asphaltPatch)-.22*(1.-smoothstep(.001,.009,seam))*fade;
     float damp=stone(uv*.28)*.63+stone(uv*1.15)*.25+stone(uv*7.)*.12;
     float puddle=smoothstep(.44,.59,damp)*wet;
+    sample29.b=mix(sample29.b-wet*.29,.16,puddle);
+    depth29*=.72*(1.-.9*puddle);
     vec3 body=base*(.81+.22*grain+.24*stone(uv*2.2))*(1.-wet*.5);
     diffuseColor.rgb=body;
     if(wet>.1 && mirrorPass<.5){
@@ -143,10 +209,15 @@ if(P.y>.04){vec2 grid=abs(fract(uv*vec2(1.6,2.4))-.5);line+=.22*smoothstep(.46,.
  }
  if(P.y>.22 && fade>.01){
    if(axis26.y>.52 && base.r>base.g*1.18 && P.y>3.){
+    at29=uv*vec2(.266,.32);
+    sample29=texture2D(tile29,at29);
+    sample29.b-=.28*wet;
     vec3 terra=texture2D(roofField,uv*vec2(.266,.32)).rgb;
     diffuseColor.rgb*=clamp(1.+fade*(terra-vec3(.73,.46,.33))*1.55,.48,1.42);
     line*=.12;
    }else if(axis26.y<.3){
+    at29=facade26*vec2(.18,.23);
+    sample29=texture2D(wall29,at29);
     vec3 plaster=texture2D(wallField,facade26*vec2(.18,.23)).rgb;
     diffuseColor.rgb*=max(vec3(.46),1.+fade*(plaster-.81)*1.56);
    }
@@ -161,6 +232,7 @@ if(P.y>.04){vec2 grid=abs(fract(uv*vec2(1.6,2.4))-.5);line+=.22*smoothstep(.46,.
  diffuseColor.rgb*=1.-fade*line+(.026+.062*fade)*(noise-.5);
  diffuseColor.rgb*=.77+.23*smoothstep(-.1,1.75,P.y+float(P.y<=.06)*2.);
  `)
+ reliefShader29(shader)
 }
 // Locate the baked mosque by its footing and basin signatures, even if prior map tiles move.
 // Move only decorative tree meshes off the lettering and dense shop frontages.
@@ -3312,6 +3384,7 @@ function atmosphere(dt){
  vapor.visible=engine&&mode&&speed<6
  for(let j=0;j<22;j++){let v=(clock+j*.107)%1;smokePos.set([.165+.06*Math.sin(j+clock*2)*v,.37+.23*v*v,.86+.68*v],j*3)}
  smokeGeo.attributes.position.needsUpdate=true
+ lightState29()
  tail7.material.color.setHex(brake?0xff4324:lit?0xef1820:0x811220)
  dust7.visible=mode&&!wet&&!fallen&&speed>3&&view!==1
  if(dust7.visible){
@@ -3472,19 +3545,20 @@ for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[326,
  for(let j=-3;j<=3;j++)obj(m,new T.BoxGeometry(.32,.094,1.32),j%2?0xa52832:0xfcdfb0,j*.31,2,0).rotation.x=.14
  plaque(n,x,.81,z+.46,1.48,0,'#83292a');carts.push(m)
 }
+const parked29=[]
 for(let [x,z,color] of [[338,-398,0x282c31],[351,-385,0xe6e4d9],[352.9,-382.7,0x888d97]]){
  const car=sedan(color);trimCar9(car,0)
- car.position.set(x,.01,z);car.rotation.y=-.87;city.add(car)
+ car.position.set(x,.01,z);car.rotation.y=-.87;city.add(car);parked29.push(car)
 }
 for(let [x,z,a] of [[339,-382,-.86],[353,-373,-.86],[-79,351,1.76]]){
  for(let i=0;i<3;i++){
   const parked=skutik(T,false,true)
   parked.rotation.set(0,a+.3,.13)
   parked.position.set(x+i*1.08*Math.cos(a),.07,z-i*1.08*Math.sin(a))
-  trimMotor9(parked,i,true);city.add(parked)
+  trimMotor9(parked,i,true);city.add(parked);parked29.push(parked)
  }
 }
-for(let j=0;j<5;j++){let park=skutik(T,false,true);park.rotation.set(0,.87,.16);park.position.set(-189-j*2,.08,341-j*.644);trimMotor9(park,j+3,true);city.add(park)}
+for(let j=0;j<5;j++){let park=skutik(T,false,true);park.rotation.set(0,.87,.16);park.position.set(-189-j*2,.08,341-j*.644);trimMotor9(park,j+3,true);city.add(park);parked29.push(park)}
 for(let [x,z,angle] of [[-3169,-3822,.4],[-377,1946,.3]]){
  let group=new T.Group();group.position.set(x,0,z);group.rotation.y=angle;city.add(group)
  let mall=x>-1000
@@ -4238,8 +4312,170 @@ function drawTags(){
  }
 }
 
+// Apply the finishes after garage hooks have been attached and before
+// instance selection. Preserve original mesh references for paint and wheel edits.
+function coat29(root){
+ root.traverse(m=>{
+  const old=m.material
+  if(!m.isMesh||m.isInstancedMesh||!old||old.transparent||(old.map&&!old.bumpMap)||
+     !(old.isMeshPhongMaterial||old.isMeshLambertMaterial)||old.emissive?.getHex())return
+  const shader=old.customProgramCacheKey(),seat=m.name==='Sadel',rim=m.name==='Velg'
+  const tire=!!old.bumpMap||old.shininess===7||m.geometry.type==='TorusGeometry'&&old.color.r<.18
+  const paint=shader==='enamel11'||paintParts.includes(m)||m.geometry.type==='ExtrudeGeometry'
+  const glass=shader==='window11'
+  const metal=rim||m===pipe||m===cuff8
+  const panels=old.vertexColors&&m.parent===root&&m.geometry.attributes.position.count>500
+  if(!(paint||glass||metal||tire||seat||panels))return
+  const soft=seat||tire
+  const mat=new T.MeshStandardMaterial({
+   map:old.map,bumpMap:old.bumpMap,bumpScale:old.bumpScale,color:old.color,side:old.side,vertexColors:old.vertexColors,
+   roughness:soft?(seat?.68:.87):metal?.31:glass?.16:paint?.28:.5,
+   metalness:soft||glass?0:metal?.81:paint?.24:.12,
+   envMap:soft?null:streetEnv8,envMapIntensity:metal?.93:glass?.67:paint?.37:.22
+  })
+  // Fine local grain stays attached to the component, including wheel spin.
+  mat.customProgramCacheKey=()=>soft?'rubber29':metal?'alloy29':glass?'pane29':'coat29'
+  mat.onBeforeCompile=s=>{
+   s.uniforms.surface29={value:soft?asphalt29:concrete29}
+   s.uniforms.rain29=wetValue
+   const varying='varying vec3 part29;\n'
+   s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n part29=position;')
+   s.fragmentShader=varying+'uniform sampler2D surface29;uniform float rain29;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    vec2 st29=vec2(part29.x+.67*part29.z,part29.y-.48*part29.z);
+    vec4 finish29=texture2D(surface29,st29*${soft?'3.2':'1.6'});
+    float strength29=1.-smoothstep(5.,22.,length(vViewPosition));
+    roughnessFactor=clamp(roughnessFactor+strength29*(finish29.b-.77)*${soft?'1.1':'.52'}-rain29*${soft?'.2':'.085'},.115,.97);
+    diffuseColor.rgb*=mix(1.,finish29.a,strength29*${soft?'.65':'.12'});
+   `)
+  }
+  m.material=mat
+ })
+}
+coat29(bike)
+for(const v of traffic)coat29(v.van)
+for(const root of parked29)coat29(root)
 // One pool per exact geometry and compatible opaque finish. Keep the actor
 // hierarchy as the authority for poses, interaction, visibility and paint.
+// The opaque colour pass stores inverse emission in alpha. This lets the
+// depth test hide lamps behind walls without drawing the city a second time.
+const indicators29=[{value:0},{value:0}]
+const headPower29={value:1},tailPower29={value:.5}
+function emission29(m,kind='lamp'){
+ const a=m.material
+ if(a.customProgramCacheKey()==='emit29:'+kind)return
+ a.customProgramCacheKey=()=>'emit29:'+kind
+ a.onBeforeCompile=s=>{
+  s.uniforms.power29=kind==='front'?headPower29:kind==='stop'?tailPower29:kind==='left'?indicators29[0]:kind==='right'?indicators29[1]:{value:1}
+  s.fragmentShader='uniform float power29;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
+   #include <fog_fragment>
+   float hot29=smoothstep(.15,.72,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)));
+   gl_FragColor.a=1.-power29*hot29;
+  `)
+ }
+}
+function selectLights29(root){
+ root.traverse(m=>{
+  if(m.isMesh&&m.material.isMeshBasicMaterial&&!m.material.map&&!m.material.transparent)
+   emission29(m,m===lens8?'front':m===tail7?'stop':'lamp')
+ })
+}
+for(const v of traffic)selectLights29(v.van)
+for(const root of parked29)selectLights29(root)
+selectLights29(bike)
+const optics29=new Set()
+bike.traverse(m=>{
+ if(m.parent?.name==='BeAT Pop'&&m.material?.map&&!m.material.bumpMap){
+  // Separate the light bowl from the two side prisms sharing its map.
+  if(Math.abs(m.position.z+.828)<.001){
+   m.material=m.material.clone()
+   m.material.emissiveMap=m.material.map
+   optics29.add(m.material);emission29(m,'front')
+  }
+ }
+})
+for(const arm of arms)for(const lamp of arm.bulbs)emission29(lamp)
+for(const flasher of flashes)emission29(flasher)
+for(const m of nightLamps.children)if(m.material.emissive)emission29(m)
+popSignals.forEach((m,i)=>emission29(m,i?'right':'left'))
+function lightState29(){
+ for(let i=0;i<2;i++)indicators29[i].value=blink===(i?1:-1)&&clock%1<.5?1:0
+ headPower29.value=lit?1:0
+ tailPower29.value=brake?1:lit?.38:0
+ for(const m of optics29)m.emissive.setRGB(1,.83,.49).multiplyScalar(lit?(night?1.22:.44):0)
+}
+// Two low-resolution Gaussian passes, then grade the resolved scene once.
+// Depth, reflections, HUD, controls and navigation are independent of the grade.
+const present29=(()=>{
+ const frame=new T.WebGLRenderTarget(1,1,{samples:Math.min(2,r.capabilities.maxSamples)})
+ const ping=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ const pong=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const plane=new T.PlaneGeometry(2,2)
+ function pass(uniforms,body){
+  return new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
+   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+   fragmentShader:'varying vec2 v;\n'+body})
+ }
+ const blur=pass({source:{value:null},axis:{value:new T.Vector2()},extract:{value:true}},`
+  uniform sampler2D source;
+  uniform vec2 axis;
+  uniform bool extract;
+  vec3 read29(float step29){
+   vec4 c=texture2D(source,v+axis*step29);
+   return extract?c.rgb*(1.-c.a):c.rgb;
+  }
+  void main(){
+   vec3 sum=.227027*read29(0.);
+   sum+=.316216*(read29(1.384615)+read29(-1.384615));
+   sum+=.070270*(read29(3.230769)+read29(-3.230769));
+   gl_FragColor=vec4(sum,1.);
+  }`)
+ // RGB gain, shadow lift, contrast, saturation, bloom. The game uses an
+ // existing display-referred palette; avoid a second sRGB conversion.
+ const grades=[
+  [1.035,1.012,.985,.012,1.055,1.035,.46],
+  [1.004,1.008,1.015,.003,1.045,1.015,.34],
+  [.958,1.012,1.066,.018,1.075,.91,.89],
+  [1.073,1.025,.953,.015,1.055,1.085,1.08],
+  [1.095,1.14,1.18,.044,1.012,1.04,1.55]
+ ]
+ const grade=pass({beauty:{value:frame.texture},glow:{value:pong.texture},
+  gain:{value:new T.Vector3()},look:{value:new T.Vector4()}},`
+  uniform sampler2D beauty,glow;
+  uniform vec3 gain;
+  uniform vec4 look;
+  void main(){
+   vec3 src=texture2D(beauty,v).rgb;
+   float l=dot(src,vec3(.2126,.7152,.0722));
+   vec3 c=mix(vec3(l),src,look.z);
+   c*=mix(gain,vec3(1.),smoothstep(.67,1.,l));
+   c+=(look.y-1.)*(c-.43)*c*(1.-c)*3.;
+   c+=look.x*(1.-l)*vec3(.54,.88,1.);
+   vec3 halo=texture2D(glow,v).rgb*look.w;
+   c+=.28*max(look.w-1.,0.)*sqrt(max(vec3(0.),c))*(1.-l);
+   c+=halo*(1.-clamp(c,0.,1.)*.85);
+   gl_FragColor=vec4(clamp(c,0.,1.),1.);
+  }`)
+ const quad=new T.Mesh(plane,blur);quad.frustumCulled=false;screen.add(quad)
+ return ()=>{
+  const w=r.domElement.width,h=r.domElement.height
+  const dw=Math.max(1,Math.ceil(w/2)),dh=Math.max(1,Math.ceil(h/2))
+  if(frame.width!==w||frame.height!==h){
+   frame.setSize(w,h);ping.setSize(dw,dh);pong.setSize(dw,dh)
+  }
+  r.setRenderTarget(frame);r.render(scene,cam);paintRear()
+  quad.material=blur
+  const u=blur.uniforms,spread=Math.max(.9,Math.min(w,h)/470)*(night?1.58:1.)
+  u.source.value=frame.texture;u.axis.value.set(spread/dw,0);u.extract.value=true
+  r.setRenderTarget(ping);r.render(screen,eye)
+  u.source.value=ping.texture;u.axis.value.set(0,spread/dh);u.extract.value=false
+  r.setRenderTarget(pong);r.render(screen,eye)
+  const values=grades[period]
+  grade.uniforms.gain.value.fromArray(values);grade.uniforms.look.value.fromArray(values,3)
+  quad.material=grade;r.setRenderTarget(null);r.render(screen,eye)
+ }
+})()
 function installInstances27(){
  const bins=new Map(),known=new WeakMap(),groups=new Map(),owners=new WeakMap()
  const same=(a,b)=>{
@@ -4269,20 +4505,20 @@ function installInstances27(){
   if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.layers.mask!==1||
      m.morphTargetInfluences||movingLights.has(m)||m.matrixWorld.determinant()<=0)return
   const mat=m.material,g=m.geometry
-  if(!(mat?.isMeshBasicMaterial||mat?.isMeshLambertMaterial||mat?.isMeshPhongMaterial)||
+  if(!(mat?.isMeshBasicMaterial||mat?.isMeshLambertMaterial||mat?.isMeshPhongMaterial||mat?.isMeshStandardMaterial)||
      mat.transparent||mat.map||mat.alphaMap||mat.normalMap||mat.bumpMap||mat.emissiveMap||
      mat.displacementMap||mat.lightMap||mat.aoMap||mat.specularMap||mat.clippingPlanes||
      mat.wireframe||!mat.visible||mat.opacity!==1||mat.polygonOffset||mat.alphaTest||
      g.drawRange.start||g.drawRange.count!==Infinity||!g.attributes.position?.count||
      Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute||a.usage!==T.StaticDrawUsage))return
   const shader=mat.customProgramCacheKey()
-  if(mat.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&shader!=='window11'&&shader!=='enamel11')return
+  if(mat.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&shader!=='window11'&&shader!=='enamel11'&&!shader.startsWith('emit29:')&&!['coat29','pane29','alloy29','rubber29'].includes(shader))return
   const geom=shared(g)
   m.geometry=geom
   const key=[geom.id,m.castShadow,m.receiveShadow,m.renderOrder,mat.type,mat.side,mat.shadowSide,
    mat.vertexColors,mat.flatShading,mat.fog,mat.toneMapped,mat.depthWrite,mat.depthTest,mat.depthFunc,
    mat.blending,mat.colorWrite,mat.envMap?.id,mat.reflectivity,mat.combine,mat.refractionRatio,
-   mat.shininess,mat.specular?.getHex(T.LinearSRGBColorSpace),mat.emissive?.getHex(T.LinearSRGBColorSpace),
+   mat.roughness,mat.metalness,mat.envMapIntensity,mat.shininess,mat.specular?.getHex(T.LinearSRGBColorSpace),mat.emissive?.getHex(T.LinearSRGBColorSpace),
    mat.emissiveIntensity,shader].join('|')
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(m)
@@ -4375,6 +4611,6 @@ let cityTime=0,lastPaint=0;function frame(t){requestAnimationFrame(frame);if(tal
 if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
 else if(mode)drive(dt)
 citizens.forEach((person,i)=>{person.rotation.z=.016*Math.sin(t*.002+i);person.scale.y=1+.006*Math.sin(t*.003+i)})
-animateCars(Math.min(.15,(t-cityTime)/1000));cityTime=t;updateLight();cam.updateProjectionMatrix();atmosphere(dt);soundUpdate();r.render(scene,cam);paintRear();drawBikeHUD();drawTags()}
+animateCars(Math.min(.15,(t-cityTime)/1000));cityTime=t;updateLight();cam.updateProjectionMatrix();atmosphere(dt);soundUpdate();present29();drawBikeHUD();drawTags()}
 requestAnimationFrame(frame)}
 init().catch(e=>{$('title').textContent='Tidak bisa memuat peta';$('info').innerHTML='Perlu WebGL 2. Aktifkan akselerasi grafis. <a href="./">Lihat galeri</a>';console.error(e)})
