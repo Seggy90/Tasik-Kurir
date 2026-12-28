@@ -699,13 +699,7 @@ function skutik11(root,detail,main){
   const a=i*Math.PI/4
   ball(detail,0xb2b8b9,.009,.01,.01,-.209,.292+.091*Math.sin(a),.33+.091*Math.cos(a))
  }
- for(let z of [.55,.764]){
-  ball(detail,0x26282c,.013,.017,.017,.243,.296+(z-.55)*.32,z)
-  ball(detail,0xc2c2be,.008,.009,.009,.253,.296+(z-.55)*.32,z)
- }
- const guard=ball(root,0x747881,.024,.052,.18,.228,.327,.653)
- guard.rotation.x=-.267;reflect9(guard,.42)
- for(let i=0;i<3;i++)rod(detail,[.251,.304+i*.016,.586],[.252,.334+i*.016,.687],.004,0x37393d)
+ // Heat shield and vents are now shared with the garage model.
  for(const w of root.children.filter(o=>o.isGroup&&Math.abs(o.position.y-.273)<.01)){
   for(let k of [-1,1]){
    ball(detail,0xa6aab0,.013,.023,.023,k*.093,.273,w.position.z)
