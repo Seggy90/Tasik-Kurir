@@ -4234,6 +4234,118 @@ function drawTags(){
  }
 }
 
+// One pool per exact geometry and compatible opaque finish. Keep the actor
+// hierarchy as the authority for poses, interaction, visibility and paint.
+function installInstances27(){
+ const bins=new Map(),known=new WeakMap(),groups=new Map(),owners=new WeakMap()
+ const same=(a,b)=>{
+  if(a===b)return true
+  if(!a||!b||a.itemSize!==b.itemSize||a.normalized!==b.normalized)return false
+  const x=a.array,y=b.array
+  if(x.constructor!==y.constructor||x.length!==y.length)return false
+  for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false
+  return true
+ }
+ function shared(g){
+  if(known.has(g))return known.get(g)
+  const names=Object.keys(g.attributes).sort(),a=g.attributes.position.array
+  // Short signatures only locate candidates. Verify all indices, UVs,
+  // normals and vertex colours before sharing a geometry.
+  const key=[names.join(','),a.length,g.index?.count,a[0],a[1],a[2],a[a.length>>1],a[a.length-1]].join('|')
+  let list=bins.get(key)
+  if(!list)bins.set(key,list=[])
+  let found=list.find(q=>same(g.index,q.index)&&names.every(k=>same(g.attributes[k],q.attributes[k])))
+  if(!found){list.push(g);found=g}
+  known.set(g,found)
+  return found
+ }
+ const movingLights=new Set(popSignals)
+ scene.updateMatrixWorld(true)
+ scene.traverse(m=>{
+  if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.layers.mask!==1||
+     m.morphTargetInfluences||movingLights.has(m)||m.matrixWorld.determinant()<=0)return
+  const mat=m.material,g=m.geometry
+  if(!(mat?.isMeshBasicMaterial||mat?.isMeshLambertMaterial||mat?.isMeshPhongMaterial)||
+     mat.transparent||mat.map||mat.alphaMap||mat.normalMap||mat.bumpMap||mat.emissiveMap||
+     mat.displacementMap||mat.lightMap||mat.aoMap||mat.specularMap||mat.clippingPlanes||
+     mat.wireframe||!mat.visible||mat.opacity!==1||mat.polygonOffset||mat.alphaTest||
+     g.drawRange.start||g.drawRange.count!==Infinity||!g.attributes.position?.count||
+     Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute||a.usage!==T.StaticDrawUsage))return
+  const shader=mat.customProgramCacheKey()
+  if(mat.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&shader!=='window11'&&shader!=='enamel11')return
+  const geom=shared(g)
+  m.geometry=geom
+  const key=[geom.id,m.castShadow,m.receiveShadow,m.renderOrder,mat.type,mat.side,mat.shadowSide,
+   mat.vertexColors,mat.flatShading,mat.fog,mat.toneMapped,mat.depthWrite,mat.depthTest,mat.depthFunc,
+   mat.blending,mat.colorWrite,mat.envMap?.id,mat.reflectivity,mat.combine,mat.refractionRatio,
+   mat.shininess,mat.specular?.getHex(T.LinearSRGBColorSpace),mat.emissive?.getHex(T.LinearSRGBColorSpace),
+   mat.emissiveIntensity,shader].join('|')
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(m)
+ })
+ const pools=[]
+ for(const items of groups.values()){
+  if(items.length<2)continue
+  const first=items[0],src=first.material,mat=src.clone()
+  mat.color.setRGB(1,1,1)
+  mat.onBeforeCompile=src.onBeforeCompile
+  mat.customProgramCacheKey=src.customProgramCacheKey
+  const mesh=new T.InstancedMesh(first.geometry,mat,items.length)
+  mesh.name='Repeated '+first.geometry.type
+  mesh.renderOrder=first.renderOrder;mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,src.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  mesh.frustumCulled=false
+  const pool={mesh,extra:[],front:0}
+  // Shadow maps are submitted before the colour pass. Omit shadow-only
+  // instances for the main camera, mirrors and rain reflection.
+  mesh.onBeforeRender=()=>{mesh.count=pool.front}
+  pools.push(pool)
+  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
+  for(const m of items){
+   owners.set(m,pool)
+   m.layers.mask=0
+  }
+  scene.add(mesh)
+ }
+ const vp=new T.Matrix4(),view27=new T.Frustum(),sphere=new T.Sphere()
+ let lightFrustum=null
+ function write(mesh,m){
+  const i=mesh.count++
+  mesh.setMatrixAt(i,m.matrixWorld)
+  mesh.setColorAt(i,m.material.color)
+ }
+ function collect(m){
+  const p=owners.get(m)
+  if(!p||!m.material.visible)return
+  sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld)
+  if(!m.frustumCulled||view27.intersectsSphere(sphere))write(p.mesh,m)
+  else if(lightFrustum&&m.castShadow&&lightFrustum.intersectsSphere(sphere))p.extra.push(m)
+ }
+ // Three updates world matrices just before this hook, also for auxiliary views.
+ scene.onBeforeRender=(renderer,world,camera)=>{
+  view27.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  lightFrustum=null
+  if(renderer.shadowMap.enabled&&(renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate)){
+   sunLight.shadow.updateMatrices(sunLight)
+   lightFrustum=sunLight.shadow.getFrustum()
+  }
+  for(const p of pools)p.mesh.count=0
+  world.traverseVisible(collect)
+  for(const p of pools){
+   const mesh=p.mesh
+   p.front=mesh.count
+   for(const m of p.extra)write(mesh,m)
+   p.extra.length=0
+   mesh.visible=mesh.count>0
+   if(mesh.visible){
+    mesh.instanceMatrix.needsUpdate=true
+    mesh.instanceColor.needsUpdate=true
+   }
+  }
+ }
+}
+installInstances27()
 let cityTime=0,lastPaint=0;function frame(t){requestAnimationFrame(frame);if(talking||done){soundUpdate();last=t;return}let dt=clamp((t-last)/1000,0,.1);last=t;if(done||(!dirty&&!mode&&follow<0&&t-lastPaint<105))return;lastPaint=t;dirty=false
 if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
 else if(mode)drive(dt)
