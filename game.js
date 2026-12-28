@@ -1935,7 +1935,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #wheel{bottom:32px;left:10px;display:flex;gap:5px}
 #wheel button{width:clamp(46px,14vw,72px);height:68px;padding:0;font:700 33px/1 Arial;border-radius:19px;border:1px solid #b1eadd80;background:#112c38ed;color:#fff;box-shadow:inset 0 -4px #06161d70}
 #wheel #back6{color:#ffcf78}
-#wheel button.on,#wheel button:active,#wheel #back6:active,#wheel #back6.on{background:#8de9cd;color:#102d35;transform:translateY(2px)}
+#wheel :is(#left6,#right6){width:clamp(50px,16vw,78px)}
+#wheel button.on,#wheel #back6.on{background:#8de9cd;color:#102d35;transform:translateY(2px)}
 #dash{top:121px;left:14px;border:2px solid #f3f2dc77;border-radius:18px;width:138px;height:138px}
 #actions{bottom:115px;right:10px;display:flex;gap:4px;max-width:210px;justify-content:end;flex-wrap:wrap}
 #startMotor{bottom:203px;left:50%;transform:translateX(-50%);background:#ffc153;color:#112229}
@@ -1976,6 +1977,7 @@ body.riding:has(#give:not([hidden])) #cockpit{visibility:hidden}
  #wheel{left:var(--edge);bottom:var(--foot);gap:6px}
  #wheel button,#ride #gas,#ride #brake{height:clamp(50px,16vh,74px);border-radius:17px}
  #wheel button{width:clamp(49px,8vw,76px)}
+ #wheel :is(#left6,#right6){width:clamp(55px,9.8vw,88px)}
  #ride #gas,#ride #brake{width:clamp(60px,10vw,92px)!important;bottom:var(--foot);font-size:15px}
  #ride #gas{right:var(--edge)}#ride #brake{right:calc(var(--edge) + clamp(60px,10vw,92px) + 7px)}
  #actions{bottom:calc(var(--foot) + clamp(50px,16vh,74px) + 7px);right:var(--edge);display:grid;grid-template-columns:repeat(4,1fr);width:clamp(203px,28vw,265px);max-width:none}
@@ -2058,17 +2060,51 @@ function hold(id,fn){
 }
 hold('clutch',v=>clutch=v)
 const pressed=new Map()
-function direction(){
- const keys=new Set(pressed.values())
- turnL=keys.has('left6');turnR=keys.has('right6');reverseHeld=keys.has('back6')
- for(let id of ['left6','right6','back6'])$(id).classList.toggle('on',keys.has(id))
+let unsampledTurn=0,tapTime=0,tapAxis=0
+function direction(tap=false){
+ // Most recent steering input wins while two fingers or keys overlap.
+ const previous=Number(turnL)-Number(turnR)
+ let active=''
+ reverseHeld=false
+ for(const key of pressed.values()){
+  if(key==='back6')reverseHeld=true
+  else if(key==='left6'||key==='right6')active=key
+ }
+ turnL=active==='left6';turnR=active==='right6'
+ const axis=Number(turnL)-Number(turnR)
+ if(axis){
+  tapTime=0
+  if(axis!==previous)unsampledTurn=axis
+ }else{
+  // A short press and release can both arrive before the next frame.
+  if(tap&&unsampledTurn){tapAxis=unsampledTurn;tapTime=.045}
+  unsampledTurn=0
+ }
+ $('left6').classList.toggle('on',turnL)
+ $('right6').classList.toggle('on',turnR)
+ $('back6').classList.toggle('on',reverseHeld)
 }
 for(let el of $('wheel').children){
  el.onpointerdown=e=>{
   el.setPointerCapture(e.pointerId);pressed.set(e.pointerId,el.id);direction()
  }
+ el.onpointermove=e=>{
+  if(el.id==='back6'||!pressed.has(e.pointerId))return
+  // Slide between arrows without lifting. Passing over reverse is neutral.
+  const left=$('left6').getBoundingClientRect(),right=$('right6').getBoundingClientRect()
+  const x=e.clientX,y=e.clientY
+  let next=''
+  if(y>=left.top-14&&y<=left.bottom+14){
+   if(x>=left.left-12&&x<=left.right+8)next='left6'
+   if(x>=right.left-8&&x<=right.right+12)next='right6'
+  }
+  if(pressed.get(e.pointerId)!==next){
+   pressed.delete(e.pointerId);pressed.set(e.pointerId,next);direction()
+  }
+ }
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
-  if(pressed.delete(e.pointerId))direction()
+  const prior=pressed.get(e.pointerId)
+  if(pressed.delete(e.pointerId))direction(e.type==='pointerup'&&prior!=='back6')
  }
  el.oncontextmenu=e=>e.preventDefault()
 }
@@ -2092,19 +2128,34 @@ function stick8(){
  }catch{}
  return 0
 }
-function steerStep8(dt,axis,velocity){
- const time=[.30,.25,.20][sensitivity8]
- // Exponential response reaches 95% in the selected time, independent of frame rate.
- steer8+=(axis-steer8)*(-Math.expm1(-3*dt/time))
- if(Math.abs(steer8)<.001)steer8=0
+function steerStep8(dt,axis,velocity,average=false){
+ // A short return time limits overshoot. Integrate the entire frame so
+ // that the turn angle does not depend on the browser refresh rate.
+ const tau=axis===0?.043:[.29,.225,.2][sensitivity8]/3
+ const previous=steer8,alpha=-Math.expm1(-dt/tau)
+ steer8+=(axis-previous)*alpha
+ const mean=dt>0?axis+(previous-axis)*alpha*tau/dt:previous
+ if(Math.abs(steer8)<.0001)steer8=0
  const fast=clamp((velocity-10)/6,0,1)
  const risk=fast*clamp((Math.abs(steer8)-(wet?.55:.68))/.32,0,1)
  wobble8+=(risk-wobble8)*(-Math.expm1(-dt*8))
- const rate=Math.min(1.82,11/Math.max(1,velocity))*(1-.32*fast)
- return rate*steer8*[.83,1,1.16][sensitivity8]
+ // Keep full steering authority for city turns, then taper for fast roads.
+ const rate=Math.min(1.69,12.6/Math.max(1,velocity))*(1-.22*fast)
+ return rate*(average?mean:steer8)*[.83,1,1.16][sensitivity8]
+}
+function steeringRate(dt,axis){
+ unsampledTurn=0
+ if(axis||fallen||stand)tapTime=0
+ if(tapTime<=0||dt<=0)return steerStep8(dt,fallen||stand?0:axis,speed,true)
+ const held=Math.min(dt,tapTime)
+ tapTime-=held
+ let angle=steerStep8(held,tapAxis,speed,true)*held
+ if(held<dt)angle+=steerStep8(dt-held,0,speed,true)*(dt-held)
+ return angle/dt
 }
 function release(){
  steer8=wobble8=0
+ unsampledTurn=tapTime=tapAxis=0
  pressed.clear();direction();gas=brake=clutch=false
  if(backing)speed=0
  backing=false
@@ -2127,7 +2178,7 @@ onkeydown=e=>{
  if(c.startsWith('Control'))shift(-1)
 }
 onkeyup=e=>{
- if(pressed.delete(e.code))direction()
+ if(pressed.delete(e.code))direction(arrows[e.code]!=='back6')
  if(['KeyW','ArrowUp'].includes(e.code))gas=false
  if(e.code==='KeyS')brake=false
  if(e.code==='Space')clutch=false
@@ -2410,7 +2461,7 @@ function drive(dt){
  const reverse=reverseHeld&&!gas&&!brake&&!fallen&&!stand&&engine&&!clutch
  if(backing&&!reverse)speed=0
  backing=reverse&&(backing||speed===0)
- let yawRate=steerStep8(dt,fallen||stand?0:axis,speed)
+ let yawRate=steeringRate(dt,axis)
  let turn=steer8*(backing?-.55:1)
  if(!fallen&&!stand)heading+=dt*yawRate*(backing?-.55:1)
  let dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading)),side=new T.Vector3(-dir.z,0,dir.x)
