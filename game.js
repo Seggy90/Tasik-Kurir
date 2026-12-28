@@ -368,8 +368,7 @@ const tail7=ball(bike,0xd90e1b,.078,.068,.02,0,.734,.881)
 tail7.material=new T.MeshBasicMaterial({color:0xe22216})
 for(let k of [-1,1]){
  rod(bike,[k*.262,1.041,-.51],[k*.41,1.256,-.49],.011,0x292b2e)
- ball(bike,0x171d22,.088,.052,.029,k*.422,1.263,-.493)
- ball(bike,0x92aece,.076,.04,.015,k*.422,1.265,-.471)
+ // The reflective mirrors below use these stalks. No second pair of lenses.
  ball(bike,0xe5a344,.023,.019,.027,k*.121,.716,.818)
  rod(bike,[k*.052,.716,.839],[k*.101,.716,.828],.006,0xffac82)
 }
@@ -3327,9 +3326,12 @@ function atmosphere(dt){
  if(mode||follow>=0||d<240){
   let xx=mode?center.x:follow>=0?traffic[follow].van.position.x:x,zz=mode?center.z:follow>=0?traffic[follow].van.position.z:z
   sunLight.position.set(xx+168*Math.cos(phase),period===3?58:period===0?107:155,zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
-  r.shadowMap.needsUpdate=r.shadowMap.needsUpdate||filmFrame%(mode&&speed>2?2:5)===0||dirty
+  // The player and chase camera move every frame. Reusing a shadow map
+  // here leaves a silhouette at the previous world position, even at low speed.
+  r.shadowMap.needsUpdate=mode||follow>=0||r.shadowMap.needsUpdate||filmFrame%5===0||dirty
  }
- if(wet&&(filmFrame%4===0||!waterRT.userDataReady)){
+ // Refresh once before the main pass, also on braking and camera changes.
+ if(wet&&(mode||follow>=0||filmFrame%4===0||!waterRT.userDataReady)){
   waterRT.userDataReady=true;waterCam.copy(cam);waterCam.position.y*=-1
   let dir=cam.getWorldDirection(new T.Vector3);dir.y*=-1;waterCam.lookAt(dir.add(waterCam.position));waterCam.updateMatrixWorld()
   waterMat.value.multiplyMatrices(waterCam.projectionMatrix,waterCam.matrixWorldInverse)
@@ -3949,7 +3951,9 @@ for(let k of [-1,1]){
  const mirror=ball(bike,0xaab7c9,.066,.058,.016,k*.422,1.266,-.462)
  mirror.material=new T.MeshPhongMaterial({color:0xb4c8d8,envMap:streetEnv8,reflectivity:.89,combine:T.MixOperation})
  mirror.rotation.y=k*.23
- ball(bike,0x151d23,.081,.073,.022,k*.422,1.266,-.485)
+ const housing=ball(bike,0x151d23,.081,.073,.022,k*.422,1.266,-.485)
+ housing.rotation.y=mirror.rotation.y
+ housing.castShadow=mirror.castShadow=true
  rod(bike,[k*.137,1.257,.318],[k*.137,.946,.318],.014,0x233531)
  obj(bike,new T.BoxGeometry(.032,.059,.013),0xfceab3,k*.132,1.205,.338)
 }
@@ -4296,7 +4300,21 @@ function installInstances27(){
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.setColorAt(0,src.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
-  const pool={mesh,extra:[],front:0}
+  // Three r15x stamps a caster upload during the shadow pass with the
+  // next render-list frame number. Never submit that same instance buffer
+  // on the immediately following view (including water and rear cameras).
+  const spare=first.castShadow?new T.InstancedMesh(first.geometry,mat,items.length):null
+  const pool={mesh,spare,extra:[],front:0}
+  if(spare){
+   spare.name=mesh.name
+   spare.castShadow=true;spare.receiveShadow=mesh.receiveShadow
+   spare.renderOrder=mesh.renderOrder;spare.frustumCulled=false
+   spare.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   spare.setColorAt(0,src.color);spare.instanceColor.setUsage(T.DynamicDrawUsage)
+   spare.onBeforeRender=()=>{spare.count=pool.front}
+   spare.visible=false
+   scene.add(spare)
+  }
   // Shadow maps are submitted before the colour pass. Omit shadow-only
   // instances for the main camera, mirrors and rain reflection.
   mesh.onBeforeRender=()=>{mesh.count=pool.front}
@@ -4330,7 +4348,14 @@ function installInstances27(){
    sunLight.shadow.updateMatrices(sunLight)
    lightFrustum=sunLight.shadow.getFrustum()
   }
-  for(const p of pools)p.mesh.count=0
+  for(const p of pools){
+   if(p.spare){
+    const prev=p.mesh
+    prev.visible=false
+    p.mesh=p.spare;p.spare=prev
+   }
+   p.mesh.count=0
+  }
   world.traverseVisible(collect)
   for(const p of pools){
    const mesh=p.mesh
