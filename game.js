@@ -99,7 +99,14 @@ if(P.y>.04){vec2 grid=abs(fract(uv*vec2(1.6,2.4))-.5);line+=.22*smoothstep(.46,.
  diffuseColor.rgb*=.77+.23*smoothstep(-.1,1.75,P.y+float(P.y<=.06)*2.);
  `)
 }
+// Locate the baked mosque by its footing and basin signatures, even if prior map tiles move.
+let oldAgungEnd=-1
 for(let i=0;i<num;i++){
+ if(i<oldAgungEnd)continue
+ if(xyz[9*i]===-85.96875&&xyz[9*i+2]===-25.21875&&rgb[9*i]===226){
+  const end=i+34848
+  if(xyz[9*(end-1)]===-33.4375&&rgb[9*(end-1)]===227){oldAgungEnd=end;continue}
+ }
  // Skip the old flat 0x508f94 strips, including buried culverts.
  if(rgb[i*9]===80&&rgb[i*9+1]===143&&rgb[i*9+2]===148&&xyz[i*9+1]<0)continue
  if(Math.abs(xyz[i*9])===1000&&Math.abs(xyz[i*9+2])===1000&&xyz[i*9+1]<-.13)continue
@@ -2098,10 +2105,178 @@ function plaque(name,x,y,z,w,angle=0,bg='#0b564b'){
  m.position.set(x,y,z);m.rotation.y=angle;city.add(m)
  let rear=m.clone();rear.rotation.y+=Math.PI;city.add(rear)
 }
-for(let [n,x,z,w,h,angle] of [['MASJID AGUNG',-45,7,15,6,1.16],['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
+for(let [n,x,z,w,h,angle] of [['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. SOEKARDJO',467,635,19,6,-.24],['YOGYA • HZ',-151,577,9,7,1.4],['KOMPLEKS DADAHA',33,1027,19,6,.4],['PASAR CIKURUBUK',-1890,1325,17,5,-.3],['PLAZA ASIA',-377,1946,24,10,1.45],['TERMINAL INDIHIANG',-3169,-3822,21,7,.4]]){
  plaque(n,x,h,z,w,angle,'#183345')
  for(let s of [-1,1]){let a=x+s*w*.39*Math.cos(angle),b=z-s*w*.39*Math.sin(angle);rod(city,[a,0,b],[a,h,b],.118,0x424745)}
 }
+// Masjid Agung. Local +Z faces the forecourt. Keep the mapped centroid and azimuth.
+// Proportions estimated from ground and elevated reference photographs, in metres.
+{
+ const mosque=new T.Group(),stone=new T.Group(),metal=new T.Group(),trees=new T.Group()
+ mosque.name='Masjid Agung Tasikmalaya'
+ mosque.position.set(-70.71,0,8.235);mosque.rotation.y=Math.atan2(.916,.402)
+ mosque.add(stone,metal,trees);city.add(mosque)
+ const white=0xf9f8ef,cream=0xe9e6d9,trim=0xcec9b9,grey=0x77736b,bronze=0x91631f,gold=0xd4a337,bright=0xf3c45a,glass=0x28383a
+ const cube=new T.BoxGeometry()
+ function block(x,y,z,w,h,d,c,parent=stone){
+  const m=obj(parent,cube,c,x,y,z);m.scale.set(w,h,d);return m
+ }
+ function drum(x,z,y,h,base,top,c,n=8,parent=stone){
+  const m=obj(parent,new T.CylinderGeometry(top,base,h,n),c,x,y+h/2,z)
+  m.rotation.y=Math.PI/n;return m
+ }
+ const roof=[],tints=[]
+ function sheet(points,c){
+  for(let j=1;j+1<points.length;j++){
+   const col=new T.Color(c).convertLinearToSRGB()
+   for(let p of [points[0],points[j],points[j+1]]){roof.push(...p);tints.push(col.r,col.g,col.b)}
+  }
+ }
+ function cap(x,z,y,r,h){
+  for(let i=0;i<8;i++){
+   const a=(2*i+1)*Math.PI/8,b=a+Math.PI/4
+   const q=[x+r*Math.cos(a),y,z+r*Math.sin(a)],top=[x,y+h,z]
+   sheet([q,[x+r*Math.cos(b),y,z+r*Math.sin(b)],top],gold)
+   rod(metal,q,top,.048,bright)
+  }
+  drum(x,z,y-.12,.13,r,r,bronze,8,metal)
+  drum(x,z,y+h-.05,.67,.075,.022,bronze,8,metal)
+  ball(metal,bright,.103,.125,.103,x,y+h+.19,z)
+ }
+ function lantern(x,z,y,r,h){
+  drum(x,z,y,h,r,r,white)
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI/4,s=Math.sin(a),c=Math.cos(a)
+   for(let k of [-1,0,1]){
+    const u=k*r*.22,v=r*.928
+    block(x+s*v+c*u,y+.52*h,z+c*v-s*u,.097*r,h*.73,.048,glass).rotation.y=a
+   }
+  }
+  drum(x,z,y+h-.19,.22,r*1.02,r*1.09,cream)
+  cap(x,z,y+h+.12,1.16*r,r*.86)
+ }
+ // Broad eaves, inset metallic hipped roof, square upper terrace.
+ block(0,5.83,0,43.8,10.96,48.6,cream)
+ for(let [y,w,d,h,c] of [[.19,46.5,51.4,.55,grey],[.62,45,50,.34,trim],[10.94,45.9,50.6,.32,white],[11.22,46.4,51,.17,trim],[11.37,46.5,51.2,.15,0x898577],[11.94,31.9,35.8,1.1,cream],[12.52,32.9,36.9,.18,bronze],[19.26,16,18,.26,cream],[19.45,15.6,17.6,.17,grey]])block(0,y,0,w,h,d,c)
+ for(let k of [-1,1]){
+  block(k*23,11.65,0,.19,.52,50.94,white)
+  block(0,11.65,k*25.4,46.1,.52,.19,white)
+  block(k*7.75,19.8,0,.19,.84,17.5,white)
+  block(0,19.8,k*8.75,15.5,.84,.19,white)
+  for(let j=-14;j<=14;j++){
+   block(j*.504,19.85,k*8.86,.18,.66,.034,grey)
+   block(k*7.86,19.85,j*.56,.034,.66,.18,grey)
+  }
+  for(let j=-25;j<=25;j++){
+   block(j*.606,11.97,k*17.94,.31,.68,.04,glass)
+   block(k*15.99,11.97,j*.691,.04,.68,.33,glass)
+  }
+ }
+ const corners=(w,h,d)=>[[-w,h,-d],[w,h,-d],[w,h,d],[-w,h,d]]
+ const lo=corners(16.51,12.61,18.55),hi=corners(8,19.25,9)
+ for(let j=0;j<4;j++){
+  const next=(j+1)%4
+  sheet([lo[j],lo[next],hi[next],hi[j]],gold)
+  rod(metal,lo[j],hi[j],.094,bright)
+ }
+ for(let k of [-1,1])for(let j of [-1,1])lantern(18.65*k,21.06*j,11.43,3.25,2.54)
+ lantern(0,21.06,11.43,3.25,2.54)
+ lantern(0,0,19.51,4.39,3.05)
+ // Four slender inset minarets with white polygonal shafts and stepped gold crowns.
+ for(let x of [-7.45,7.45])for(let z of [-8.38,8.38]){
+  for(const [y,h,r,t,c] of [[16.9,4.19,1.75,1.31,white],[21.09,.31,1.45,1.58,cream],[21.4,.31,1.59,1.59,bronze],[21.71,.27,1.66,1.47,white],[21.98,4.81,1.08,.83,white],[26.79,.38,.95,1.35,cream],[27.17,.19,1.36,1.36,gold],[27.36,1.32,1.09,1.09,white],[28.68,.2,1.25,1.25,bronze],[28.88,.37,1.38,1.03,gold],[29.25,.39,.69,.7,cream],[29.64,.16,.89,.89,bronze],[29.8,.62,.91,.57,bright],[30.42,.27,.62,.62,bronze],[30.69,.9,.77,.075,gold],[31.59,.68,.055,.017,bronze]])drum(x,z,y,h,r,t,c,8,c===gold||c===bright?metal:stone)
+  for(let j=0;j<8;j++){
+   let a=j*Math.PI/4
+   block(x+1.01*Math.sin(a),28,z+1.01*Math.cos(a),.39,.71,.046,glass).rotation.y=a
+  }
+  ball(metal,gold,.15,.19,.15,x,31.77,z)
+ }
+ // Two-storey arcade with clipped gold grilles and stepped panels over each entrance.
+ for(let k=0;k<4;k++){
+  const theta=k*Math.PI/2,front=k===0,L=k%2?24.3:21.9,D=k%2?21.9:24.3,N=k%2?13:11,pitch=L*2/N
+  function bay(u,y,v,w,h,d,c){
+   const m=block(u*Math.cos(theta)+(D+v)*Math.sin(theta),y,(D+v)*Math.cos(theta)-u*Math.sin(theta),w,h,d,c)
+   m.rotation.y=theta;return m
+  }
+  for(let i=0;i<N;i++){
+   const u=(i-(N-1)/2)*pitch,entry=front&&i>=4&&i<=6
+   bay(u,.99,.112,pitch,.43,.27,grey)
+   bay(u,2.38,.057,pitch-.54,2.56,.119,glass)
+   for(let j of [-1,0,1])bay(u+j*.836,2.38,.14,.076,2.56,.088,0x64503b)
+   for(let j=0;j<4;j++)bay(u,4.04+j*.34,.083,pitch-.77-Math.max(0,j-1)*.36,.356,.137,0xbb9247)
+   for(let j=-4;j<=4;j++)bay(u+.257*j,4.52,.163,.034,1.18,.038,0x815c2d)
+   for(let j=0;j<3;j++)bay(u,4.13+j*.388,.167,pitch-1.49,.036,.039,0xe3bb68)
+   bay(u-pitch*.5,5.84,.25,.38,10.21,.58,white)
+   bay(u-pitch*.5,1.77,.32,.57,2.11,.62,0x777568)
+   if(front){
+    let steps=3-Math.min(3,Math.abs((i%4)-1))
+    if(entry)steps=3-Math.abs(i-5)
+    for(let j=0;j<4;j++){
+     const h=1.07+Math.min(j,3-j)*.53+(steps-2)*.79
+     bay(u+pitch*((j+.5)/4-.5),5.86+h/2,.122,pitch/4+.006,h,.134,0xb69357)
+    }
+    for(let j=0;j<7;j++)for(let n=0;n<3;n++){
+     const xx=u+(j-3)*.524
+     const tile=bay(xx,9.05+n*.55,.175,.272,.272,.075,0xe0dfd2)
+     tile.rotateZ(.7854)
+    }
+   }else{
+    for(let j=-2;j<=2;j++)bay(u+j*.57,8.54,.058,.278,3.37,.123,0x544728)
+   }
+  }
+  bay(0,5.6,.28,L*2+.4,.245,.58,white)
+  bay(0,10.61,.256,L*2+.4,.209,.63,white)
+ }
+ for(let i=0;i<6;i++)block(0,.063+.157*i,26.87-.368*i,15.28-i*.17,.17,1.17,i%2?0x787570:0x878481)
+ // Geometric paving and palms in the eastern court.
+ for(let j=0;j<25;j++){
+  const z=27.5+j*.61
+  block(0,.027,z,36,.033,.608,j%6===0?0x797371:j%2?0xd2cabe:0xddd7ca)
+  for(let i=-11;i<=11;i++)block(i*1.5,.047,z,.015,.008,.608,0x928880)
+ }
+ const blades=[[],[],[]]
+ for(const side of [-1,1])for(let n=0;n<3;n++){
+  const x=side*(11.7+n*2.44),z=30+n*5.26,h=6.94+n*.67
+  block(x,.29,z,2.42,.58,2.42,grey)
+  block(x,.59,z,2.16,.035,2.16,0x4b4536)
+  drum(x,z,.59,h-.59,.258,.154,0x76624a,9,trees)
+  for(let i=0;i<22;i++)drum(x,z,.86+i*.25,.042,.231-i*.003,.24-i*.003,0x4c4134,9,trees)
+  for(let j=0;j<13;j++){
+   const a=j*2.4+n,s=Math.sin(a),c=Math.cos(a),len=2.7+.57*Math.cos(1.7*j)
+   const tip=(r,u,dh)=>[x+s*r+c*u,h+1.13*Math.sin(r/len*2.68)-r*(.25+j%4*.11)+dh,z+c*r-s*u]
+   const base=tip(0,0,0),mid=tip(.52*len,0,0)
+   rod(trees,base,mid,.039,0x5d722a);rod(trees,mid,tip(len,0,0),.027,0x506126)
+   for(let i=1;i<14;i++)for(let k of [-1,1]){
+    const r=i*len/15,w=.56*Math.sin(i*.207)*k
+    const p=tip(r,0,0),q=tip(r+.31,w,-.35),b=tip(r+.21,0,0)
+    blades[(i+j)%3].push(...p,...q,...b,...b,...q,...p)
+   }
+  }
+ }
+ blades.forEach((positions,i)=>{
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.computeVertexNormals()
+  obj(trees,geo,[0x415f2b,0x567a31,0x354d24][i],0,0,0)
+ })
+ for(const g of [stone,metal,trees])batch8(g)
+ const roofGeo=new T.BufferGeometry()
+ roofGeo.setAttribute('position',new T.Float32BufferAttribute(roof,3))
+ roofGeo.setAttribute('color',new T.Float32BufferAttribute(tints,3));roofGeo.computeVertexNormals()
+ const tiles=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:32,specular:0x61461d})
+ tiles.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 agPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nagPos=position;')
+  s.fragmentShader='varying vec3 agPos;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 p=vec2((agPos.x+agPos.z)*2.38,agPos.y*4.7);
+    p.x+=.5*mod(floor(p.y),2.);
+    vec2 f=fract(p);
+    float fade=1.-smoothstep(.45,1.25,length(fwidth(p)));
+    float seam=smoothstep(.0,.076,min(f.x,f.y));
+    float noise=fract(sin(dot(floor(p),vec2(45.2,79.3)))*2337.);
+    diffuseColor.rgb*=mix(1.,.72+.21*seam+.105*noise+.046*sin(f.x*6.283),fade);`)
+ }
+ const cover=new T.Mesh(roofGeo,tiles);cover.castShadow=cover.receiveShadow=true;mosque.add(cover)
+}
+
 // Double facing street plate with an offset bracket beyond the travel lane.
 rod(city,[330,0,-389],[330,3.56,-389],.053,0x33474a)
 rod(city,[330,3.44,-389],[329.1,3.44,-388.17],.039,0x33474a)
