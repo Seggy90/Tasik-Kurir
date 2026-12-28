@@ -317,70 +317,6 @@ let citizens=people.map(([who,job,su,id,c,hat],j)=>{
 
 let traffic=[],specs=[["01", 16040237, "Otista", [[458.27, 95.96], [400.13, 81.96], [336.38, 66.32], [268.22, 49.81], [251.24, 45.6], [219.94, 37.61], [216.37, 36.71], [135.34, 16.57], [122.88, 13.57], [118.12, 12.46], [111.29, 10.86], [79.07, 3.21], [41.19, -5.99], [28.17, -9.25]]], ["02", 1537616, "Otista", [[458.27, 95.96], [400.13, 81.96], [336.38, 66.32], [268.22, 49.81], [251.24, 45.6], [219.94, 37.61], [216.37, 36.71], [135.34, 16.57], [122.88, 13.57], [118.12, 12.46], [111.29, 10.86], [79.07, 3.21], [41.19, -5.99], [28.17, -9.25]]], ["03", 2443942, "HZ Mustofa", [[28.17, -9.25], [8.94, 20.73], [-11.62, 46.53], [-25.2, 69.49], [-28.86, 79.14], [-31.3, 88.15], [-46.31, 160.48], [-48.9, 174.09], [-52.58, 191.37], [-68.19, 269.4], [-73.68, 297.35], [-87.66, 369.64], [-91.34, 390.72], [-98.63, 431.94], [-103.25, 462.17], [-113.04, 523.42], [-113.66, 528.37], [-122.23, 578.24], [-129.43, 615.57], [-132.42, 637.64], [-147.23, 723.97], [-149.89, 743.73], [-172.62, 863.07], [-178.29, 898.23], [-180.62, 912.7], [-181.18, 915.55]]], ["04", 13447219, "Tentara Pelajar", [[458.27, 95.96], [422.39, 179.73], [413.44, 222.72], [409.14, 245.38], [408.32, 249.55], [407.4, 253.24], [401.1, 275.71], [398.7, 282.24], [396.07, 288.09], [391.91, 295.24], [385.9, 304.44], [380.23, 311.4], [375.68, 314.61], [370.72, 316.52], [364.94, 317.78], [358.32, 318.12], [350.87, 317.11], [318.05, 311.45], [294.21, 308.66], [289.82, 308.14], [279.56, 339.42], [272.78, 362.87], [263.28, 389.26], [256.98, 406.68], [248.94, 428.91], [236.33, 470.32], [228.63, 494.95], [227.38, 500.41], [223.14, 512.75], [210.55, 547.31], [209.62, 549.89], [195.9, 588.08], [185.4, 613.81], [151.41, 674.24], [146.62, 683.23], [142.07, 692.21], [130.21, 715.39], [124.89, 726.35], [121.26, 733.24], [105.91, 762.35], [104.39, 764.15], [98.92, 772.17], [93.12, 778.56], [89.26, 782.94], [80.1, 790.04], [70.48, 796.45], [-17.21, 855.39], [-25.11, 859.09], [-43.01, 870.01], [-119.23, 914.08], [-141.82, 922.77], [-149.15, 924.52], [-157.78, 924.7], [-173.1, 922.74], [-175.74, 922.32]]], ["05", 16744448, "Tentara Pelajar \u2013 Otista \u2013 Dr. Sukarjo", [[-175.74, 922.32], [-173.1, 922.74], [-157.78, 924.7], [-149.15, 924.52], [-141.82, 922.77], [-119.23, 914.08], [-43.01, 870.01], [-25.11, 859.09], [-17.21, 855.39], [70.48, 796.45], [80.1, 790.04], [89.26, 782.94], [93.12, 778.56], [98.92, 772.17], [104.39, 764.15], [105.91, 762.35], [121.26, 733.24], [124.89, 726.35], [130.21, 715.39], [142.07, 692.21], [146.62, 683.23], [151.41, 674.24], [185.4, 613.81], [195.9, 588.08], [209.62, 549.89], [210.55, 547.31], [223.14, 512.75], [227.38, 500.41], [228.63, 494.95], [236.33, 470.32], [248.94, 428.91], [256.98, 406.68], [263.28, 389.26], [272.78, 362.87], [279.56, 339.42], [289.82, 308.14], [294.21, 308.66], [318.05, 311.45], [350.87, 317.11], [358.32, 318.12], [364.94, 317.78], [370.72, 316.52], [375.68, 314.61], [380.23, 311.4], [385.9, 304.44], [391.91, 295.24], [396.07, 288.09], [398.7, 282.24], [401.1, 275.71], [407.4, 253.24], [408.32, 249.55], [409.14, 245.38], [413.44, 222.72], [422.39, 179.73], [458.27, 95.96], [400.13, 81.96], [336.38, 66.32], [268.22, 49.81], [251.24, 45.6], [219.94, 37.61], [216.37, 36.71], [135.34, 16.57], [122.88, 13.57], [118.12, 12.46], [111.29, 10.86], [79.07, 3.21], [41.19, -5.99], [28.17, -9.25], [34.2, -32.5], [55.09, -116.5], [62.88, -149.69], [64.31, -158.1], [76.41, -202.05], [94.29, -272.49], [98.07, -290.11], [107.43, -355.54], [107.47, -362.52], [106.17, -368.86], [98.34, -394.94], [95.09, -408.67], [85.35, -449.97], [82.17, -464.17], [78.15, -481.84], [75.11, -496.86], [67.59, -529.12], [65.57, -535.89], [62.63, -540.04], [59.26, -544.25], [50.42, -552.59], [38.6, -563.76], [0.2, -595.11], [-58.57, -641.47], [-62.32, -646.59], [-64.98, -650.22], [-67.55, -653.72], [-71.56, -659.17], [-76.43, -665.82]]]]
 specs[3][3].reverse()
-for(let [no,color,road,route] of specs){
- let curve=new T.CurvePath()
- for(let i=1;i<route.length;i++){let [a,b]=route[i-1],[c,d]=route[i];curve.add(new T.LineCurve3(new T.Vector3(a,0,b),new T.Vector3(c,0,d)))}
- let car=new T.Group(),white=no==='05'?0xffffff:0xf3f0df,glass=0x213e50
- function panel(w,h,l,c,x,y,z){obj(car,new T.BoxGeometry(w,h,l),c,x,y,z)}
- function fair(w,h,l,c,x,y,z,rad=.08){
-  let shape=new T.Shape(),a=w/2,b=h/2,R=Math.min(rad,a*.95,b*.95,l*.45)
-  a-=R;b-=R
-  shape.moveTo(-a,-b);shape.lineTo(a,-b);shape.lineTo(a,b);shape.lineTo(-a,b);shape.closePath()
-  let geo=new T.ExtrudeGeometry(shape,{depth:l-2*R,bevelThickness:R,bevelSize:R,bevelSegments:4,steps:1})
-  geo.translate(0,0,-l/2+R)
-  return obj(car,geo,c,x,y,z)
- }
- function decal(w,h,x,y,z,draw){
-  let canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w)
-  let p=canvas.getContext('2d');draw(p,canvas.height)
-  let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true}))
-  m.position.set(x,y,z);car.add(m)
- }
- fair(1.7,1.56,4.14,white,0,1.134,0,.175)
- fair(1.736,.63,4.16,color,0,.667,0,.096).material.emissive.setHex(color).multiplyScalar(.26)
- fair(1.76,.17,4.24,0x363b40,0,.357,0,.061)
- fair(1.58,.14,3.94,white,0,1.889,0,.066)
- fair(1.55,.73,.128,0x172328,0,1.427,2.031,.058)
- panel(1.72,.032,4.161,0x242f38,0,1.002,0)
- panel(1.76,.036,4.167,white,0,.535,0)
- for(let i of [-1,1]){
-  for(let k of [-1,1]){
-   for(let [rad,th,cc] of [[.34,.225,0x15171c],[.21,.24,0x7a8386],[.122,.258,0x333738],[.061,.267,0xddd5c3]])obj(car,new T.CylinderGeometry(rad,rad,th,24),cc,i*.773,.36,k*1.36).rotation.z=1.57
-  }
-  for(let z of [-1.41,-.5,.46,1.38]){panel(.026,.593,.84,glass,i*.844,1.41,z);panel(.03,.05,.85,0x70838a,i*.846,1.615,z)}
-  panel(.067,.16,.21,0x151b23,i*.877,1.04,-.99)
-  fair(.17,.28,.154,0x222834,i*.994,1.37,-1.69,.058)
-  panel(.2,.051,.045,0x252831,i*.92,1.32,-1.69)
-  fair(.28,.16,.15,0xffefac,i*.61,.79,-2.05,.045)
-  fair(.191,.53,.172,0x22232b,i*.701,.714,2.024,.045)
-  for(let [y,c0,h] of [[.88,0xff972c,.12],[.721,0xf92918,.166],[.58,0xffe7ce,.075],[.51,0xdf2312,.046]]){
-   let lamp=fair(.155,h,.052,c0,i*.701,y,2.115,.018)
-   lamp.material.emissive.setHex(c0);lamp.material.emissiveIntensity=.46
-  }
-  panel(.41,.038,.035,0xa7a39d,i*.39,.821,2.093)
-  panel(.19,.065,.042,0x20222a,i*.59,.342,2.13)
-  panel(.066,.24,.05,0x535454,i*.596,.217,1.65)
-  panel(.05,.055,2.74,0x41454a,i*.617,1.984,0)
- }
- fair(1.484,.65,.15,glass,0,1.431,-2.028,.07)
- panel(.887,.221,.073,0x23242b,0,.79,-2.07)
- panel(.28,.04,.022,0xff3726,0,1.846,2.03)
- fair(.52,.186,.094,0x21252b,0,.618,2.075,.037)
- decal(.454,.129,0,.617,2.125,(p,H)=>{p.fillStyle='#ffb628';p.fillRect(0,0,512,H);p.fillStyle='#181a1a';p.font='bold 87px Arial';p.textAlign='center';p.fillText('Z  12'+no+'  TK',256,102)})
- decal(1.44,.63,0,1.43,2.099,(p,H)=>{
-  let grad=p.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#90a9ba');grad.addColorStop(.56,'#354753');grad.addColorStop(1,'#111a26')
-  p.fillStyle=grad;p.beginPath();p.roundRect(0,0,512,H,20);p.fill()
-  for(let k=0;k<7;k++){p.fillStyle='rgba(6,27,29,.42)';p.beginPath();p.arc(k*100,155,52+30*Math.sin(k),0,7);p.fill()}
-  p.fillStyle='#151e25';p.fillRect(9,7,494,43)
-  p.fillStyle='#ffdd7a';p.font='bold 29px Arial';p.textAlign='center';p.fillText('A N G K U T A N    K O T A',256,39)
-  p.fillStyle='white';p.font='italic bold 110px Arial';p.fillText(no,256,145)
-  p.font='bold 25px Arial';p.fillText('TASIKMALAYA',256,180)
-  p.fillStyle='#11161b';p.fillRect(258,193,220,8)
- })
- decal(1.06,.115,0,.889,2.093,(p,H)=>{p.fillStyle='#fff6da';p.textAlign='center';p.font='bold 43px Arial';p.fillText('K O T A    T A S I K',256,43)})
- let shade=obj(car,new T.CircleGeometry(1,24),0x242932,0,.056,0);shade.rotation.x=-1.57;shade.scale.set(1.09,2.32,1);shade.material.transparent=true;shade.material.opacity=.58
- for(let i=0;i<3;i++){let van=car.clone();scene.add(van);traffic.push({van,no,road,curve,len:curve.getLength(),offset:(i+.2+(no==='02'?.5:0))/3})}
-}
 let follow=-1,clock=0,arms=[],walkers=[],nearby=null
 const signals=[["275844329", 65.57, -535.89, false, [[-0.2619, -0.9651, 10], [0.619, 0.7854, 10], [-0.9602, -0.2794, 7]]], ["275844401", 28.17, -9.25, false, [[-0.2509, 0.968, 10], [-0.9702, -0.2423, 10], [0.963, 0.2696, 7]]], ["2818114211", 458.27, 95.96, false, [[0.3938, -0.9192, 10], [-0.2428, 0.9701, 7], [0.9722, 0.2341, 10], [-0.9735, -0.2286, 10]]], ["7308466914", -157.78, 924.7, true, [[0.9919, 0.1268, 10]]], ["12533675805", -178.29, 898.23, true, [[-0.1591, 0.9873, 10]]], ["12533675817", -193.79, 945.55, true, [[0.1556, -0.9878, 10]]]]
 function sign(parent,type,x,y,z){
@@ -855,6 +791,7 @@ function trimMotor9(root,id,parked=false){
 }
 function trimCar9(root,id,bus=false,cityVan=false){
  const type=root.userData.model,carry=type==='Carry',truck=type==='L300'
+ if(cityVan||carry)return // The shared angkot mesh already includes lights, wheels and plates.
  if(truck){
   for(const k of [-1,1]){
    const head=obj(root,new T.BoxGeometry(.277,.085,.012),0xfff5df,k*.55,.753,-2.225)
@@ -1082,43 +1019,159 @@ function routeCurve(pts){
  return curve
 }
 // Two additional intertown liveries, on simulated in-town corridors.
-// Numbered city angkot (including the orange and white 05) stay on their existing routes.
-function carry8(label,paint,index){
- const van=new T.Group(),yellow=0xffc82c,glass=0x142636
- van.userData.model='Carry'
- const box=(w,h,l,x,y,z,c,parent=van)=>obj(parent,new T.BoxGeometry(w,h,l),c,x,y,z)
- shell8(van,[[-2.09,.654,.374,.88],[-2,.795,.32,1.03],[-1.75,.824,.34,1.14],[1.86,.834,.33,1.13],[2,.77,.39,1.08]],paint)
- shell8(van,[[-1.98,.751,.941,1.07],[-1.61,.785,1,1.841],[1.81,.79,1,1.86],[1.973,.772,1,1.79]],glass,.32)
- shell8(van,[[-1.73,.68,1.748,1.838],[-1.51,.797,1.74,2.004],[1.76,.799,1.746,2.025],[2,.679,1.756,1.95]],yellow)
- for(let k of [-1,1]){
-  box(.048,.116,3.805,k*.817,.937,0,yellow)
-  for(let z of [-1.61,-.64,.56,1.23,1.85])box(.071,.806,.076,k*.78,1.417,z,paint)
-  for(let z of [-1.345,1.342]){
-   obj(van,new T.CylinderGeometry(.325,.325,.178,32),0x161719,k*.792,.335,z).rotation.z=1.571
-   obj(van,new T.CylinderGeometry(.184,.184,.192,24),0x96999a,k*.802,.335,z).rotation.z=1.571
-   ball(van,0x444851,.046,.086,.086,k*.894,.335,z)
-  }
-  rod(van,[k*.784,1.14,-1.46],[k*.963,1.35,-1.54],.027,glass)
-  ball(van,glass,.113,.088,.071,k*.965,1.35,-1.54)
-  ball(van,0xffefbc,.152,.088,.071,k*.553,.728,-2.046).material=new T.MeshBasicMaterial({color:0xfff4dc})
-  box(.135,.302,.063,k*.671,.743,1.998,0xc02829)
-  box(1.56,.142,.104,0,.4,k*2.04,0x292f36)
+// Short-nose angkot. The palette is supplied by the existing route definitions.
+// Local -Z faces forward, -X is the boarding side.
+function angkot20(paint,upper,no,label,id){
+ const car=new T.Group(),door=new T.Group(),rubber=0x15191d,steel=0xbac1be,glass=0x182b36
+ const box=(w,h,d,x,y,z,c,g=car)=>obj(g,new T.BoxGeometry(w,h,d),c,x,y,z)
+ function slab(w,h,d,x,y,z,c,r=.025){
+  const q=new T.Shape(),a=w/2-r,b=h/2-r
+  q.moveTo(-a,-b);q.lineTo(a,-b);q.lineTo(a,b);q.lineTo(-a,b);q.closePath()
+  const geo=new T.ExtrudeGeometry(q,{depth:d-2*r,bevelSize:r,bevelThickness:r,bevelSegments:3})
+  geo.translate(0,0,-d/2+r)
+  return obj(car,geo,c,x,y,z)
  }
- box(.753,.26,.074,0,.738,-2.078,0x171d22)
- for(let j=0;j<3;j++)box(.746,.025,.04,0,.67+j*.063,-2.121,0x83888a)
- box(.042,1.46,1.116,-.832,1.051,-.04,0x161e26)
- const door=new T.Group;van.add(door)
- box(.036,.641,1.116,-.864,.71,-.04,paint,door)
- box(.037,.7,1.116,-.862,1.397,-.04,glass,door)
- box(.044,.115,1.116,-.87,.939,-.04,yellow,door)
- box(.055,.07,.172,-.875,.837,-.439,0x333537,door)
- box(.043,.04,1.05,-.834,.685,1.1,0x393b3d)
- batch8(van);batch8(door)
- for(let z of [-2.13,2.108])badge8(van,'Z '+(1506+index)+' TU',.48,.144,.498,z,'#ffca36','#172632')
- badge8(van,label,1.487,.201,1.539,-1.852,'#143a38')
- badge8(van,label,1.526,.224,1.452,1.99,'#123639')
- const shadow=new T.Mesh(new T.PlaneGeometry(2.83,5.32),shade7.material)
- shadow.rotation.x=-1.57;shadow.position.y=.042;van.add(shadow)
+ // Real wheel openings, sloping pillars and a gap all the way through to the step.
+ function side(s,outline,c,offset=.806,depth=.052,g=car){
+  const q=new T.Shape(outline.map(([z,y])=>new T.Vector2(z,y)))
+  const geo=new T.ExtrudeGeometry(q,{depth,bevelThickness:.006,bevelSize:.006,bevelSegments:2})
+  geo.translate(0,0,-depth/2);geo.rotateY(-Math.PI/2)
+  return obj(g,geo,c,s*offset,0,0)
+ }
+ function pane(s,poly){
+  const cz=poly.reduce((v,p)=>v+p[0],0)/poly.length,cy=poly.reduce((v,p)=>v+p[1],0)/poly.length
+  side(s,poly,rubber,.826,.022)
+  side(s,poly.map(([z,y])=>[cz+(z-cz)*.902,cy+(y-cy)*.88]),glass,.84,.008)
+ }
+ const stripe=no?0x242f38:upper
+ box(1.48,.123,3.87,0,.429,0,rubber)
+ box(1.42,.052,3.69,0,.514,0,0x353c3b)
+ box(1.48,.065,3.48,0,1.797,.16,0x383a37)
+ for(let s of [-1,1]){
+  for(let f of [-1,1]){
+   const z=f*1.298,arch=[]
+   for(let j=0;j<=14;j++){
+    let t=j*Math.PI/14
+    arch.push([z+.397*Math.cos(t),.37+.345*Math.sin(t)])
+   }
+   const lo=f<0?-2.01:.415,hi=f<0?-.53:2.005
+   side(s,[[lo,.331],[lo,1.033],[hi,1.033],[hi,.331],...arch],paint)
+   box(.022,.041,hi-lo,s*.84,1.002,(hi+lo)/2,stripe)
+   if(no){
+    const edge=f<0?lo:hi,sign=f<0?1:-1
+    box(.018,.032,.295,s*.84,.515,edge+sign*.148,upper)
+    const end=f<0?hi:lo
+    box(.018,.032,.894-Math.abs(end),s*.84,.515,(end+f*.894)/2,upper)
+   }
+   const wheel=(r,w,x,c)=>obj(car,new T.CylinderGeometry(r,r,w,32),c,x*s,.331,z).rotation.z=Math.PI/2
+   wheel(.319,.177,.758,rubber);wheel(.214,.186,.762,0x494d50);wheel(.192,.194,.768,0xe2e2d8)
+   wheel(.078,.209,.769,steel)
+   for(let i=0;i<10;i++){
+    const a=i*Math.PI/5
+    box(.017,.031,.054,s*.869,.331+.146*Math.cos(a),z+.146*Math.sin(a),0x474c51).rotation.x=a
+   }
+   obj(car,new T.TorusGeometry(.262,.009,5,32),0x292c2d,.846*s,.331,z).rotation.y=Math.PI/2
+  }
+  side(s,[[-2.01,1.03],[-1.458,1.824],[-.53,1.824],[-.53,1.03]],upper)
+  pane(s,[[-1.919,1.095],[-1.43,1.765],[-.629,1.765],[-.629,1.095]])
+  side(s,[[.418,1.03],[.418,1.82],[1.819,1.82],[2.006,1.411],[2.006,1.03]],upper)
+  pane(s,[[.495,1.1],[.495,1.76],[1.268,1.76],[1.268,1.1]])
+  pane(s,[[1.35,1.1],[1.35,1.76],[1.765,1.76],[1.921,1.412],[1.921,1.1]])
+  box(.022,.568,1.271,s*.767,1.42,1.123,glass)
+  if(s===1){
+   side(s,[[-.53,.331],[-.53,1.03],[.42,1.03],[.42,.331]],paint)
+   box(.024,.044,.95,.84,1.002,-.055,stripe)
+   box(.065,.791,.95,.805,1.425,-.055,upper)
+   pane(s,[[-.461,1.1],[-.461,1.76],[.351,1.76],[.351,1.1]])
+   box(.021,.58,.82,.765,1.42,-.055,glass)
+   if(no)box(.018,.032,.95,.84,.515,-.055,upper)
+  }
+  box(.012,.666,.014,s*.839,.689,-.547,0x413c35)
+  box(.047,.044,.16,s*.854,.938,-.705,rubber)
+  rod(car,[s*.824,1.09,-1.671],[s*.964,1.155,-1.72],.023,rubber)
+  slab(.151,.257,.085,s*.977,1.252,-1.72,rubber)
+  box(.123,.209,.019,s*.977,1.252,-1.675,0x87959e)
+  // Longitudinal benches and front seat backs are visible through the doorway.
+  box(.364,.137,1.386,s*.535,.698,1.171,0x282f31)
+  box(.101,.4,1.38,s*.691,.91,1.17,0x333937)
+  slab(.577,.71,.145,s*.367,.98,-.722,0x252a2b,.055)
+ }
+ box(.395,.127,.89,.54,.698,-.024,0x313638)
+ box(.102,.41,.89,.69,.92,-.024,0x303737)
+ box(.236,.091,.944,-.748,.332,-.055,steel)
+ for(let i=0;i<4;i++)box(.015,.012,.888,-.841+i*.052,.385,-.055,0x52585a)
+ box(.108,.18,.926,-.658,.45,-.055,paint)
+ box(.127,.045,.921,-.665,.529,-.055,0x303739)
+ side(-1,[[-.525,.386],[-.525,1.027],[.409,1.027],[.409,.716],[.174,.716],[-.012,.657],[-.114,.529],[-.141,.386]],paint,.865,.066,door)
+ box(.079,.041,.94,-.865,1,-.058,stripe,door)
+ box(.069,.742,.94,-.865,1.401,-.058,upper,door)
+ box(.018,.663,.825,-.905,1.429,-.058,rubber,door)
+ box(.015,.584,.75,-.92,1.429,-.058,glass,door)
+ box(.042,.051,.125,-.917,.935,-.409,rubber,door)
+ if(no)box(.024,.032,.371,-.904,.515,-.336,upper,door)
+ door.name='Pintu penumpang'
+ batch8(door);car.add(door)
+ if(no)door.position.z=1.025
+ // Radiused front apron and inclined windscreen.
+ slab(1.644,.654,.292,0,.675,-1.891,paint,.07)
+ slab(1.674,.185,.208,0,.446,-2.002,paint,.052)
+ box(.839,.057,.022,0,.439,-2.113,0x252928)
+ slab(1.602,.239,.082,0,.693,-2.039,steel,.026)
+ box(1.549,.192,.036,0,.693,-2.076,rubber)
+ for(let h of [.636,.754])box(.79,.017,.027,0,h,-2.103,steel)
+ for(let s of [-1,1]){
+  box(.335,.157,.029,s*.556,.693,-2.104,0xcbd4d2)
+  box(.068,.139,.036,s*.749,.694,-2.103,0xf39937)
+  for(let i=0;i<6;i++)box(.011,.132,.009,s*(.422+i*.051),.69,-2.122,0xabb6b9)
+  box(.14,.027,.016,0,.693+s*.044,-2.127,steel).rotation.z=.49
+ }
+ box(.139,.037,.022,0,.693,-2.134,steel).rotation.z=-.59
+ slab(1.609,.123,.196,0,1.024,-1.941,upper,.034)
+ slab(1.599,.912,.089,0,1.432,-1.737,rubber,.034).rotation.x=.596
+ let wind=box(1.484,.816,.034,0,1.457,-1.797,glass)
+ wind.rotation.x=.596;reflect9(wind,.19)
+ for(let s of [-1,1])rod(car,[s*.581,1.142,-2.04],[s*.095,1.143,-2.04],.009,rubber)
+ slab(1.627,.762,.173,0,.695,1.935,paint,.044)
+ slab(1.667,.141,.146,0,.382,1.992,0x30363a,.037)
+ slab(1.609,.82,.088,0,1.42,1.923,upper,.025).rotation.x=-.245
+ slab(1.433,.67,.056,0,1.427,1.988,rubber,.018).rotation.x=-.245
+ box(1.361,.593,.024,0,1.434,2.029,glass).rotation.x=-.245
+ for(let s of [-1,1]){
+  box(.146,.36,.061,.714*s,.697,2.038,rubber)
+  for(let [h,c] of [[.806,0xfa9e2d],[.699,0xcf2823],[.59,0xe9ded3]])box(.109,.09,.037,.714*s,h,2.074,c)
+ }
+ slab(1.642,.161,3.369,0,1.847,.191,upper,.072)
+ for(let i=-4;i<=4;i++)rod(car,[i*.155,1.924,-1.32],[i*.155,1.924,1.746],.016,upper)
+ slab(1.395,.062,.154,0,1.953,1.796,rubber,.022)
+ batch8(car)
+ for(let s of [-1,1]){
+  box(.209,.089,.009,s*.553,.695,-2.131,0xffffff).material=new T.MeshBasicMaterial({color:0xfff7d9})
+  box(.096,.067,.01,s*.714,.701,2.099,0xfc261e).material=new T.MeshBasicMaterial({color:0xe92b1e})
+ }
+ for(const z of [-2.117,2.035])badge8(car,'Z '+(no?'12'+no+' TK':(1506+id)+' TU'),.444,.116,.511,z,'#ffca36','#172632')
+ const front=badge8(car,no||label,no?.53:1.274,no?.235:.167,1.614,-1.768,'#132832','#fff7da')
+ if(no){
+  const c=front.material.map.image,p=c.getContext('2d')
+  p.fillStyle='#112432';p.fillRect(0,0,384,96);p.fillStyle='#ffffff'
+  p.font='bold 94px Arial';p.textAlign='center'
+  p.save();p.scale(2.25,1);p.fillText(no,85.33,82);p.restore()
+ }
+ front.rotation.x=.596
+ const back=badge8(car,no?'ANGKOT  '+no:label,1.164,.187,1.474,2.055,'#142c35','#fff9dc')
+ back.rotation.x=-.245
+ if(no)badge8(car,'K O T A   T A S I K',.956,.091,.916,2.034,'#222a30','#fff6da')
+ contact9(car,2.785,5.44,.038)
+ return car
+}
+for(let [no,color,road,route] of specs){
+ let curve=new T.CurvePath()
+ for(let i=1;i<route.length;i++){let [a,b]=route[i-1],[c,d]=route[i];curve.add(new T.LineCurve3(new T.Vector3(a,0,b),new T.Vector3(c,0,d)))}
+ const car=angkot20(color,no==='05'?0xffffff:0xf3f0df,no,road,0)
+ for(let i=0;i<3;i++){let van=car.clone();scene.add(van);traffic.push({van,no,road,curve,len:curve.getLength(),offset:(i+.2+(no==='02'?.5:0))/3})}
+}
+function carry8(label,paint,index){
+ const van=angkot20(paint,0xffc82c,null,label,index),door=van.getObjectByName('Pintu penumpang')
+ van.userData.model='Carry'
  scene.add(van)
  const curve=routeCurve(specs[index][3])
  traffic.push({van,door,carry:true,road:label,curve,len:curve.getLength(),offset:.36+.11*index,lane:1.87})
@@ -1979,6 +2032,42 @@ for(const [X,Z,A,count] of [[-95.9,352.6,1.38,4],[-93,337.1,1.38,5],[-90,321.5,1
    dummy.position.copy(p);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,h,1);dummy.updateMatrix();detail.setMatrixAt(i,dummy.matrix)
   })
   city.add(detail)
+ }
+ // Masjid Agung: inset from OSM religious parcel 1316453799 to clear the road mesh.
+ // Leave the entrance axis, side gates and service lanes open. Heights are estimates.
+ const mosqueEdges=[[[-110.52, 35.35], [-95.6, 45.55]], [[-95.6, 45.55], [-71.16, 51.52]], [[-64.95, 53.03], [-53.6, 55.8]], [[-53.6, 55.8], [-42.95, 54.3]], [[-42.95, 54.3], [-24.6, 44.83]], [[-24.6, 44.83], [-16.82, 38.12]], [[-9.61, 31.27], [11.0, 4.12]], [[11.0, 4.12], [12.0, -1.0]], [[12.0, -1.0], [9.0, -3.75]], [[9.0, -3.75], [-52.58, -20.03]], [[-59.54, -21.87], [-84.38, -28.44]], [[-91.73, -30.38], [-95.4, -31.35]], [[-95.4, -31.35], [-100.65, -29.25]], [[-100.65, -29.25], [-114.0, 15.2]], [[-114.0, 15.2], [-114.29, 27.73]]]
+ const iron=0x232c2b,bronze=0xb88a46,piers=new Set()
+ for(const [a,b] of mosqueEdges){
+  const [l,put]=segment(a,b),n=Math.ceil(l/3.53),step=l/n
+  put(l/2,.021,l,.21,.232,0x77786e)
+  put(l/2,.151,l,.057,.252,0xa8a496)
+  for(const h of [.31,.49])put(l/2,h,l,.041,.047,iron)
+  for(let j=0;j<n;j++){
+   const m=Math.ceil(step/.157),u=j*step
+   for(let k=0;k<m;k++){
+    const x=u+step*(k+.5)/m,t=(k+.5)/m
+    const crown=1.62+.232*(2*t-1)**2
+    put(x,(crown+.28)/2,.029,crown-.074,.035,iron)
+    put(x,crown-.045,step/m+.002,.042,.044,iron)
+    put(x,crown+.085,.046,.052,.046,0x41433b)
+   }
+  }
+  for(let i=0;i<=n;i++){
+   const end=i===0||i===n,p=i===0?a:b
+   if(end&&piers.has(p.join()))continue
+   if(end)piers.add(p.join())
+   const gate=end&&!mosqueEdges.some(row=>row[0]!==a&&(row[0].join()===p.join()||row[1].join()===p.join()))
+   const x=i*step,w=gate?.44:.123
+   put(x,.983,w,2.018,w,gate?0x686862:iron)
+   put(x,.254,w+.088,.536,w+.088,0x4c504e)
+   put(x,1.92,w+.052,.062,w+.052,bronze)
+   put(x,1.989,w+.072,.073,w+.072,iron)
+   if(gate){
+    const light=ball(city,0xf1e5c6,.185,.188,.185,p[0],2.235,p[1])
+    light.material.emissive.setHex(0x594622)
+    put(x,2.052,.308,.081,.308,bronze)
+   }
+  }
  }
  const cube=new T.BoxGeometry(),finish=new T.MeshLambertMaterial()
  for(const [key,rows] of cells){
