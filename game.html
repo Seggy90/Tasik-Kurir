@@ -27,6 +27,7 @@
 #boot45 .local45{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.4vw,14px);font-weight:700;letter-spacing:.19em;text-shadow:0 1px 6px #08242d}
 #boot45 h1{margin:0;font:italic 1000 min(16vh,12vw)/.83 Arial,sans-serif;letter-spacing:-.075em;text-shadow:0 5px 18px #08242d44}
 #boot45 h1 span{color:#ffd366}
+#bootMusic47{margin-left:auto;letter-spacing:normal;font:600 13px Arial,sans-serif;padding:9px 13px;color:white;background:#092932db;border-radius:22px;border:1px solid #ffffff60}
 #boot45 .row45{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:bold;font-size:clamp(14px,2vw,18px)}
 #boot45 .meter45{height:6px;border-radius:5px;margin-top:15px;overflow:hidden;background:#ffffff35}
 #track45{width:4%;height:100%;background:#ffd366;border-radius:5px;transition:width .36s ease;position:relative;overflow:hidden}
@@ -39,7 +40,7 @@
 @media(prefers-reduced-motion:reduce){#track45:after{animation:none}}
 </style>
 <section id="boot45" role="status" aria-live="polite">
-<div class="local45"><svg width="22" height="26" viewBox="0 0 24 28" fill="#ffd366" aria-hidden="true"><path fill-rule="evenodd" d="M12 27S2 17 2 11a10 10 0 1 1 20 0c0 6-10 16-10 16m0-12a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>TASIKMALAYA</div>
+<div class="local45"><svg width="22" height="26" viewBox="0 0 24 28" fill="#ffd366" aria-hidden="true"><path fill-rule="evenodd" d="M12 27S2 17 2 11a10 10 0 1 1 20 0c0 6-10 16-10 16m0-12a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>TASIKMALAYA<button type="button" id="bootMusic47" hidden>♫ Musik</button></div>
 <h1>TASIK<br><span>KURIR</span></h1>
 <div><div class="row45"><span id="loadText45">Menyiapkan permainan…</span><span id="loadPct45">4%</span></div>
 <div class="meter45"><div id="track45"></div></div>
@@ -50,6 +51,35 @@
 window.startup45=(()=>{
  const root=document.getElementById('boot45'),label=document.getElementById('loadText45'),pct=document.getElementById('loadPct45'),track=document.getElementById('track45'),retry=document.getElementById('retry45')
  let timer,hideTimer,failed=false
+ // A short, volume-matched extract is independent of the engine and NPC audio.
+ const toggle=document.getElementById('bootMusic47'),intro=new Audio()
+ let active=false,enabled=true,session=0
+ intro.preload='none';intro.loop=true
+ function stopMusic(){
+  ++session;active=false;toggle.hidden=true;intro.pause()
+  intro.removeAttribute('src');intro.load()
+ }
+ async function play(){
+  if(!active||!enabled||document.hidden||failed)return
+  const current=++session
+  if(!intro.hasAttribute('src'))intro.src='loading-sunda.mp3'
+  try{
+   await intro.play()
+   if(current===session){toggle.hidden=false;toggle.textContent='♫ Matikan musik'}
+  }catch(e){
+   if(current===session&&e.name==='NotAllowedError'){
+    toggle.textContent='♫ Putar musik';toggle.hidden=false
+   }
+  }
+ }
+ toggle.onclick=()=>{
+  if(intro.paused){enabled=true;play()}
+  else{++session;enabled=false;intro.pause();toggle.textContent='♫ Putar musik'}
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){++session;intro.pause()}
+  else if(active)play()
+ })
  function progress(n,msg){
   if(failed)return
   clearTimeout(timer);retry.hidden=true
@@ -57,14 +87,16 @@ window.startup45=(()=>{
   timer=setTimeout(()=>{label.textContent='Masih memuat. Periksa koneksi jika terlalu lama.';retry.hidden=false},35000)
  }
  function error(msg){
-  clearTimeout(timer);failed=true;root.style.opacity='1';label.textContent=msg
+  stopMusic();clearTimeout(timer);failed=true;root.style.opacity='1';label.textContent=msg
   pct.hidden=true;track.parentElement.style.display='none';retry.hidden=false
  }
- function ride(){
+ function ride(sound=true){
+  active=true;if(sound)play();else active=false
   clearTimeout(hideTimer);root.style.opacity='1';document.body.append(root)
   progress(92,'Menyiapkan keberangkatan…')
  }
  function finish(){
+  stopMusic()
   if(failed)return
   progress(100,'Siap berangkat!');clearTimeout(timer)
   requestAnimationFrame(()=>{if(!failed){root.style.opacity='0';hideTimer=setTimeout(()=>{if(!failed)root.remove()},360)}})
@@ -73,6 +105,7 @@ window.startup45=(()=>{
   if(root.isConnected&&(e.target?.tagName==='SCRIPT'||e.message))error('Permainan belum bisa dimuat. Coba lagi.')
  },true)
  progress(4,'Memuat mesin permainan…')
+ active=true;play()
  return {progress,error,finish,ride}
 })()
 </script>
