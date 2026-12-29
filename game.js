@@ -691,7 +691,7 @@ let skyBall=new T.Mesh(new T.SphereGeometry(1350,44,22),new T.ShaderMaterial({
 scene.add(skyBall)
 
 scene.background=new T.Color(.83,.814,.75);scene.fog=new T.Fog(scene.background,330,1290)
-updateLight=()=>{let pos=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?(mobile45&&mode?Math.min(375,[210,375,152,260,180][period]):375):Math.max(450,d*1.91);
+updateLight=()=>{let pos=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?(mobile45&&mode?Math.min(375,[210,375,152,260,180][period]):375):Math.max(450,d*1.91);
 for(const [mesh,a,b] of waterside)mesh.visible=Math.hypot(pos.x-a,pos.z-b)<radius+195;
 for(let item of chunks){let bound=item.geometry.boundingSphere;item.visible=Math.hypot(pos.x-bound.center.x,pos.z-bound.center.z)<radius+bound.radius}
 lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScalar(Math.min(cam.far*.92,Math.max(1150,mode||follow>=0?1280:d+1650))/1350);scene.fog.near=mode||follow>=0?25:d*.6;scene.fog.far=mode||follow>=0?420:d+410}
@@ -741,7 +741,10 @@ if(b){let len=v=>Math.hypot(v.clientX-b.clientX,v.clientY-b.clientY);zoom((len(a
 else if(spin||e.shiftKey){yaw-=dx*.007;pitch=clamp(pitch+dy*.006,.12,1.5707)}
 else{x=clamp(x-(dx*Math.cos(yaw)+dy*Math.sin(yaw))*d/innerHeight,-4200,4470);z=clamp(z+(dx*Math.sin(yaw)-dy*Math.cos(yaw))*d/innerHeight,-4480,5160)}dirty=true}
 const place31=(m,x,z)=>{const [a,b]=pole31(x,z);m.position.set(a,0,b)}
-const bike=skutik(T,true,true,true);scene.add(bike);bike.visible=false
+const bike=skutik(T,true,true,true);
+// The skutik builder appends two sets of six limb meshes, four body pieces
+// and three cargo pieces. The cargo stays with the scooter when parked.
+const stock48=bike.children.slice(-19,-3);scene.add(bike);bike.visible=false
 const people=[
  ['Teh Nining','Pedagang di Alun-Alun','Hatur nuhun, Mang. Ieu pesenan abdi.','Terima kasih, Mang. Ini pesanan saya.',0xa64948,0xf4c688],
  ['Kang Asep','Pengurus masjid','Mang Dadang, mangga calik heula.','Mang Dadang, silakan duduk dulu.',0x328781,0x202631],
@@ -756,6 +759,7 @@ const ctx7=fade7.getContext('2d'),grad7=ctx7.createRadialGradient(64,64,1,64,64,
 grad7.addColorStop(0,'#ffffffff');grad7.addColorStop(.45,'#ffffffad');grad7.addColorStop(1,'#ffffff00')
 ctx7.fillStyle=grad7;ctx7.fillRect(0,0,128,128)
 const soft7=new T.CanvasTexture(fade7)
+const gearStart48=bike.children.length
 // Rider's helmet seal, vent, shoulder straps and reflective tape.
 for(let s of [-1,1]){
  ball(bike,0x0d5854,.09,.091,.076,s*.165,1.22,-.04)
@@ -767,6 +771,7 @@ for(let s of [-1,1]){
 }
 obj(bike,new T.TorusGeometry(.153,.011,8,40),0x23272a,0,1.423,-.063).rotation.x=Math.PI/2
 obj(bike,new T.TorusGeometry(.164,.005,8,40),0x363638,0,1.461,-.066).rotation.x=Math.PI/2
+const gear48=bike.children.slice(gearStart48)
 const shade7=new T.Mesh(new T.PlaneGeometry(1.34,2.67),new T.MeshBasicMaterial({map:soft7,transparent:true,color:0x06060a,opacity:.81,depthWrite:false}))
 shade7.rotation.x=-Math.PI/2;shade7.position.y=.052;bike.add(shade7)
 const tail7=ball(bike,0xd90e1b,.078,.068,.02,0,.734,.881)
@@ -2361,6 +2366,7 @@ function overlap36(p,d,a,b,q,h,c,e){
   Math.abs(x*h.z-z*h.x)<e+a*cross+b*dot
 }
 function player36(v,p,d){
+ if(mode&&foot48&&overlap36(p,d,v.halfLength,v.halfWidth,dad48.position,{x:0,z:-1},.29,.29))return true
  return mode&&overlap36(p,d,v.halfLength,v.halfWidth,bike.position,
   {x:-Math.sin(heading),z:-Math.cos(heading)},rideModel===5?2.3:.99,rideModel===5?.96:.39)
 }
@@ -2584,7 +2590,7 @@ function trafficStep36(dt,focus){
  for(let i=0;i<traffic.length;i++)move34(traffic[i],i,dt,focus)
 }
 function animateCars(dt){
- const focus=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z}
+ const focus=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:{x,z}
  // Recheck clearance at least every 1/30 s, even after a slow frame.
  const steps=Math.max(1,Math.ceil(dt*30))
  for(let j=0;j<steps;j++)trafficStep36(dt/steps,focus)
@@ -2625,7 +2631,7 @@ function animateCars(dt){
    arm.rotation.x=-.32*swing+.073
    leg.position.y=.826-.043*swing*swing
   }
-  if(mode&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
+  if(mode&&!foot48&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
  }
  $('greet').hidden=!nearby
  if(nearby)$('greet').textContent='Sapa '+walkerNames[nearby.idx]
@@ -2693,7 +2699,7 @@ function contacts(){
 }
 $('chat').onclick=contacts
 const finishDelivery=(carry=false)=>{if(stage===0)rice=carry;if(stage===1)thread=carry;closeTalk();deliver()}
-function meet(){if(fallen)return;if(contract)return settle();
+function meet(){if(foot48||fallen)return;if(contract)return settle();
  if(done){run(true);return}
  if(!mode||remaining>=4||speed>.25||talking)return
  if(stage===0){
@@ -4575,7 +4581,7 @@ function particles31(){
   }
   pos.needsUpdate=true
  }
- if(!mode){spray31.visible=false;return}
+ if(!mode||foot48){spray31.visible=false;return}
  const drain=clearance31(path31,p.x,p.z)<.21
  const pooling=wet&&pool31(p.x,p.z)>.49
  spray31.visible=mode&&!fallen&&speed>1.05&&rideModel!==5&&(pooling||drain)
@@ -4630,7 +4636,7 @@ function atmosphere(dt){
   }
   dust7.geometry.attributes.position.needsUpdate=true
  }
- let phase=clock*.008+period*.7,center=mode?bike.position:cam.position
+ let phase=clock*.008+period*.7,center=mode?(foot48?dad48.position:bike.position):cam.position
  if(mode||follow>=0||d<240){
   let xx=mode?center.x:follow>=0?traffic[follow].van.position.x:x,zz=mode?center.z:follow>=0?traffic[follow].van.position.z:z
   sunLight.position.set(xx+168*Math.cos(phase),period===3?58:period===0?107:155,zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
@@ -4787,6 +4793,78 @@ for(let [x,z] of [[327,-382],[-109,365],[-141,347],[359,62],[341,43]]){
  }
  batch8(stall)
 }
+// A local coffee kiosk in the station forecourt. All dimensions are metres.
+const coffee48=new T.Group()
+function warung48(){
+ const wood=0x894c29,cream=0xffe8b1,teal=0x11625b,dark=0x332d25
+ const box=(x,y,z,w,h,d,c)=>obj(coffee48,new T.BoxGeometry(w,h,d),c,x,y,z)
+ const can=(x,y,z,r,h,c)=>obj(coffee48,new T.CylinderGeometry(r,r*.94,h,16),c,x,y,z)
+ function board(text,x,y,z,w,h,bg,fg){
+  const a=document.createElement('canvas');a.width=768;a.height=Math.round(768*h/w)
+  const c=a.getContext('2d')
+  c.fillStyle=bg;c.fillRect(0,0,a.width,a.height)
+  c.strokeStyle=fg;c.lineWidth=3;c.strokeRect(8,8,752,a.height-16)
+  const lines=text.split('|')
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle=fg
+  c.font='900 '+Math.floor(.59*a.height/lines.length)+'px Arial'
+  lines.forEach((s,i)=>c.fillText(s,384,a.height*(i+.5)/lines.length,714))
+  const map=new T.CanvasTexture(a);map.anisotropy=4
+  const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
+  sign.position.set(x,y,z);coffee48.add(sign)
+ }
+ box(0,.075,0,3.55,.15,1.85,0x666059)
+ box(0,1.35,-.845,3.41,2.5,.09,teal)
+ for(const k of [-1,1]){
+  for(const z of [-.78,.74])box(k*1.65,1.33,z,.103,2.55,.103,wood)
+  box(k*1.65,.62,0,.082,1.01,1.49,wood)
+  box(k*1.65,1.74,-.52,.082,1.38,.55,teal)
+ }
+ box(0,.58,.55,3.31,1,.44,dark)
+ for(let i=-10;i<=10;i++)box(i*.154,.594,.783,.149,.918,.053,i%2?0xa86035:wood)
+ box(0,1.094,.57,3.57,.096,.75,0xbd814c)
+ box(0,2.49,0,3.65,.125,2.03,teal)
+ for(let i=-9;i<=9;i++){
+  const c=i%2?cream:teal
+  box(i*.196,2.54,.35,.196,.07,2.68,c).rotation.x=.18
+  box(i*.196,2.208,1.66,.196,.175,.045,c)
+ }
+ board('WARKOP  •  STASIUN',0,2.64,1.57,3.51,.49,'#094e49','#ffe7a2')
+ board('KOPI TUBRUK  •  GORENGAN',0,.688,.821,2.83,.307,'#ffcd69','#44230e')
+ board('MANGGA SUMANGGA|Kopi hideung   5.000|Teh manis   4.000|Bala-bala   2.000',-.85,1.757,-.775,1.35,.99,'#193935','#fff1ce')
+ for(let row=0;row<3;row++){
+  const h=1.21+row*.355
+  box(.8,h,-.612,1.49,.046,.32,wood)
+  for(let i=0;i<8;i++){
+   can(.19+i*.17,h+.123,-.548,.069,.2,[cream,0xb94322,0x329489,0x804125][(i+row)%4])
+   can(.19+i*.17,h+.231,-.548,.071,.023,dark)
+  }
+ }
+ for(let i=0;i<11;i++){
+  const x=.12+i*.13
+  for(let j=0;j<3;j++)box(x,2.08-.154*j,.675,.117,.148,.013,[0xdb3a1f,0xf6bc36,0x238065,0xe8db9b][i%4])
+ }
+ for(const x of [-1.35,-1.05,-.75]){
+  can(x,1.158,.64,.105,.023,cream);can(x,1.22,.64,.067,.116,cream);can(x,1.28,.64,.058,.004,0x311b10)
+  obj(coffee48,new T.TorusGeometry(.039,.009,6,16),cream,x+.074,1.223,.64)
+ }
+ can(.96,1.31,.59,.122,.34,0xccccbf);can(.96,1.492,.59,.096,.034,teal)
+ box(.19,1.155,.63,.79,.04,.36,cream)
+ for(let j=0;j<8;j++)ball(coffee48,j%2?0xe79830:0xd17921,.08,.046,.074,-.09+.18*(j%4),1.211,.55+.156*Math.floor(j/4))
+ // Bench leaves the right side open for the player.
+ box(-.98,.483,1.287,1.27,.078,.318,wood)
+ for(const x of [-1.5,-.46])box(x,.229,1.287,.092,.46,.287,dark)
+ batch8(coffee48)
+ coffee48.position.set(334.7878089960411,0,-371.0635068541484);coffee48.rotation.y=2.321243693661692
+ city.add(coffee48)
+ // Keep the kerb free while making the counter, walls and bench solid.
+ const edges=[[-1.65,-.84,1.65,-.84],[-1.65,.84,1.65,.84],[-1.65,-.84,-1.65,.84],[1.65,-.84,1.65,.84],[-1.54,1.29,-.41,1.29]]
+ for(const [x,z,u,v] of edges){
+  const a=point48(x,z),b=point48(u,v)
+  store31(walls31,a.x,a.z,b.x,b.z,z===1.29?.16:.09)
+ }
+}
+warung48()
+
 const carts=[]
 for(let [x,z,n] of [[-111,367,'CILOK'],[-142,347,'SEBLAK'],[357,62,'BASO'],[326,-382,'KOPI'],[328,-379,'CILOK'],[-108,365,'ES TEH'],[-34,75,'CILOK'],[342,43,'BASO']]){
  let m=new T.Group();city.add(m);m.position.set(x,0,z)
@@ -4864,6 +4942,11 @@ function roadAt(x,z){
  return result
 }
 document.head.insertAdjacentHTML('beforeend',`<style>
+#mount48{background:#ffd56e;color:#102831;font-weight:800;min-height:42px;white-space:nowrap}
+body.walking48 :is(#actions,#cockpit,#dash,#bar,#panel5,#greet,#assist,#give,#startMotor){display:none!important}
+body.walking48 #extra{left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:7}
+@media(orientation:landscape){body.walking48 #extra{bottom:calc(30px + env(safe-area-inset-bottom))}}
+@media(orientation:landscape) and (max-width:570px){body.walking48 #extra{bottom:103px}}
 #ride{display:contents}#ride button,#extra,#dash,#panel5,#weather,#wheel,#startMotor,#cockpit,#actions{position:fixed;z-index:4}
 #left,#right,#assist{display:none}#exit{top:12px;right:10px;bottom:auto}#ride #give{bottom:44px;left:50%;transform:translateX(-50%)}
 #ride #gas,#ride #brake{bottom:32px;width:clamp(50px,14vw,86px);height:76px;border-radius:21px}#gas{right:10px}#brake{right:clamp(66px,18vw,106px)}
@@ -5135,6 +5218,8 @@ onkeydown=e=>{
  if(talking){if(e.code==='Escape')closeTalk();return}
  if(!mode||done)return
  let c=e.code
+ if(c==='KeyX'){if(!e.repeat)mount48.onclick();return}
+ if(foot48&&!arrows[c]&&!['ArrowUp','KeyW','KeyS'].includes(c))return
  if(arrows[c]){e.preventDefault();if(!e.repeat){pressed.set(c,arrows[c]);direction()}}
  if(['ArrowUp','KeyW'].includes(c))gas=true
  if(c==='KeyS')brake=true
@@ -5403,6 +5488,139 @@ batch8(rack9)
 let caseLogo9=tag.clone();caseLogo9.layers.enable(0);caseLogo9.position.set(0,1.035,.853);bike.add(caseLogo9)
 shade7.castShadow=false
 let prevSpeed9=0
+// The courier and the parked scooter have independent transforms.
+// Reuse the fitted jacket, helmet and walking leg rig without cloning a vehicle.
+const dad48=new T.Group(),chest48=new T.Group(),limbs48=[]
+dad48.name='Mang Dadang • jalan kaki';dad48.visible=false;scene.add(dad48);dad48.add(chest48)
+const feetShadow48=new T.Mesh(new T.PlaneGeometry(.93,.63),shade7.material)
+feetShadow48.rotation.x=-Math.PI/2;feetShadow48.position.y=.025;dad48.add(feetShadow48)
+const helmet48=head9.clone()
+helmet48.position.set(0,.125,.035);chest48.add(helmet48)
+const jacket48=upper9.children.flatMap(o=>o.children).find(m=>m.material?.map&&m.geometry?.attributes.uv&&m.material.map.image?.width===1024)
+const coat48=form10(chest48,0x137661,[[.8,.18,.14,0],[.87,.196,.157,0],[.94,.178,.14,0],[1.1,.18,.132,0],[1.28,.213,.14,0],[1.36,.191,.122,0],[1.406,.085,.086,0]],26,.05)
+if(jacket48)coat48.material=jacket48.material
+ball(chest48,skin,.065,.115,.066,0,1.424,0)
+for(const s of [-1,1]){
+ const src=walkers[0].limbs.find(o=>o.s===s)
+ const leg=src.leg.clone(),knee=leg.children[src.leg.children.indexOf(src.knee)]
+ dad48.add(leg)
+ const arm=new T.Group();arm.position.set(.199*s,1.322,0);chest48.add(arm)
+ form10(arm,0x137661,[[-.472,.047,.047,-.069,.04*s],[-.429,.054,.062,-.06,.041*s],[-.25,.068,.074,.007,.036*s],[-.2,.075,.078,.005,.031*s],[0,.074,.079,0,0],[.047,.044,.041,0,0]],16,.061)
+ rod(arm,[.032*s,-.189,0],[.033*s,-.216,0],.077,0xd8e2cd)
+ ball(arm,0x213130,.052,.077,.05,.04*s,-.507,-.081)
+ batch8(arm);limbs48.push({s,leg,knee,arm})
+}
+dad48.traverse(m=>{if(m.isMesh&&m!==feetShadow48)m.castShadow=true})
+const mount48=document.createElement('button')
+mount48.id='mount48';mount48.hidden=true;$('extra').prepend(mount48)
+const saved48=new Map()
+let foot48=false,opening48=false,angle48=0,gait48=0,oldView48=0,oldLight48=false
+function point48(x,z){return new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),coffee48.rotation.y).add(coffee48.position)}
+function safe48(p){
+ if(occupied39(p.x,p.z,1,0,.25,.25)||clearance31(walls31,p.x,p.z)<.26||inside(p.x,p.z,lake)||inside(p.x,p.z,marketArea))return false
+ const dx=p.x-bike.position.x,dz=p.z-bike.position.z
+ if(Math.abs(dx*Math.cos(heading)-dz*Math.sin(heading))<.56&&Math.abs(dx*Math.sin(heading)+dz*Math.cos(heading))<1.16)return false
+ for(const v of traffic)if(v.dir){
+  const x=p.x-v.van.position.x,z=p.z-v.van.position.z
+  if(Math.abs(x*v.dir.x+z*v.dir.z)<v.halfLength+.27&&Math.abs(x*v.dir.z-z*v.dir.x)<v.halfWidth+.27)return false
+ }
+ return !walkers.some(w=>w.m.visible&&w.m.position.distanceToSquared(p)<.23)
+}
+function setFoot48(on){
+ foot48=dad48.visible=on
+ document.body.classList.toggle('walking48',on)
+ if(on){
+  oldView48=view;oldLight48=lit;view=0;lit=false
+  for(const m of [...stock48,...gear48,hip9]){saved48.set(m,m.visible);m.visible=false}
+ }else{
+  view=oldView48;lit=oldLight48
+  for(const [m,v] of saved48)m.visible=v
+  saved48.clear();opening48=false
+ }
+ release();zero35();speed=0;engine=!on&&account.fuel>0;stand=on
+ bike.rotation.z=on?.11:0;bike.visible=true
+ $('gas').textContent=on?'Jalan':'GAS';$('brake').textContent=on?'Mundur':'REM'
+ $('startMotor').hidden=true;$('give').hidden=true
+ mount48.hidden=!on;mount48.textContent=on?'Naik motor':'Turun'
+ lastNav=-1;dirty=true
+}
+function begin48(){
+ if(rideModel===5)return
+ // Park along the station approach, facing the first leg of the existing route.
+ heading-=.18;bike.rotation.y=heading
+ bike.position.copy(point48(-.88,3.42))
+ bike.position.y=lift31=curb31(bike.position.x,bike.position.z)
+ dad48.position.copy(point48(.34,1.67))
+ dad48.position.y=curb31(dad48.position.x,dad48.position.z)
+ angle48=coffee48.rotation.y;gait48=0;opening48=true;setFoot48(true)
+}
+function nearBike48(){
+ const p=dad48.position,b=bike.position
+ if(p.distanceTo(b)>2.25)return false
+ for(let i=1;i<8;i++){
+  const t=i/8,x=p.x+(b.x-p.x)*t,z=p.z+(b.z-p.z)*t
+  if(clearance31(walls31,x,z)<.17||occupied39(x,z,1,0,.12,.12))return false
+ }
+ return true
+}
+mount48.onclick=()=>{
+ if(!mode||done||talking||fallen||rideModel===5)return
+ if(foot48){if(nearBike48())setFoot48(false);return}
+ if(speed>.08)return notice('Berhenti dulu')
+ for(const side of [-1,1])for(const offset of [0,.46,-.46]){
+  const p=new T.Vector3(.91*side,0,offset).applyAxisAngle(new T.Vector3(0,1,0),heading).add(bike.position)
+  p.y=curb31(p.x,p.z)
+  if(!safe48(p))continue
+  dad48.position.copy(p)
+  if(!nearBike48())continue
+  angle48=heading;setFoot48(true);return
+ }
+ notice('Cari ruang kosong di samping motor')
+}
+function walk48(dt){
+ const p=dad48.position,b=bike.position
+ const turn=Number(turnL)-Number(turnR),move=Number(gas)-Number(brake||reverseHeld)
+ if(move||turn)opening48=false
+ angle48+=turn*dt*2.45
+ dad48.rotation.y=angle48
+ const dx=-Math.sin(angle48),dz=-Math.cos(angle48)
+ let moved=0
+ if(move){
+  const step=dt*(move>0?1.68:-1.09)
+  const q=p.clone()
+  q.x+=dx*step;q.z+=dz*step
+  if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
+ }
+ p.y=curb31(p.x,p.z)
+ chest48.position.y=moved?.024*Math.abs(Math.sin(gait48)):.005*Math.sin(clock*2.4)
+ for(const {leg,knee,arm,s} of limbs48){
+  const swing=moved?s*Math.sin(gait48):0,lift=moved?Math.max(0,s*Math.cos(gait48)):0
+  knee.rotation.x=-.59*lift;leg.rotation.x=.36*swing+.29*lift
+  arm.rotation.x=-.32*swing+.08;leg.position.y=.826-.043*swing*swing
+ }
+ const distance=p.distanceTo(b),near=nearBike48()
+ mount48.hidden=!near
+ if(opening48){
+  const eye=point48(-1.63,innerHeight>innerWidth?10:7.15)
+  eye.y=2.03;cam.position.copy(eye);cam.lookAt(point48(-.17,1.8).setY(1.41))
+ }else{
+  let reach=3.42
+  for(let t=.48;t<=reach;t+=.18){
+   const x=p.x-dx*t,z=p.z-dz*t
+   if(occupied39(x,z,1,0,.1,.1)||clearance31(walls31,x,z)<.16){reach=Math.max(.36,t-.21);break}
+  }
+  cam.position.set(p.x-dx*reach,p.y+2.05,p.z-dz*reach)
+  cam.lookAt(p.x+dx*1.13,p.y+1.07,p.z+dz*1.13)
+ }
+ cam.near=.05;cam.far=1700
+ const delta=Math.atan2((b.x-p.x)*dz-(b.z-p.z)*dx,(b.x-p.x)*dx+(b.z-p.z)*dz)
+ const arrow=Math.abs(delta)<.37?'↑':Math.abs(delta)>2.76?'↓':delta>0?'←':'→'
+ $('cap').textContent='MANG DADANG  ·  '+(opening48?'STASIUN':'JALAN KAKI')
+ $('title').textContent=opening48?'Warkop Stasiun':near?'Di dekat motor':arrow+' Motor · '+Math.ceil(distance)+' m'
+ $('info').textContent=opening48?(mobile45?'Mangkal dulu, Mang!':'Tekan X untuk naik motor'):near?'Naik motor untuk melanjutkan':'Dekati motor untuk naik'
+ target.visible=false
+}
+
 function pose9(dt){
  const gain=-Math.expm1(-dt*8)
  const acc=mode&&dt>0?clamp((speed-prevSpeed9)/dt,-10,6):0
@@ -5635,6 +5853,7 @@ function wheelStep35(p,axis,dt){
  ride31(p,dir,dt)
 }
 function drive(dt){
+ if(foot48){if(!opening48)timer+=dt;walk48(dt);return}
  timer+=dt
  const p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
  // 120 Hz bounds each sweep to 17 cm even on a slow display.
@@ -5658,6 +5877,7 @@ function drive(dt){
  $('title').textContent=contract?contract.name:ready?people[stage][0]:'Antar ke '+names[stage]
  $('info').textContent=clock<until?warning:ready?'Tekan '+(contract?'Serahkan':'Ngobrol'):L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
  $('cockpit').innerHTML='<strong>'+Math.round(speed*3.6)+'</strong> km/h · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
+ mount48.hidden=fallen||speed>.08||rideModel===5||gas
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent=contract?'Serahkan':'Ngobrol'
  target.visible=!ready
  for(let [id,on] of [['gas',gas],['brake',brake],['clutch',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
@@ -5693,8 +5913,11 @@ $('greet').onclick=()=>{
 
 jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
-function run(v){$('visor').hidden=true;if(v){audioStart()}else{save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
-if(v){stage=timer=bonus=0;leg()}else{$('cap').textContent='TASIKMALAYA　 /　 1 : 1';jump()}}
+function run(v){
+ if(foot48)setFoot48(false)
+ mount48.hidden=true
+ $('visor').hidden=true;if(v){audioStart()}else{save()}release();contract=null;bike.visible=true;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];document.body.classList.toggle('riding',v);$('weather').hidden=v;$('controls5').hidden=!v;$('greet').hidden=true;$('assist').hidden=true;closeTalk();rice=thread=false;$("chat").hidden=v;citizens.forEach(o=>o.visible=true);mode=v;bike.visible=target.visible=v;$('tools').hidden=$('menu').hidden=v;$('ride').hidden=$('bar').hidden=!v;done=false;dirty=true
+if(v){stage=timer=bonus=0;leg();begin48()}else{$('cap').textContent='TASIKMALAYA　 /　 1 : 1';jump()}}
 const wide7=document.createElement('button')
 wide7.id='wide7';wide7.textContent='⤢  Main dalam landscape'
 document.body.append(wide7)
@@ -5727,7 +5950,7 @@ $('exit').onclick=()=>{
 }
 
 function deliver(){if(done){run(true);return}if(remaining>=4||speed>.25||fallen)return;let fare=(damage?6000:12000)+((stage===1&&rice)||(stage===2&&thread)?5000:0);account.money+=fare;account.stars=(account.stars*account.jobs+(damage?2:5))/(account.jobs+1);account.jobs++;account.streak=damage?0:account.streak+1;if(damage)account.complaints++;save();bonus+=fare;if(stage<2){stage++;leg();return}
-done=true;$('controls5').hidden=true;$('gas').hidden=$('brake').hidden=true;$('greet').hidden=$('assist').hidden=true;$('cap').textContent='3 / 3　 •　 SELESAI';$('title').textContent='Rp'+bonus.toLocaleString('id-ID')+' uang game';$('info').textContent='Semua paket terkirim dalam '+Math.round(timer)+' detik';$('give').textContent='Ulangi';$('prog').style.width='100%'}
+done=true;mount48.hidden=true;$('controls5').hidden=true;$('gas').hidden=$('brake').hidden=true;$('greet').hidden=$('assist').hidden=true;$('cap').textContent='3 / 3　 •　 SELESAI';$('title').textContent='Rp'+bonus.toLocaleString('id-ID')+' uang game';$('info').textContent='Semua paket terkirim dalam '+Math.round(timer)+' detik';$('give').textContent='Ulangi';$('prog').style.width='100%'}
 $('give').onclick=meet
 for(let id of ['gas','brake']){let el=$(id);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);if(id==='gas')gas=true;else brake=true};el.onlostpointercapture=el.onpointercancel=()=>{if(id==='gas')gas=false;else brake=false}}
 
@@ -6239,12 +6462,12 @@ const present29=(()=>{
    direction41.set(0,dy,dz).transformDirection(root.matrixWorld)
    emit(point,direction41,len,width,c,power)
   }
-  if(mode&&rideModel===5){
+  if(mode&&!foot48&&rideModel===5){
    for(const side of [-1,1]){
     if(beam.intensity)lamp(pickup,.58*side,.75,-2.22,-.11,-1,14,4.2,white,night||wet?.058:.009)
     lamp(pickup,.698*side,.555,2.19,-.1,1,1.3,.62,red,tailPower29.value*.17)
    }
-  }else if(mode){
+  }else if(mode&&!foot48){
    if(beam.intensity)lamp(bike,0,.78,-.92,-.111,-1,15,5,white,night||wet?.077:.012)
    if(!first)lamp(bike,0,.734,.903,-.11,1,1.28,.65,red,tailPower29.value*.18)
    for(const m of flashes)if(m.visible){
