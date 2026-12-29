@@ -210,7 +210,16 @@ sample26.dispose();sample26.image=null
 // Pack tangent slopes, perceptual roughness and cavity occlusion into one
 // linear RGBA texture per material. Height is estimated from the local albedo.
 function relief29(src,rough,strength){
- const c=src.image,w=c.width,h=c.height
+ let c=src.image
+ // Keep street-level PBR and all albedo maps full size. Prefilter the
+ // secondary plaster/roof relief maps before computing height gradients.
+ if(mobile45&&(src===stucco26||src===roof26)){
+  const reduced=document.createElement('canvas')
+  reduced.width=Math.round(c.width*.75);reduced.height=Math.round(c.height*.75)
+  reduced.getContext('2d').drawImage(c,0,0,reduced.width,reduced.height)
+  c=reduced
+ }
+ const w=c.width,h=c.height
  const rgba=c.getContext('2d').getImageData(0,0,w,h).data
  const height=new Float32Array(w*h)
  for(let i=0;i<height.length;i++){
@@ -2618,6 +2627,12 @@ function animateCars(dt){
   m.visible=(mode||follow>=0||d<250)&&Math.hypot(m.position.x-focus.x,m.position.z-focus.z)<(mode?64:105)
   if(!m.visible)continue
   m.rotation.y=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)
+  // Only decimate limb poses. Root movement, collisions and dialogue
+  // eligibility still run every frame (interactions are within 8 metres).
+  if(mobile45&&mode&&m.position.distanceToSquared(bike.position)>12*12&&m.position.distanceToSquared(cam.position)>32*32){
+   if(clock-w.poseTime52<.064)continue
+   w.poseTime52=clock
+  }
   // Stride follows distance along the existing pavement path, including deceleration at the ends.
   const gait=u*len*Math.PI/.585*(Math.cos(f)<0?-1:1),weight=Math.min(1,Math.abs(Math.cos(f))*3)
   w.torso.position.y=.027*weight*Math.abs(Math.sin(gait))
@@ -6727,7 +6742,122 @@ const present29=(()=>{
   quad.material=grade;r.setRenderTarget(null);r.render(screen,eye)
  }
 })()
+// Partition only after collision extraction. Keep buffers resident, and let
+// each camera (including the shadow camera) reject whole cells independently.
+function cityCells52(tiles){
+ const src=district.geometry,p=src.attributes.position.array
+ const cells=new Map(),key=(x,z,size)=>Math.floor(x/size)*65536+Math.floor(z/size)
+ function put(k,i){
+  let a=cells.get(k)
+  if(!a)cells.set(k,a=[])
+  a.push(i)
+ }
+ for(let i=0;i<p.length;i+=9){
+  put(key((p[i]+p[i+3]+p[i+6])/3,(p[i+2]+p[i+5]+p[i+8])/3,192),i/3)
+ }
+ // Share attributes across index ranges. computeBoundingSphere() ignores
+ // indices, so compute a conservative bound for just this cell.
+ let sparse=[]
+ for(const a of cells.values())if(a.length<180)for(const i of a)sparse.push(i)
+ function tile(a){
+  const g=new T.BufferGeometry(),box=new T.Box3(),v=new T.Vector3()
+  for(const [name,attr] of Object.entries(src.attributes))g.setAttribute(name,attr)
+  const idx=new Uint32Array(a.length*3)
+  let n=0
+  for(const i of a)for(let j=i;j<i+3;j++){
+   idx[n++]=j;box.expandByPoint(v.fromArray(p,j*3))
+  }
+  g.setIndex(new T.BufferAttribute(idx,1));g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+  const m=new T.Mesh(g,district.material)
+  m.receiveShadow=true;city.add(m);tiles.push([m,g.boundingSphere])
+ }
+ for(const a of cells.values())if(a.length>=180)tile(a)
+ cells.clear()
+ for(const i of sparse)put(key(p[i*3],p[i*3+2],768),i)
+ for(const a of cells.values())tile(a)
+ city.remove(district)
+ // Keep the original root as the visibility switch for waterside.
+ const leafBatch=scene.children.find(m=>m.isInstancedMesh&&m.material===riverLeaf)
+ for(const m of [leafBatch,...city.children]){
+  if(!m?.isInstancedMesh||m.count<1400||m.material.transparent)continue
+  cells.clear()
+  const matrix=new T.Matrix4(),color=new T.Color()
+  for(let i=0;i<m.count;i++){
+   m.getMatrixAt(i,matrix)
+   put(key(matrix.elements[12],matrix.elements[14],m===leafBatch?192:m.count>5000?48:96),i)
+  }
+  if(cells.size<2)continue
+  const small=[]
+  for(const a of cells.values())if(a.length<64)for(const i of a)small.push(i)
+  function part(a){
+   const child=new T.InstancedMesh(m.geometry,m.material,a.length)
+   child.castShadow=m.castShadow;child.receiveShadow=m.receiveShadow
+   for(let j=0;j<a.length;j++){
+    m.getMatrixAt(a[j],matrix);child.setMatrixAt(j,matrix)
+    if(m.instanceColor){m.getColorAt(a[j],color);child.setColorAt(j,color)}
+   }
+   child.computeBoundingSphere()
+   // Terrain and foliage transforms are fixed. Preserve off-screen casters
+   // around the sun camera even if a mirror is being rendered.
+   tiles.push([child,child.boundingSphere.clone().applyMatrix4(m.matrixWorld)])
+   m.add(child)
+  }
+  for(const a of cells.values())if(a.length>=64)part(a)
+  if(small.length)part(small)
+  m.layers.mask=0
+  m.castShadow=false
+ }
+}
+// At 32 m a 3 cm cell covers less than one pixel in a landscape phone
+// buffer. Collapse redundant triangles without changing paint or texture UVs.
+function distant52(g){
+ const a=g.attributes,p=a.position,idx=g.index?.array,count=idx?.length??p.count
+ if(g.type==='TorusGeometry'&&count>850){
+  const {radius,tube,arc}=g.parameters
+  return new T.TorusGeometry(radius,tube,5,20,arc)
+ }
+ if(count<1200||a.uv||!a.color||g.groups.length)return
+ const cells=new Map(),remap=new Uint32Array(p.count),c=a.color
+ for(let i=0;i<p.count;i++){
+  const xyz=(Math.round(p.getX(i)*32)*2048+Math.round(p.getY(i)*32))*2048+Math.round(p.getZ(i)*32)
+  const tint=(Math.round(c.getX(i)*255)*256+Math.round(c.getY(i)*255))*256+Math.round(c.getZ(i)*255)
+  const k=xyz+':'+tint+':'+(a.finish37?.getX(i)??0)
+  let j=cells.get(k)
+  if(j===undefined)cells.set(k,j=i)
+  remap[i]=j
+ }
+ const out=[]
+ for(let i=0;i<count;i+=3){
+  const x=remap[idx?idx[i]:i],y=remap[idx?idx[i+1]:i+1],z=remap[idx?idx[i+2]:i+2]
+  if(x!==y&&x!==z&&y!==z)out.push(x,y,z)
+ }
+ if(!out.length||out.length>.78*count)return
+ const low=new T.BufferGeometry()
+ for(const [name,attr] of Object.entries(a))low.setAttribute(name,attr)
+ low.setIndex(out);low.boundingSphere=g.boundingSphere
+ return low
+}
+
 function installInstances27(){
+ const farOwners=new WeakMap(),tiles=[],rigs=[],dynamic=new WeakMap(),reduced=new Map()
+ if(mobile45){
+  cityCells52(tiles)
+  for(const root of [...traffic.map(v=>v.van),...walkers.map(w=>w.m),...parked29]){
+   const rig={root,far:false,singles:[]}
+   rigs.push(rig)
+   root.traverse(m=>{
+    if(!m.isMesh||m.isInstancedMesh)return
+    dynamic.set(m,rig)
+    const g=m.geometry
+    if(!g.boundingSphere)g.computeBoundingSphere()
+    if(g.boundingSphere.radius*Math.max(...m.scale.toArray().map(Math.abs))<.065)m.castShadow=false
+   })
+  }
+ }
+ function low52(g){
+  if(!reduced.has(g))reduced.set(g,distant52(g))
+  return reduced.get(g)
+ }
  const bins=new Map(),known=new WeakMap(),groups=new Map(),owners=new WeakMap()
  const same=(a,b)=>{
   if(a===b)return true
@@ -6780,11 +6910,14 @@ function installInstances27(){
  const pools=[]
  for(const items of groups.values()){
   if(items.length<2)continue
+  const low=mobile45&&items.some(m=>dynamic.has(m))&&low52(items[0].geometry)
+  for(const far of low?[false,true]:[false]){
   const first=items[0],src=first.material,mat=src.clone()
   mat.color.setRGB(1,1,1)
   mat.onBeforeCompile=src.onBeforeCompile
   mat.customProgramCacheKey=src.customProgramCacheKey
-  const mesh=new T.InstancedMesh(first.geometry,mat,items.length)
+  const shape=far?low:first.geometry
+  const mesh=new T.InstancedMesh(shape,mat,items.length)
   mesh.name='Repeated '+first.geometry.type
   mesh.renderOrder=first.renderOrder;mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -6793,7 +6926,7 @@ function installInstances27(){
   // Three r15x stamps a caster upload during the shadow pass with the
   // next render-list frame number. Never submit that same instance buffer
   // on the immediately following view (including water and rear cameras).
-  const spare=first.castShadow?new T.InstancedMesh(first.geometry,mat,items.length):null
+  const spare=first.castShadow?new T.InstancedMesh(shape,mat,items.length):null
   const pool={mesh,spare,extra:[],front:0}
   if(spare){
    spare.name=mesh.name
@@ -6811,12 +6944,20 @@ function installInstances27(){
   pools.push(pool)
   if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
   for(const m of items){
+   if(far){if(dynamic.has(m))farOwners.set(m,pool);continue}
    owners.set(m,pool)
    m.layers.mask=0
   }
   scene.add(mesh)
+  }
  }
  if(mobile45){
+  for(const rig of rigs)rig.root.traverse(m=>{
+   if(!dynamic.has(m)||owners.has(m)||m.material.map||m.material.transparent||m.material.isShaderMaterial)return
+   const low=low52(m.geometry)
+   if(low)rig.singles.push([m,m.geometry,low])
+  })
+  reduced.clear()
   // Three traverses even invisible subtrees during world matrix updates.
   // Positions and traffic logic stay live. Refresh every part on re-entry.
   for(const root of [...traffic.map(v=>v.van),...walkers.map(w=>w.m)]){
@@ -6843,7 +6984,7 @@ function installInstances27(){
   if(m.userData.wear40!==undefined)mesh.instanceColor.setX(i,m.userData.wear40)
  }
  function collect(m){
-  const p=owners.get(m)
+  const p=mobile45&&dynamic.get(m)?.far?(farOwners.get(m)||owners.get(m)):owners.get(m)
   if(!p||!m.material.visible)return
   sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld)
   if(!m.frustumCulled||view27.intersectsSphere(sphere))write(p.mesh,m)
@@ -6864,6 +7005,20 @@ function installInstances27(){
     p.mesh=p.spare;p.spare=prev
    }
    p.mesh.count=0
+  }
+  if(mobile45){
+   const limit=Math.max(230,scene.fog.far*1.15)
+   for(const [tile,b] of tiles){
+    tile.visible=!mode||camera.position.distanceToSquared(b.center)<(limit+b.radius)**2
+   }
+  }
+  if(mobile45)for(const rig of rigs){
+   if(!rig.root.visible)continue
+   const far=rig.root.position.distanceToSquared(camera.position)>(rig.far?28*28:32*32)
+   if(far!==rig.far){
+    rig.far=far
+    for(const [m,high,low] of rig.singles)m.geometry=far?low:high
+   }
   }
   world.traverseVisible(collect)
   for(const p of pools){
