@@ -1854,6 +1854,189 @@ function trafficBlocked(v,p,dir){
  }
  return false
 }
+// All lateral manoeuvres use distance travelled, never elapsed time alone.
+// A quintic lane transition starts and ends parallel to the kerb.
+function ease34(t){
+ t=clamp(t,0,1)
+ return t*t*t*(10+t*(6*t-15))
+}
+function axis34(v,m){
+ const reach=v.bus?4.6:v.moto?1.15:2.6
+ return point(v.curve,(m+reach)/v.len).sub(point(v.curve,(m-reach)/v.len)).normalize()
+}
+function path34(v,m,pass){
+ const axis=axis34(v,m),p=point(v.curve,m/v.len),stop=v.stop34
+ let lane=v.cruiseLane
+ if(stop){
+  const t=(m-stop.start)/stop.run
+  lane+=stop.delta*(t<=1?ease34(t):1-ease34(t-1))
+ }
+ if(v.bus)lane-=ease34(pass)*2.85
+ p.x+=axis.z*lane;p.z-=axis.x*lane
+ return p
+}
+function plan34(v,i){
+ const yieldOnly=clock<v.yieldUntil&&clock<v.nextStop
+ if(v.stop34||clock<v.retry34||(!yieldOnly&&clock<v.nextStop)||v.velocity<1)return
+ v.retry34=clock+.82
+ const run=yieldOnly?9:v.freight?15:12
+ if(v.m+2*run+4>v.len)return
+ const at=v.m+run,mid=point(v.curve,at/v.len),axis=axis34(v,at)
+ const road=roadAt(mid.x,mid.z)
+ if(!road||road.w<6)return
+ const room=road.w*.5-v.halfWidth-.23-v.cruiseLane
+ if(room<.22)return
+ const delta=yieldOnly?Math.min(.74,room):room
+ // Check the length of the pull-in and exit, not just the stop centre.
+ for(let d=-run;d<=run;d+=3){
+  const q=point(v.curve,(at+d)/v.len),a=axis34(v,at+d)
+  if(a.dot(axis)<.994||junction32(q.x,q.z,a.x,a.z)||roadAt(q.x,q.z)?.w!==road.w)return
+  if(Math.abs(q.x-mid.x-axis.x*d)+Math.abs(q.z-mid.z-axis.z*d)>.29)return
+ }
+ // No boarding on a crossing or at a stop bar. Allow clearance for a
+ // pedestrian between the left-hand door and roadside furniture.
+ if(arms.some(a=>Math.hypot(a.X-mid.x,a.Z-mid.z)<20))return
+ const lane=v.cruiseLane+delta
+ for(const along of [-2.18,0,2.18]){
+  const x=mid.x+axis.z*lane+along*axis.x,z=mid.z-axis.x*lane+along*axis.z
+  if(verge31(x,z).edge> -v.halfWidth-.08||clearance31(walls31,x,z)<v.halfWidth+.05)return
+ }
+ const x=mid.x+axis.z*(lane+1.85),z=mid.z-axis.x*(lane+1.85)
+ if(!yieldOnly&&(verge31(x,z).edge<.32||clearance31(walls31,x,z)<.44))return
+ v.stop34={start:v.m,at,run,delta,yieldOnly,phase:'enter',duration:yieldOnly?1.2:v.freight?6:3.65}
+}
+function merge34(v){
+ const p=v.van.position,d=v.dir
+ function conflict(q,length,width,speed){
+  const x=q.x-p.x,z=q.z-p.z,along=x*d.x+z*d.z,right=z*d.x-x*d.z
+  if(right< -width||right>v.stop34.delta+width+v.halfWidth)return false
+  const gap=v.halfLength+length
+  // A vehicle already stopped in the queue leaves its leader room to exit.
+  return along<gap+1&&along>-(gap+.12+Math.min(14,speed*1.65))
+ }
+ if(mode&&conflict(bike.position,rideModel===5?2.3:1,rideModel===5?.95:.45,speed))return false
+ return !traffic.some(o=>o!==v&&o.dir&&o.dir.dot(d)>.3&&conflict(o.van.position,o.halfLength,o.halfWidth,o.velocity||0))
+}
+function service34(v){
+ const stop=v.stop34
+ if(stop?.phase==='wait'&&clock>=stop.until&&merge34(v))stop.phase='exit'
+ const wait=stop?.phase==='wait'
+ v.loading=!!(wait&&!stop.yieldOnly&&clock<stop.until)
+ if(v.helper){
+  const f=v.loading?1-(stop.until-clock)/stop.duration:0
+  v.helper.visible=v.loading&&f>.09&&f<.88
+  if(!v.freight){
+   const t=ease34((f-.18)/.64)
+   v.helper.position.set(-1.85+1.53*t,.098+.33*ease34((t-.49)/.4)+.034*Math.sin(t*19),-.069)
+   v.helper.rotation.y=-Math.PI/2
+   v.helper.scale.y=1-.17*ease34((t-.38)/.35)
+   for(const leg of v.legs34)leg.rotation.x=leg.position.x*4.4*Math.sin(t*16)*Math.sin(t*Math.PI)
+  }else{
+   const t=ease34((f-.26)/.36)
+   v.helper.position.set(-1.18-.48*t,.045,.43);v.helper.rotation.y=-1.571
+   v.bundle.visible=!v.loading||f<.96
+   v.bundle.position.set(-.13-1.23*t,1.128+.445*Math.sin(Math.PI*t)-.066*t,.47)
+  }
+  if(v.door)v.door.position.z=1.025*ease34(Math.min(f/.17,(1-f)/.11))
+ }
+ if(v.blink34){
+  const signal=stop?(stop.phase==='enter'||(wait&&clock<stop.until-.67)?-1:1):0
+  for(const lamp of v.blink34)lamp.visible=lamp.userData.side===signal&&clock%.78<.39
+ }
+ return wait
+}
+function move34(v,i,dt,focus){
+ const {van,len}=v
+ if(v.m==null){
+  v.m=v.offset*len
+  v.halfLength=v.bus?6.05:v.moto?1.1:v.no||v.carry?2.28:2.44
+  v.halfWidth=v.bus?1.52:v.moto?.48:v.no||v.carry?1.01:1.06
+  v.cruiseLane=v.lane??(v.no==='02'?3.43:1.78)
+  v.nextStop=clock+4+i%11;v.retry34=0
+  v.velocity=v.bus?7.8:v.moto?8.3:v.carry?7.1:v.private?7:6.5
+ }
+ if(!v.dir){
+  const p=path34(v,v.m,v.pass),dir=axis34(v,v.m)
+  if(trafficBlocked(v,p,dir)){van.visible=false;return}
+  van.position.set(p.x,.02,p.z);v.dir=dir
+ }
+ const p=van.position,dir=v.dir
+ if(v.helper)plan34(v,i)
+ const waiting=service34(v),stop=v.stop34
+ const [lamp,L]=lightAt(p,dir)
+ let limit=waiting?0:lamp===2?Infinity:L-(v.bus?19:15)
+ if(stop?.phase==='enter')limit=Math.min(limit,stop.at-v.m)
+ if(mode){
+  const dx=bike.position.x-p.x,dz=bike.position.z-p.z,ahead=dx*dir.x+dz*dir.z
+  if(ahead>0&&ahead<24&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+(rideModel===5?1:.43))
+   limit=Math.min(limit,ahead-v.halfLength-(rideModel===5?2.8:1.43))
+ }
+ for(const o of traffic){
+  if(o===v||!o.dir||o.dir.dot(dir)<.64)continue
+  const dx=o.van.position.x-p.x,dz=o.van.position.z-p.z,forward=dx*dir.x+dz*dir.z
+  if(forward>.02&&forward<27&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+o.halfWidth)
+   limit=Math.min(limit,forward-v.halfLength-o.halfLength-.52)
+ }
+ if(v.bus){
+  const clear=!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceToSquared(p)<1156&&o.dir.dot(dir)<-.3)
+  if(limit<14&&L>44&&clear&&v.velocity>3){
+   v.passingUntil=clock+3.4
+   if(v.honk<clock&&p.distanceTo(bike.position)<48&&mode){beep(206,.64,.15,'triangle');v.honk=clock+7}
+  }
+  v.wantPass=clear&&L>44&&clock<v.passingUntil
+ }
+ const cruise=v.bus?(v.wantPass?10.1:7.8):v.moto?8.3:v.carry?7.1:v.private?7:6.5
+ const decel=v.bus?3.1:wet?3.2:4.1
+ const safe=Math.sqrt(2*decel*Math.max(0,limit))
+ // Slow before a bend by limiting lateral acceleration (v² / radius).
+ const look=clamp(v.velocity*1.3,4,12),future=axis34(v,Math.min(v.m+look,v.len))
+ const bend=Math.acos(clamp(axis34(v,v.m).dot(future),-1,1))
+ const turnLimit=Math.sqrt((wet?2.2:v.bus?2.35:3.35)*look/Math.max(.001,bend))
+ const target=Math.min(cruise,safe,turnLimit,stop?5.4:Infinity)
+ const rate=target<v.velocity?decel:v.bus?1.6:v.moto?3.6:2.35
+ const prior=v.velocity
+ const velocity=v.velocity+clamp(target-v.velocity,-rate*dt,rate*dt)
+ // Route distance and the actual wheel path differ on the outside of
+ // bends. Cap physical travel; discard a blocked proposal as a whole.
+ const budget=Math.min(Math.max(0,limit),velocity*dt)
+ let ds=budget,m=(v.m+ds)%len,pass=v.bus?clamp(v.pass+(v.wantPass?1:-1)*ds/13,0,1):0
+ let q=path34(v,m,pass)
+ if(ds>0&&m>=v.m){
+  for(let j=0;j<5;j++){
+   const dist=Math.hypot(q.x-p.x,q.z-p.z)
+   if(dist<=budget*1.002)break
+   ds*=budget/dist*.999
+   m=v.m+ds
+   if(v.bus)pass=clamp(v.pass+(v.wantPass?1:-1)*ds/13,0,1)
+   q=path34(v,m,pass)
+  }
+ }
+ const heading=ds>1e-6&&m>=v.m?new T.Vector3(q.x-p.x,0,q.z-p.z).normalize():m<v.m?axis34(v,m):dir
+ const underPlayer=mode&&Math.abs((bike.position.x-q.x)*heading.z-(bike.position.z-q.z)*heading.x)<v.halfWidth+(rideModel===5?.94:.37)
+  &&Math.abs((bike.position.x-q.x)*heading.x+(bike.position.z-q.z)*heading.z)<v.halfLength+(rideModel===5?2.3:.96)
+  &&q.distanceToSquared(bike.position)<p.distanceToSquared(bike.position)
+ if(ds>0&&(underPlayer||trafficBlocked(v,q,heading))){
+  v.velocity=0;v.blocked=(v.blocked||0)+dt
+  if(v.blocked>10&&!van.visible&&i!==follow&&Math.hypot(p.x-focus.x,p.z-focus.z)>190){
+   v.dir=null;v.m=(v.m+18)%len;v.blocked=0;v.stop34=null
+  }
+ }else{
+  v.velocity=budget<velocity*dt&&ds===budget?0:velocity;v.blocked=0
+  if(ds>0){v.m=m;v.dir=heading;v.pass=pass;p.set(q.x,.02,q.z)}
+  if(stop?.phase==='enter'&&Math.abs(v.m-stop.at)<.0001){
+   v.velocity=0;stop.phase='wait';stop.until=clock+stop.duration
+   service34(v)
+  }else if(stop?.phase==='exit'&&v.m>=stop.at+stop.run){
+   if(!stop.yieldOnly)v.nextStop=clock+(v.freight?19:11)+i%6
+   v.stop34=null
+  }
+ }
+ if(v.brake34){
+  const bright=v.velocity<prior-.001||v.velocity<.05
+  for(const lens of v.brake34)lens.material.color.setHex(bright?0xff3422:0x971e16)
+ }
+}
+
 function animateCars(dt){
  clock+=dt
  for(let a of arms){
@@ -1863,75 +2046,10 @@ function animateCars(dt){
  }
  let focus=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z}
  for(let [i,v] of traffic.entries()){
-  let {van,curve,len}=v
-  if(v.m==null){
-   v.m=v.offset*len
-   v.halfLength=v.bus?6.05:v.moto?1.1:v.no||v.carry?2.28:2.44
-   v.halfWidth=v.bus?1.52:v.moto?.48:v.no||v.carry?1.01:1.06
-  }
-  let dir=tangent(curve,v.m/len),p=point(curve,v.m/len)
-  let lane=v.lane??(v.no==='02'?3.43:1.78)
-  if(v.no||v.carry||v.freight){
-   const margin=Math.max(0,(roadAt(p.x,p.z)?.w||0)/2-1.02-lane)
-   v.nextStop??=clock+4+i%11
-   if(clock>=v.nextStop&&margin>.35){
-    v.stopAt=clock+(v.freight?2:.84)
-    v.depart=v.stopAt+(v.freight?6:2.25)
-    v.nextStop=v.depart+(v.freight?19:11)+i%6
-   }
-   v.loading=clock>=v.stopAt&&clock<v.depart
-   const shift=clock<v.depart?margin:clock<v.yieldUntil?Math.min(.75,margin):0
-   v.shift=(v.shift||0)+(shift-(v.shift||0))*(1-Math.exp(-dt*3.5))
-   lane+=Math.min(v.shift,margin)
-   if(v.helper){
-    const f=v.loading?(clock-v.stopAt)/(v.depart-v.stopAt):0
-    v.helper.visible=v.loading&&f>.06&&f<.96
-    if(v.carry){
-     const progress=clamp((f-.12)/.74,0,1)
-     v.helper.position.set(-1.83+progress*1.44,.09+.24*progress+.03*Math.sin(20*f),-.08)
-     v.helper.rotation.y=-1.571
-    }else{
-     let moving=clamp((f-.26)/.36,0,1)
-     v.helper.position.set(-1.18-.48*moving,.045,.43)
-     v.helper.rotation.y=-1.571
-     v.bundle.visible=!v.loading||f<.96
-     v.bundle.position.set(-.13-1.23*moving,1.128+.445*Math.sin(Math.PI*moving)-.066*moving,.47)
-    }
-   }
-   if(v.door)v.door.position.z+=(Number(v.loading)*1.025-v.door.position.z)*(1-Math.exp(-6*dt))
-  }
-  if(v.bus){v.pass+=(v.wantPass?1:-1)*dt*.65;v.pass=clamp(v.pass,0,1);lane-=v.pass*2.85}
-  p.x+=dir.z*lane;p.z-=dir.x*lane
-  // Never publish a colliding transform. Retry the same queue position until
-  // clear. A conflicting initial spawn waits outside the simulation.
-  if(trafficBlocked(v,p,dir)){
-   if(!v.dir){van.visible=false;continue}
-   p=van.position;dir=v.dir
-   v.blocked=(v.blocked||0)+dt
-   // Recycle a gridlocked NPC only beyond the active view, never on camera.
-   if(v.blocked>10&&!van.visible&&i!==follow&&Math.hypot(p.x-focus.x,p.z-focus.z)>190){
-    v.dir=null;v.m=(v.m+18)%len;v.blocked=0;continue
-   }
-  }else v.blocked=0
-  let [lamp,L]=lightAt(p,dir),limit=v.blocked?0:v.loading?0:lamp===2?Infinity:L-15
-  if(mode){
-   let dx=bike.position.x-p.x,dz=bike.position.z-p.z,ahead=dx*dir.x+dz*dir.z
-   if(ahead>0&&ahead<15&&Math.abs(dx*dir.z-dz*dir.x)<(v.moto?.68:1.24))limit=Math.min(limit,ahead-(v.moto?2.5:3.7))
-  }
-  for(let other of traffic){
-   if(other===v||!other.dir||other.dir.dot(dir)<.64)continue
-   let dx=other.van.position.x-p.x,dz=other.van.position.z-p.z,forward=dx*dir.x+dz*dir.z
-   if(forward>.02&&forward<18&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+other.halfWidth)
-    limit=Math.min(limit,forward-v.halfLength-other.halfLength-.42)
-  }
-  if(v.bus){
-   const clear=!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceTo(p)<34&&o.dir.dot(dir)<-.3)
-   if(limit<8&&L>44&&clear){v.passingUntil=clock+3.4;if(v.honk<clock&&p.distanceTo(bike.position)<48&&mode){beep(206,.64,.15,'triangle');v.honk=clock+7}}
-   v.wantPass=clear&&L>44&&clock<v.passingUntil
-   if(L<44&&lamp!==2)limit=Math.min(limit,L-19)
-  }
-  v.dir=dir;v.m=(v.m+Math.min((v.bus?(v.wantPass?10.1:7.8):v.moto?8.3:v.carry?7.1:v.private?7:6.5)*dt,Math.max(0,limit)))%len
-  van.position.set(p.x,.02,p.z);van.rotation.y=Math.atan2(-dir.x,-dir.z)
+  move34(v,i,dt,focus)
+  if(!v.dir)continue
+  const {van,dir}=v,p=van.position
+  van.rotation.y=Math.atan2(-dir.x,-dir.z)
   van.visible=!r.isWebGLRenderer||((mode||follow>=0||d<350)&&Math.hypot(p.x-focus.x,p.z-focus.z)<(v.moto?62:155))
   if(v.moto)van.userData.spin(v.m)
   if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-12.8:-7.4);if(v.bus){cam.position.x-=dir.z*4.35;cam.position.z+=dir.x*4.35}cam.position.y=v.bus?4.1:2.68;cam.lookAt(van.position.x,1.25,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
@@ -4023,7 +4141,18 @@ for(let ix of coaches)$('sel').add(new Option('Bus '+traffic[ix].road))
 
 }
 // Only animate at a completed curb stop. These actors never enter the courier NPC list.
-for(let v of traffic)if(v.freight||v.carry){
+for(let v of traffic)if(v.freight||v.carry||v.no){
+ v.legs34=[]
+ if(!v.freight){
+  // Each clone must brake independently of the other vans on its route.
+  v.brake34=v.van.children.filter(m=>m.material?.isMeshBasicMaterial&&!m.material.map&&m.position.z>2&&Math.abs(m.position.y-.701)<.005)
+  for(const m of v.brake34)m.material=m.material.clone()
+  v.blink34=[]
+  for(const side of [-1,1])for(const back of [true,false]){
+   const lens=lamp9(v.van,0xffac19,side*(back?.715:.749),back?.823:.695,back?2.099:-2.132,back?.055:.033,.044)
+   lens.userData.side=side;lens.visible=false;v.blink34.push(lens)
+  }
+ }
  const person=new T.Group()
  contact9(person,.87,.62,.012);v.van.add(person);person.visible=false
  const jacket=v.freight?0x526547:0xa85237
@@ -4031,8 +4160,10 @@ for(let v of traffic)if(v.freight||v.carry){
  ball(person,skin,.121,.154,.124,0,1.527,-.01)
  ball(person,0x272423,.129,.11,.128,0,1.591,.018)
  for(let k of [-1,1]){
-  rod(person,[k*.087,.85,0],[k*.104,.09,0],.073,0x29394e)
-  ball(person,0x252933,.072,.066,.139,k*.104,.076,-.036)
+  const leg=new T.Group();leg.position.set(k*.092,.85,0);person.add(leg);v.legs34.push(leg)
+  rod(leg,[0,0,0],[0,-.76,0],.073,0x29394e)
+  ball(leg,0x252933,.072,.066,.139,0,-.774,-.036)
+  batch8(leg)
   rod(person,[k*.16,1.284,0],[k*.234,1.028,-.033],.066,jacket)
   rod(person,[k*.234,1.028,-.033],[k*.172,.935,v.freight?-.31:-.092],.053,skin)
  }
