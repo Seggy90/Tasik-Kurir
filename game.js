@@ -598,6 +598,7 @@ lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScala
 [roads,buildings]=await Promise.all(['jalan','bangunan'].map(a=>fetch(a+'.json').then(v=>v.json())))
 scene.add(new T.AmbientLight());throw Error("WebGL 2 diperlukan");document.body.append(r.domElement);scene.fog=new T.Fog(0,10,30)
 }
+const posts9=[],mosque9=[]
 let x,z,yaw,pitch,d,dirty=true,mode=false,spin=false,pointers={},stage=0,travel=0,speed=0,gas=false,brake=false,last=0,total=0,line=[],timer=0,done=false,bonus=0
 function resize(){r.setPixelRatio(Math.min(devicePixelRatio,1.4,1350/Math.max(innerWidth,innerHeight)));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true}
 onresize=resize;resize()
@@ -1992,7 +1993,7 @@ function move34(v,i,dt,focus){
  const look=clamp(v.velocity*1.3,4,12),future=axis34(v,Math.min(v.m+look,v.len))
  const bend=Math.acos(clamp(axis34(v,v.m).dot(future),-1,1))
  const turnLimit=Math.sqrt((wet?2.2:v.bus?2.35:3.35)*look/Math.max(.001,bend))
- const target=Math.min(cruise,safe,turnLimit,stop?5.4:Infinity)
+ const target=Math.min(cruise*(wet?.78:1),safe,turnLimit,stop?5.4:Infinity)
  const rate=target<v.velocity?decel:v.bus?1.6:v.moto?3.6:2.35
  const prior=v.velocity
  const velocity=v.velocity+clamp(target-v.velocity,-rate*dt,rate*dt)
@@ -2814,6 +2815,7 @@ for(const [X,Z,A,count] of [[-105.6,371.6,2.83,5],[-103.8,356.95,-.312,5]]){
  // Leave the entrance axis, side gates and service lanes open. Heights are estimates.
  const mosqueEdges=[[[-110.52, 35.35], [-95.6, 45.55]], [[-95.6, 45.55], [-71.16, 51.52]], [[-64.95, 53.03], [-53.6, 55.8]], [[-53.6, 55.8], [-42.95, 54.3]], [[-42.95, 54.3], [-24.6, 44.83]], [[-24.6, 44.83], [-16.82, 38.12]], [[-9.61, 31.27], [11.0, 4.12]], [[11.0, 4.12], [12.0, -1.0]], [[12.0, -1.0], [9.0, -3.75]], [[9.0, -3.75], [-52.58, -20.03]], [[-59.54, -21.87], [-84.38, -28.44]], [[-91.73, -30.38], [-95.4, -31.35]], [[-95.4, -31.35], [-100.65, -29.25]], [[-100.65, -29.25], [-114.0, 15.2]], [[-114.0, 15.2], [-114.29, 27.73]]]
  const iron=0x232c2b,bronze=0xb88a46,piers=new Set()
+ for(const [[a,b],[c,e]] of mosqueEdges){const n=Math.max(1,Math.round(Math.hypot(c-a,e-b)/4));for(let i=0;i<n;i++)mosque9.push(a+(c-a)*i/n,4.2,b+(e-b)*i/n)}
  for(const [a,b] of mosqueEdges){
   store31(walls31,...a,...b,.08)
   const front=a[1]>32||a[0]>-12&&b[1]>0
@@ -3269,6 +3271,7 @@ for(let [n,x,z,w,h,angle] of [['MAYASARI PLAZA',-544,186,24,16,.06],['RSUD dr. S
  function lamp(x,z,a){
   ;[x,z]=pole31(x,z)
   const f=streetFrame23(x,z,a)
+  for(const side of [-1,1]){const [u,v]=f(side*1.08);posts9.push(u,3.12,v)}
   post(x,z,2.32,.072,4.38,iron)
   for(const [h,r,d] of [[.29,.224,.31],[.61,.135,.31],[1,.115,.054],[3.29,.12,.12],[4.3,.129,.134]])post(x,z,h,r,d,gold)
   for(const side of [-1,1]){
@@ -3961,6 +3964,22 @@ for(let [,w,p] of roads)if(w>=7)for(let j=1;j<p.length;j++){
  let glow=new T.Mesh(new T.CircleGeometry(3.9,22),new T.MeshBasicMaterial({color:0xffc06c,transparent:true,opacity:.15,depthWrite:false,blending:T.AdditiveBlending}))
  glow.rotation.x=-1.57;glow.position.set(a,.066,b);nightLamps.add(glow)
 }
+// Titik cahaya: lampu taman, serambi masjid, dan teras rumah (ilustratif).
+const dot9=document.createElement('canvas');dot9.width=dot9.height=64
+{const g=dot9.getContext('2d'),f=g.createRadialGradient(32,32,2,32,32,32);f.addColorStop(0,'#fff');f.addColorStop(.3,'#fff9');f.addColorStop(1,'#fff0');g.fillStyle=f;g.fillRect(0,0,64,64)}
+const dotMap=new T.CanvasTexture(dot9)
+function glow9(list,color,size){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(list,3))
+ nightLamps.add(new T.Points(g,new T.PointsMaterial({color,size,map:dotMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending})))
+}
+const homes9=[]
+for(const [,w,p] of roads)if(w<7)for(let j=1;j<p.length;j++){
+ const [x,z]=p[j-1],[u,v]=p[j],l=Math.hypot(u-x,v-z)
+ if(Math.abs(x)>730||Math.abs(z)>730)continue
+ for(let m=8,k=0;m<l;m+=17,k++){const o=(k%2?1:-1)*(w/2+2.4);homes9.push(x+(u-x)*m/l-(v-z)/l*o,2.3,z+(v-z)*m/l+(u-x)/l*o)}
+}
+glow9(posts9,0xffd98a,2.4);glow9(mosque9,0xffdca0,2.2);
+for(const [dx,dz] of [[34,0],[-34,0],[0,34],[0,-34]]){const l=new T.PointLight(0xffc476,520,75,2);l.position.set(-71+dx,9,8+dz);nightLamps.add(l)}glow9(homes9,0xffb45e,1.5)
 const smokeGeo=new T.BufferGeometry(),smokePos=new Float32Array(66)
 smokeGeo.setAttribute('position',new T.BufferAttribute(smokePos,3))
 const vapor=new T.Points(smokeGeo,new T.PointsMaterial({color:0xc7c8c5,transparent:true,opacity:.12,size:.09,depthWrite:false}));vapor.frustumCulled=false;bike.add(vapor)
@@ -4969,7 +4988,7 @@ function wheelStep35(p,axis,dt){
  else if(braking)speed=Math.max(0,speed-dt*(1.15+(truck?6.1:8.25)*grip*pressure35))
  else if(backing)speed=Math.min(1.6,speed+dt*2.6)
  else if(powering&&speed<=vmax)speed=Math.min(vmax,speed+dt*pull*throttle35)
- else speed=Math.max(0,speed-dt*(1.25+.004*speed*speed))
+ else speed=Math.max(0,speed-dt*(.55+.004*speed*speed))
  const sign=backing?-1:1
  if(backing&&speed===0&&!reverse)backing=false
  const input=steeringRate(dt,axis)
@@ -5251,7 +5270,7 @@ bike.traverse(m=>{
 })
 for(const arm of arms)for(const lamp of arm.bulbs)emission29(lamp)
 for(const flasher of flashes)emission29(flasher)
-for(const m of nightLamps.children)if(m.material.emissive)emission29(m)
+for(const m of nightLamps.children)if(m.material?.emissive)emission29(m)
 popSignals.forEach((m,i)=>emission29(m,i?'right':'left'))
 function lightState29(){
  for(let i=0;i<2;i++)indicators29[i].value=blink===(i?1:-1)&&flash35<.39?1:0
