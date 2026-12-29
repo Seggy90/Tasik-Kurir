@@ -19,6 +19,63 @@
 #extra{position:fixed;z-index:2;bottom:116px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}#extra button{font-size:12px;padding:9px}#greet{background:#ffce64;color:#13352d}#ride button{padding:6px}#ride button:not(#exit):not(#give){width:min(16vw,100px);height:56px}#left,#right{font-size:21px}#ride{max-width:99vw}#give{padding:16px 25px!important}#exit{font-size:12px}
 @media(max-height:480px){#ride{bottom:23px}#extra{bottom:95px}aside{top:4px;padding:7px 12px}#chat{top:96px}}
 </style>
+<style>
+#boot45{position:fixed;inset:0;z-index:2147483647;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;padding:max(6vh,env(safe-area-inset-top)) 7vw max(7vh,env(safe-area-inset-bottom));color:#fff8e7;background:#0c2c32;transition:opacity .32s ease;font-family:Arial,sans-serif}
+#boot45::before,#boot45::after{content:"";position:absolute;inset:0;z-index:-1}
+#boot45::before{background:url("agung01.jpg") 62% 48% / cover no-repeat}
+#boot45::after{background:linear-gradient(0deg,#051f27 0%,#071e26dc 12%,transparent 53%),linear-gradient(95deg,#08242ded 0%,#092a3294 39%,#09293108 78%)}
+#boot45 .local45{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.4vw,14px);font-weight:700;letter-spacing:.19em;text-shadow:0 1px 6px #08242d}
+#boot45 h1{margin:0;font:italic 1000 min(16vh,12vw)/.83 Arial,sans-serif;letter-spacing:-.075em;text-shadow:0 5px 18px #08242d44}
+#boot45 h1 span{color:#ffd366}
+#boot45 .row45{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:bold;font-size:clamp(14px,2vw,18px)}
+#boot45 .meter45{height:6px;border-radius:5px;margin-top:15px;overflow:hidden;background:#ffffff35}
+#track45{width:4%;height:100%;background:#ffd366;border-radius:5px;transition:width .36s ease;position:relative;overflow:hidden}
+#track45:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,transparent,#fff9,transparent);animation:roll45 1.6s linear infinite}
+@keyframes roll45{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#boot45 a{color:#ffda7f;font-weight:bold;display:inline-block;margin:16px 20px 0 0;font-size:16px}
+#boot45 [hidden]{display:none!important}
+#loadPct45{font-variant-numeric:tabular-nums;color:#ffd366}
+@media(orientation:portrait){#boot45 h1{font-size:min(23vw,13vh)}#boot45::after{background:linear-gradient(#092833a6,#09283333 20%,#06222c6b 45%,#061e26 100%)}}
+@media(prefers-reduced-motion:reduce){#track45:after{animation:none}}
+</style>
+<section id="boot45" role="status" aria-live="polite">
+<div class="local45"><svg width="22" height="26" viewBox="0 0 24 28" fill="#ffd366" aria-hidden="true"><path fill-rule="evenodd" d="M12 27S2 17 2 11a10 10 0 1 1 20 0c0 6-10 16-10 16m0-12a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>TASIKMALAYA</div>
+<h1>TASIK<br><span>KURIR</span></h1>
+<div><div class="row45"><span id="loadText45">Menyiapkan permainan…</span><span id="loadPct45">4%</span></div>
+<div class="meter45"><div id="track45"></div></div>
+<div id="retry45" hidden><a href="game.html">Coba lagi</a><a href="./">Lihat galeri</a></div>
+<noscript>Aktifkan JavaScript untuk bermain.</noscript></div>
+</section>
+<script>
+window.startup45=(()=>{
+ const root=document.getElementById('boot45'),label=document.getElementById('loadText45'),pct=document.getElementById('loadPct45'),track=document.getElementById('track45'),retry=document.getElementById('retry45')
+ let timer,hideTimer,failed=false
+ function progress(n,msg){
+  if(failed)return
+  clearTimeout(timer);retry.hidden=true
+  pct.textContent=n+'%';track.style.width=n+'%';label.textContent=msg
+  timer=setTimeout(()=>{label.textContent='Masih memuat. Periksa koneksi jika terlalu lama.';retry.hidden=false},35000)
+ }
+ function error(msg){
+  clearTimeout(timer);failed=true;root.style.opacity='1';label.textContent=msg
+  pct.hidden=true;track.parentElement.style.display='none';retry.hidden=false
+ }
+ function ride(){
+  clearTimeout(hideTimer);root.style.opacity='1';document.body.append(root)
+  progress(92,'Menyiapkan keberangkatan…')
+ }
+ function finish(){
+  if(failed)return
+  progress(100,'Siap berangkat!');clearTimeout(timer)
+  requestAnimationFrame(()=>{if(!failed){root.style.opacity='0';hideTimer=setTimeout(()=>{if(!failed)root.remove()},360)}})
+ }
+ window.addEventListener('error',e=>{
+  if(root.isConnected&&(e.target?.tagName==='SCRIPT'||e.message))error('Permainan belum bisa dimuat. Coba lagi.')
+ },true)
+ progress(4,'Memuat mesin permainan…')
+ return {progress,error,finish,ride}
+})()
+</script>
 <aside><small id="cap">TASIKMALAYA　 /　 1 : 1</small><h2 id="title">Memuat pusat kota…</h2><div id="info">2 × 2 km</div><div id="bar" hidden><div id="prog"></div></div></aside>
 <div id="tools"><button id="plus">+</button><button id="minus">−</button><button id="north">N</button><button id="rot">↻</button></div>
 <nav id="menu"><select id="sel"><option>Masjid Agung</option><option>Alun-Alun</option><option>Stasiun</option><option>HZ × Cihideung</option><option>Seluruh peta</option><option>Angkot 01</option><option>Angkot 02</option><option>Angkot 03</option><option>Angkot 04</option><option>Angkot 05</option><option>Pos Polisi</option><option>APILL Taman Kota</option><option>APILL Alun-Alun</option></select><button class="go" id="start">Misi kurir →</button></nav>
@@ -37,4 +94,4 @@
  </div>
 </section>
 <footer><a href="./">Galeri</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL　/　Microsoft · Google Open Buildings v3</footer>
-<script src="three.js"></script><script src="scooter.js"></script><script src="game.js"></script></html>
+<script defer src="three.js"></script><script defer src="scooter.js"></script><script defer src="game.js"></script></html>
