@@ -1103,8 +1103,8 @@ function shell8(parent,rows,color,reflect=.14){
  parent.add(mesh);mesh.castShadow=mesh.receiveShadow=true;return mesh
 }
 // Bake small trim into one vertex-colour draw per prototype.
-function batch8(parent){
- const p=[],n=[],c=[]
+function batch8(parent,finish){
+ const p=[],n=[],c=[],tags=[]
  for(const m of [...parent.children]){
   if(!m.material?.isMeshLambertMaterial||m.material.map||m.material.transparent)continue
   m.updateMatrix()
@@ -1115,10 +1115,15 @@ function batch8(parent){
    pt.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(nm);n.push(pt.x,pt.y,pt.z)
    let col=m.material.color;c.push(col.r,col.g,col.b)
   }
+  if(finish){
+   const kind=finish(m.material.color.getHex(T.LinearSRGBColorSpace),m)
+   while(tags.length<c.length/3)tags.push(kind)
+  }
   parent.remove(m)
  }
  const geo=new T.BufferGeometry()
  for(const [name,arr] of [['position',p],['normal',n],['color',c]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,3))
+ if(finish)geo.setAttribute('finish37',new T.Uint8BufferAttribute(tags,1))
  const piece=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:21,specular:0x30343c}))
  parent.add(piece);piece.castShadow=true
 }
@@ -1471,6 +1476,13 @@ function angkot20(paint,upper,no,label,id){
  const white=no?upper:paint,panes=new T.Group()
  car.userData.model='Carry'
  car.userData.routeCode=no||label
+ function finish(code,m){
+  if(m.name==='Apron37')return 4
+  if(code===paint||code===upper)return 1
+  if([steel,0x969a98,0x676d70,0x8d9496,0xcbd4d2,0xabb6b9,0xd3d4ce,0xaaaead].includes(code))return 2
+  if([rubber,0x202325,0x25282b,0x292c2d,0x1d2022,0x242828].includes(code))return 3
+  return 0
+ }
  // Rounded glass corners and a slight crown across the flat stamped panels.
  function corners(poly,r){
   const pts=[]
@@ -1545,7 +1557,18 @@ function angkot20(paint,upper,no,label,id){
     if(i%2===0)ball(car,steel,.011,.011,.011,s*.864,.331+.071*Math.cos(t),z+.071*Math.sin(t))
    }
    obj(car,new T.TorusGeometry(.262,.009,5,32),0x292c2d,.846*s,.331,z).rotation.y=Math.PI/2
-   obj(car,new T.TorusGeometry(.368,.03,8,28,Math.PI),0x1d2022,.842*s,.331,z).rotation.y=Math.PI/2
+   // Recess the liner behind the painted rolled edge.
+   obj(car,new T.TorusGeometry(.351,.016,6,36,Math.PI),0x1d2022,.801*s,.331,z).rotation.y=Math.PI/2
+   wheel(.159,.204,.763,0xd3d4ce)
+   wheel(.077,.209,.77,0xaaaead)
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/6
+    box(.008,.042,.021,.869*s,.331+.122*Math.cos(a),z+.122*Math.sin(a),0x353937).rotation.x=a+.26
+   }
+   for(let j=0;j<4;j++){
+    const a=j*Math.PI/2
+    ball(car,steel,.009,.009,.009,s*.877,.331+.058*Math.cos(a),z+.058*Math.sin(a))
+   }
   }
   side(s,[[-2.01,1.03],[-1.458,1.824],[-.53,1.824],[-.53,1.03]],upper)
   pane(s,[[-1.919,1.095],[-1.43,1.765],[-.629,1.765],[-.629,1.095]])
@@ -1577,11 +1600,22 @@ function angkot20(paint,upper,no,label,id){
   box(.364,.137,1.386,s*.535,.698,1.171,0x282f31)
   box(.101,.4,1.38,s*.691,.91,1.17,0x333937)
   slab(.577,.71,.145,s*.367,.98,-.722,0x252a2b,.055)
+  slab(.344,.204,.132,s*.367,1.41,-.712,0x252a2b,.052)
+  for(let j=0;j<9;j++){
+   const z=.59+.148*j
+   rod(car,[s*.64,.785,z],[s*.64,1.095,z],.006,0x181d20)
+   rod(car,[s*.37,.77,z],[s*.638,.77,z],.005,0x181d20)
+  }
+  // Shallow body press below the livery band.
+  for(const [lo,hi] of [[-1.956,-.567],[.447,1.962]]){
+   rod(car,[s*.838,.707,lo],[s*.838,.707,hi],.008,paint)
+  }
  }
  box(.395,.127,.89,.54,.698,-.024,0x313638)
  box(.102,.41,.89,.69,.92,-.024,0x303737)
  box(.236,.091,.944,-.748,.332,-.055,steel)
- for(let i=0;i<4;i++)box(.015,.012,.888,-.841+i*.052,.385,-.055,0x52585a)
+ for(let i=0;i<3;i++)for(let j=0;j<15;j++)
+  box(.038,.006,.009,-.83+i*.066,.38,-.46+j*.058,0x969a98).rotation.y=(i+j)%2?.69:-.69
  box(.108,.18,.926,-.658,.45,-.055,paint)
  box(.127,.045,.921,-.665,.529,-.055,0x303739)
  side(-1,[[-.525,.386],[-.525,1.027],[.409,1.027],[.409,.716],[.174,.716],[-.012,.657],[-.114,.529],[-.141,.386]],paint,.865,.066,door)
@@ -1592,7 +1626,7 @@ function angkot20(paint,upper,no,label,id){
  box(.042,.051,.125,-.917,.935,-.409,rubber,door)
  if(no)box(.024,.032,.371,-.904,.515,-.336,upper,door)
  door.name='Pintu penumpang'
- batch8(door);car.add(door)
+ batch8(door,finish);car.add(door)
  if(no){
   // The city minibus boards through an open entrance, with the folded
   // leaves stowed against the inside jamb instead of covering the lettering.
@@ -1606,7 +1640,7 @@ function angkot20(paint,upper,no,label,id){
  }
  // Radiused front apron and inclined windscreen.
  slab(1.644,.654,.292,0,.675,-1.891,white,.07)
- slab(1.674,.195,.208,0,.444,-2.002,paint,.052)
+ slab(1.674,.195,.208,0,.444,-2.002,paint,.052).name="Apron37"
  slab(1.614,.09,.14,0,.558,-1.999,paint,.027)
  box(.839,.057,.022,0,.439,-2.113,0x252928)
  slab(1.602,.239,.082,0,.693,-2.039,steel,.026)
@@ -1652,8 +1686,22 @@ function angkot20(paint,upper,no,label,id){
   box(.161,.047,.017,s*.501,.346,2.074,0x922526)
  }
  // Formed roof with shallow pressed ribs and a continuous rain gutter.
- slab(1.628,.143,3.448,0,1.832,.213,upper,.06)
- for(let i=-4;i<=4;i++)rod(car,[i*.154,1.901,-1.33],[i*.154,1.901,1.77],.008,upper)
+ // The crest needs intermediate vertices to support the ribs across the roof.
+ const roof37=new T.Shape()
+ roof37.moveTo(-.815,-.063)
+ roof37.quadraticCurveTo(-.815,.071,-.718,.071)
+ for(let i=1;i<=20;i++)roof37.lineTo(-.718+i*.0718,.071)
+ roof37.quadraticCurveTo(.815,.071,.815,-.063)
+ roof37.closePath()
+ const crown37=new T.ExtrudeGeometry(roof37,{depth:3.384,bevelSize:.014,bevelThickness:.032,bevelSegments:4,curveSegments:8})
+ obj(car,crown37,upper,0,1.82,-1.479)
+ for(let i=-4;i<=4;i++){
+  const x=i*.154
+  rod(car,[x,1.905,-1.29],[x,1.905,1.77],.015,upper)
+  rod(car,[x,1.889,-1.39],[x,1.905,-1.29],.015,upper)
+ }
+ slab(1.522,.068,.194,0,1.916,1.883,0x1d2022,.029)
+ for(let s of [-1,1])box(.073,.074,.137,s*.638,1.884,1.849,rubber)
  for(let s of [-1,1])box(.037,.023,3.366,s*.816,1.801,.215,upper)
  if(no){
   slab(.418,.118,.195,0,1.956,-.952,paint,.034)
@@ -1684,17 +1732,17 @@ function angkot20(paint,upper,no,label,id){
     N=normalize(N+vec3(0.,.07*(h-.45),0.));
     vec3 R=reflect(-V,N);
     float fres=pow(1.-clamp(dot(V,N),0.,1.),3.);
-    vec3 street=textureCube(cityGlass,vec3(-R.x,R.y,R.z)).rgb;
+    vec3 street=textureCube(cityGlass,vec3(-R.x,.66*R.y+.22*h+.17,R.z)).rgb;
     float skyline=smoothstep(.03,.31,R.y);
     float cable=smoothstep(.002,.009,abs(R.y-.22-.04*R.x*R.x));
     vec3 cabin=mix(vec3(.042,.062,.065),vec3(.093,.141,.162),h);
     float headrest=1.-smoothstep(.111,.136,length(vec2(abs(loc.x)-.359,max(0.,loc.y-1.336))));
     cabin*=1.-.59*headrest;
-    vec3 tint=cabin+street*(.175+.168*fres)+vec3(.056,.084,.115)*skyline;
+    vec3 tint=cabin+street*(.265+.217*fres)+vec3(.056,.084,.115)*skyline;
     gl_FragColor=vec4(tint*(.78+.22*cable)*sky33,1.);
    }`
  })
- batch8(car)
+ batch8(car,finish)
  const shell=car.children.at(-1)
  shell.name='Karoseri Carry'
  // Curve the greenhouse inwards, preserving tyre and sill coordinates.
@@ -5281,11 +5329,110 @@ function drawTags(){
 
 // Apply the finishes after garage hooks have been attached and before
 // instance selection. Preserve original mesh references for paint and wheel edits.
+// One shared, locally authored damage atlas. R = oxide, G = exposed primer,
+// B = road grit. Coordinates are in vehicle space, also for instanced draws.
+function carryAtlas37(){
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=512
+ const ctx=canvas.getContext('2d')
+ let seed=9307
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const img=ctx.createImageData(1024,512),data=img.data
+ for(let j=0;j<512;j++)for(let i=0;i<1024;i++){
+  const k=(j*1024+i)*4
+  data[k+2]=rand()*190+32+23*Math.sin(i*.21+j*.12)+9*Math.sin(j*.57)
+  data[k+3]=255
+ }
+ ctx.putImageData(img,0,0)
+ ctx.globalCompositeOperation='lighter'
+ ctx.lineCap='round'
+ function mark(x,y,r,oxide){
+  ctx.fillStyle=oxide?'rgb(193,0,0)':'rgb(0,156,0)'
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+ }
+ function seam(fn,n,scale){
+  for(let i=0;i<n;i++){
+   const [x,y]=fn(rand()),r=(.4+rand()**3*4)*scale
+   for(let j=0;j<18;j++)mark(x+(rand()-.5)*r*6,y+(rand()-.5)*r*2,r*(.13+rand()*.64),rand()>.18)
+  }
+ }
+ for(const x of [512-1.298*240,512+1.298*240]){
+  seam(t=>[x+94*Math.cos(Math.PI*t),89+83*Math.sin(Math.PI*t)],54,.97)
+ }
+ seam(t=>[t*1024,81],127,1.15)
+ seam(t=>[t*1024,434],66,.65)
+ for(const x of [387,613])seam(t=>[x,83+t*122],18,.65)
+ function scrape(x,y,w,rise,thick){
+  for(let i=0;i<13;i++){
+   const a=rand()*.47,b=.55+rand()*.45,dy=(rand()-.5)*thick*4
+   ctx.beginPath()
+   for(let j=0;j<=24;j++){
+    const t=a+(b-a)*j/24
+    ctx.lineTo(x+t*w,y+t*rise+dy+rand()*1.2+1.2*Math.sin(11*t))
+   }
+   ctx.strokeStyle='rgb(0,185,0)';ctx.lineWidth=.36+rand()*1.12;ctx.stroke()
+  }
+  seam(t=>[x+w*t,y+rise*t],Math.round(w*.32),thick*.23)
+ }
+ scrape(633,121,113,28,3.4)
+ scrape(906,120,77,11,2.7)
+ scrape(249,184,118,12,1.4)
+ scrape(50,109,119,10,2.5)
+ const map=new T.CanvasTexture(canvas)
+ map.flipY=false;map.anisotropy=4
+ return map
+}
+const workWear37=carryAtlas37()
+function carryFinish37(){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.21,envMap:streetEnv8,envMapIntensity:.46})
+ mat.customProgramCacheKey=()=>'CarryPBR37'
+ mat.onBeforeCompile=s=>{
+  s.uniforms.wear37={value:workWear37};s.uniforms.wet37=wetValue
+  s.vertexShader='attribute float finish37; varying vec4 body37;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbody37=vec4(position,finish37);')
+  s.fragmentShader='uniform sampler2D wear37;uniform float wet37; varying vec4 body37;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   vec3 p37=body37.xyz;
+   float kind37=body37.w;
+   float face37=step(2.011,abs(p37.z));
+   float along37=mix(p37.z,p37.x*1.83,face37);
+   if(p37.x>0.&&face37<.5)along37=-along37;
+   vec2 uv37=vec2(.5+along37*.234375,p37.y*.46875);
+   vec3 stain37=texture2D(wear37,uv37).rgb;
+   float grit37=stain37.b;
+   float paint37=1.-step(.5,abs(kind37-1.));
+   float alloy37=1.-step(.5,abs(kind37-2.));
+   float rubber37=1.-step(.5,abs(kind37-3.));
+   float scuff37=1.-step(.5,abs(kind37-4.));
+   float near37=1.-smoothstep(14.,43.,length(vViewPosition));
+   float side37=step(.69,abs(p37.x))*(1.-face37);
+   float oxide37=clamp(stain37.r*1.6,0.,1.)*paint37*side37*near37;
+   float nick37=clamp(stain37.g*1.45,0.,1.)*near37*(paint37*side37+scuff37*face37);
+   float soot37=(1.-smoothstep(.29,.81,p37.y))*(.06+.38*grit37)*near37;
+   vec3 enamel37=diffuseColor.rgb;
+   enamel37=mix(enamel37,vec3(.143,.104,.071),soot37*min(1.,paint37+alloy37+rubber37+scuff37));
+   enamel37=mix(enamel37,mix(vec3(.54,.484,.397),vec3(.085,.077,.071),scuff37),nick37);
+   diffuseColor.rgb=mix(enamel37,mix(vec3(.061,.019,.008),vec3(.39,.135,.034),grit37),oxide37);
+   roughnessFactor=.59-.32*paint37-.29*alloy37+.24*rubber37-.17*scuff37;
+   roughnessFactor=clamp(roughnessFactor+.12*(grit37-.5)+.16*soot37+.55*oxide37+.15*nick37-.09*wet37,.16,.97);
+  `).replace('#include <metalnessmap_fragment>',`
+   #include <metalnessmap_fragment>
+   metalnessFactor=(.15*paint37+.42*alloy37+.12*scuff37)*(1.-oxide37);
+  `).replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   vec3 grain37=texture2D(wear37,uv37+vec2(.00097656,.00195312)).rgb-stain37;
+   float curve37=.11*sin((p37.y-.34)*8.)+.055;
+   normal=normalize(normal+paint37*mat3(viewMatrix)*vec3(0.,curve37,0.)+vec3(grain37.rb,0.)*(.12*oxide37+.028*nick37+.012*alloy37));
+  `)
+ }
+ return mat
+}
+const carryPaint37=carryFinish37()
 function coat29(root){
  root.traverse(m=>{
   const old=m.material
   if(!m.isMesh||m.isInstancedMesh||!old||old.transparent||(old.map&&!old.bumpMap)||
      !(old.isMeshPhongMaterial||old.isMeshLambertMaterial)||old.emissive?.getHex())return
+  if(m.geometry.attributes.finish37){m.material=carryPaint37;return}
   const shader=old.customProgramCacheKey(),seat=m.name==='Sadel',rim=m.name==='Velg'
   const tire=!!old.bumpMap||old.shininess===7||m.geometry.type==='TorusGeometry'&&old.color.r<.18
   const paint=shader==='enamel11'||paintParts.includes(m)||m.geometry.type==='ExtrudeGeometry'
@@ -5519,7 +5666,7 @@ function installInstances27(){
      g.drawRange.start||g.drawRange.count!==Infinity||!g.attributes.position?.count||
      Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute||a.usage!==T.StaticDrawUsage))return
   const shader=mat.customProgramCacheKey()
-  if(mat.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&shader!=='window11'&&shader!=='enamel11'&&!shader.startsWith('emit29:')&&!['coat29','pane29','alloy29','rubber29'].includes(shader))return
+  if(mat.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&shader!=='window11'&&shader!=='enamel11'&&!shader.startsWith('emit29:')&&!['coat29','pane29','alloy29','rubber29','CarryPBR37'].includes(shader))return
   const geom=shared(g)
   m.geometry=geom
   const key=[geom.id,m.castShadow,m.receiveShadow,m.renderOrder,mat.type,mat.side,mat.shadowSide,
