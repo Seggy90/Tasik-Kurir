@@ -22,6 +22,7 @@ def meta(path, title=TITLE):
     return f'''<title>{escape(title)}</title>
 <meta name="description" content="{escape(DESC)}">
 <meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="google-site-verification" content="MRq-hdcmv_ryZbEykzX3dXfWH5aFUUj1tIlkPNMzrQ4">
 <link rel="canonical" href="{url}">
 <meta property="og:title" content="{escape(title)}">
 <meta property="og:description" content="{escape(DESC)}">
