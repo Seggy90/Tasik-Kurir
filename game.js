@@ -342,6 +342,13 @@ material.onBeforeCompile=shader=>{
     float spots=stone(uv*.83+stone(uv*6.)*.13);
     vec2 repaired=abs(fract(patchUV)-.5)+.026*stone(uv*10.);
     float filled=step(.77,randomTile(floor(patchUV)))*(1.-smoothstep(.19,.212,max(repaired.x,repaired.y)));
+    // The same world-space footprint drives the two wheel contacts below.
+    vec2 cell42=mod(floor(patchUV),29.);
+    float worn42=1.-step(.5,mod(13.*cell42.x+7.*cell42.y+cell42.x*cell42.y+3.,29.));
+    vec2 offset42=(fract(patchUV)-.5)/vec2(.55*.27,.4*.39);
+    float rim42=dot(offset42,offset42)+.38*(spots-.5);
+    float rut42=worn42*(1.-smoothstep(.55,1.,rim42));
+    base*=1.-fade*rut42*(.36+.32*grain);
     base*=1.-fade*(.195*filled+.14*smoothstep(.61,.81,spots));
 
     float asphaltPatch=stone(uv*.47+stone(uv*2.)*.15);
@@ -5393,8 +5400,7 @@ function walkRoutes31(){
   w.curve=routeCurve(route);w.len=w.curve.getLength();w.start=w.len*.5
  }
 }
-function curb31(x,z){
- const e=verge31(x,z).edge
+function curb31(x,z,e=verge31(x,z).edge){
  if(e<=0||e>2.1)return 0
  const f=clamp((e-.10)/.29,0,1)
  return .117*f*f*(3-2*f)
@@ -5451,13 +5457,23 @@ function contact35(p,q,dir,oldDir){
 }
 const wheels31=bike.children.filter(m=>m.isGroup&&Math.abs(m.position.y-.273)<.01&&Math.abs(m.position.z)>.5)
 let pitch31=0,lift31=0
+// Damaged patches are fixed to the asphalt, independent of speed and time.
+function wheelSurface42(x,z){
+ const e=verge31(x,z).edge
+ if(e>0)return curb31(x,z,e)
+ const i=Math.floor(x*.27),j=Math.floor(z*.39),u=i%29,v=j%29
+ if((13*u+7*v+u*v+3)%29!==0)return 0
+ const dx=(x-(i+.5)/.27)/.55,dz=(z-(j+.5)/.39)/.4
+ const t=Math.max(0,1-dx*dx-dz*dz)
+ return -.032*t*t
+}
 function ride31(p,dir,dt){
  const half=.63*bike.scale.z
- const front=curb31(p.x+dir.x*half,p.z+dir.z*half),rear=curb31(p.x-dir.x*half,p.z-dir.z*half)
- const rough=Math.min(1,speed*.18)*(.005*Math.sin(odometer*4.7)+.003*Math.sin(odometer*13))
+ const front=wheelSurface42(p.x+dir.x*half,p.z+dir.z*half)
+ const rear=wheelSurface42(p.x-dir.x*half,p.z-dir.z*half)
  const dive=clamp(decel35*.005,-.018,.046)
  // Damped chassis springs. Wheels stay in contact while the frame settles.
- const height=(front+rear)*.5+rough-dive*.42
+ const height=(front+rear)*.5-dive*.42
  const pitch=Math.atan2(front-rear,2*half)-dive
  heave35+=dt*((height-lift31)*490-35*heave35)
  nod35+=dt*((pitch-pitch31)*340-29*nod35)
@@ -5555,7 +5571,7 @@ function wheelStep35(p,axis,dt){
  decel35+=(clamp((before-speed)/dt,-5,10)-decel35)*(-Math.expm1(-dt*16))
  const lean=truck?input*.026:Math.atan2(yaw*velocity,9.81)*.68
  bank35+=(lean-bank35)*(-Math.expm1(-dt*9))
- if(!fallen)bike.rotation.z=stand?.17:bank35+wobble8*.041*Math.sin(clock*22)
+ if(!fallen)bike.rotation.z=stand?.17:bank35
  ride31(p,dir,dt)
 }
 function drive(dt){
@@ -5570,11 +5586,10 @@ function drive(dt){
  const dest=target.position
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
  navigation(p,seg,dest)
- let bob=Math.sin(odometer*2.4)*speed*.00097+Math.sin(clock*18)*clamp((speed-6)/10,0,1)*.012
  bike.visible=view!==1||fallen
  let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
- cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31+bob+wobble8*.022*Math.sin(clock*35);cam.position.addScaledVector(side,wobble8*.043*Math.sin(clock*22)+Math.sin(clock*7.5)*clamp((speed-7)/10,0,1)*.014)
+ cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31
  cam.lookAt(p.x+dir.x*3.6,look,p.z+dir.z*3.6);cam.near=.05;cam.far=1700
  $('cap').textContent='DADANG · '+(stage+1)+'/3 · '+gpsText
  $('prog').style.width=clamp(100*(1-remaining/total),0,100)+'%'
