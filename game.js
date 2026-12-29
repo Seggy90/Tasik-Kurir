@@ -4029,7 +4029,7 @@ function atmosphere(dt){
  nightLamps.visible=night||wet;beam.intensity=lit&&mode?(wet||night?92:16):0
  lens8.material.color.setHex(lit?0xfff5c4:0x8394a1)
  flashes.forEach((m,j)=>{
-  m.visible=blink===(j?1:-1)&&clock%1<.5
+  m.visible=blink===(j?1:-1)&&flash35<.39
   popSignals[j].material.emissive.setHex(m.visible?0xff8700:0x351600)
  })
  scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);scene.fog.color.setHex([0xded8cd,0xc5d4e3,0x8a9bad,0x996963,0x192435][period]).convertLinearToSRGB()
@@ -4037,7 +4037,7 @@ function atmosphere(dt){
  rain.visible=wet
  if(wet){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
  particles31()
- vapor.visible=engine&&mode&&!fallen&&rideModel!==5&&gas&&!brake
+ vapor.visible=engine&&mode&&!fallen&&rideModel!==5&&gas&&!brake&&!reverseHeld
  vapor.material.opacity=.083
  for(let j=0;j<22;j++){let v=(clock+j*.107)%1;smokePos.set([.165+.06*Math.sin(j+clock*2)*v,.39+.24*v*v,.87+(.55+speed*.055)*v],j*3)}
  smokeGeo.attributes.position.needsUpdate=true
@@ -4360,10 +4360,10 @@ document.body.insertAdjacentHTML('beforeend',`
   <button id="back6" aria-label="Mundur">↓</button>
   <button id="right6" aria-label="Belok kanan">→</button>
  </div>
- <div id="actions"><button id="turnL">◀ Sein</button><button id="turnR">Sein ▶</button><button id="light5">Lampu</button><button id="stand5">Standar</button><button id="horn5">Klakson</button><button id="clutch">Kopling</button><button id="down5">−</button><button id="up5">+</button></div>
+ <div id="actions"><button id="turnL">◀ Sein</button><button id="turnR">Sein ▶</button><button id="light5">Lampu</button><button id="stand5">Standar</button><button id="horn5">Klakson</button><button id="clutch" title="Transmisi otomatis">AUTO</button><button id="down5">−</button><button id="up5">+</button></div>
  <button id="startMotor" hidden>Starter</button><div id="cockpit"></div>
 </section>`)
-let engine=true,gear=1,clutch=false,stand=false,fallen=false,reverseHeld=false,backing=false,warning='',until=0,damage=0,started=0,contract=null,codOK=false,gearTimer=0
+let engine=true,gear=1,stand=false,fallen=false,reverseHeld=false,backing=false,warning='',until=0,damage=0,started=0,contract=null,codOK=false
 const account={money:20000,fuel:100,energy:100,jobs:0,streak:0,stars:5,tune:0,complaints:0}
 try{Object.assign(account,JSON.parse(localStorage.getItem('tasik5')||'{}'))}catch{}
 function save(){try{localStorage.setItem('tasik5',JSON.stringify(account))}catch{}}
@@ -4386,7 +4386,7 @@ function horn(){
 function soundUpdate(){
  music.volume=mode&&sound&&!done?(talking?.024:.15):0
  if(!ac)return
- rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+speed*15/Math.max(gear,1)+(gas?18:0),ac.currentTime,.075)
+ rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+(manual35?speed*15/Math.max(gear,1):speed*3.4+throttle35*31)+(gas?18:0),ac.currentTime,.075)
  volume.gain.setTargetAtTime(sound&&mode&&!talking&&engine&&!done?(gas?.078:.032):0,ac.currentTime,.055)
  noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(period===2?.046:speed*.00085):0,ac.currentTime,.09)
 }
@@ -4396,22 +4396,56 @@ $('weather').onclick=$('season').onclick=cycle
 $('camera5').onclick=()=>{view=(view+1)%4;$('camera5').textContent=['Belakang','Helm','Roda','Bonceng'][view]}
 $('sound5').onclick=()=>{sound=!sound;if(sound)music.play().catch(()=>{});$('sound5').textContent=sound?'Suara ✓':'Senyap';voice.muted=!sound;soundUpdate()}
 $('horn5').onclick=horn
-$('turnL').onclick=()=>blink=blink===-1?0:-1
-$('turnR').onclick=()=>blink=blink===1?0:1
+// Automatic by default. +/- is a brief ratio override, never a clutch gate.
+const ratios35=[0,6.8,10,13,16,20],up35=[0,5.9,9.1,12.1,15.1],down35=[0,0,4.7,7.9,10.8,13.8]
+let manual35=0,throttle35=0,pressure35=0,decel35=0,bank35=0,heave35=0,nod35=0
+let intent35=0,dwell35=0,cancel35=0,manualSignal35=false,flash35=0
+function setSignal35(value,manual=false){
+ if(value!==blink)flash35=0
+ blink=value;manualSignal35=manual;cancel35=manual?6:.78
+}
+function signal35(axis,dt){
+ flash35=(flash35+dt)%.78
+ const desired=Math.abs(axis)>.17?-Math.sign(axis):0
+ if(desired!==intent35){intent35=desired;dwell35=0}
+ dwell35+=dt
+ if(fallen||stand||backing||!engine){setSignal35(0);return}
+ if(desired&&dwell35>=.115){
+  if(!manualSignal35||desired===blink||dwell35>.35)setSignal35(desired)
+ }else if(blink){
+  cancel35-=dt
+  if(cancel35<=0)setSignal35(0)
+ }
+}
+function toggle35(s){setSignal35(blink===s?0:s,blink!==s)}
+$('turnL').onclick=()=>toggle35(-1)
+$('turnR').onclick=()=>toggle35(1)
+function automatic35(dt){
+ manual35=Math.max(0,manual35-dt)
+ if(backing||speed<.15){gear=1;manual35=0}
+ if(manual35>0)return
+ while(gear<5&&speed>=up35[gear])gear++
+ while(gear>1&&speed<down35[gear])gear--
+}
+function shift(k){
+ if(!engine||fallen||stand||backing)return
+ const next=clamp(gear+k,1,5)
+ if(next===gear||speed>ratios35[next])return
+ gear=next;manual35=4;beep(98,.08)
+}
+$('clutch').onclick=()=>{manual35=0;automatic35(0)}
+function zero35(){
+ manual35=throttle35=pressure35=decel35=bank35=heave35=nod35=0
+ intent35=dwell35=flash35=0;setSignal35(0);gear=1
+}
 $('light5').onclick=()=>lit=!lit
-$('stand5').onclick=()=>{if(speed>.2)return notice('Berhenti dulu');stand=!stand;if(stand)engine=false}
-function shift(k){if(!clutch&&speed>1)return notice('Tahan kopling dulu');gear=clamp(gear+k,0,5);gearTimer=clock+.17;beep(98,.08)}
+$('stand5').onclick=()=>{if(speed>.2)return notice('Berhenti dulu');stand=!stand;if(stand){engine=false;speed=0;zero35()}}
 $('down5').onclick=()=>shift(-1);$('up5').onclick=()=>shift(1)
 $('startMotor').onclick=()=>{
  if(engine)return;if(stand)return notice('Naikkan standar dulu')
  if(!account.fuel)return notice('Tangki kosong · buka Kurir')
- engine=true;fallen=false;bike.rotation.z=0;gas=false;beep(85,.34)
+ zero35();engine=true;fallen=false;bike.rotation.z=0;gas=false;beep(85,.34)
 }
-function hold(id,fn){
- let el=$(id);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);fn(true)}
- el.onlostpointercapture=el.onpointercancel=()=>fn(false)
-}
-hold('clutch',v=>clutch=v)
 const pressed=new Map()
 let unsampledTurn=0,tapTime=0,tapAxis=0
 function direction(tap=false){
@@ -4492,9 +4526,7 @@ function steerStep8(dt,axis,velocity,average=false){
  const fast=clamp((velocity-10)/6,0,1)
  const risk=fast*clamp((Math.abs(steer8)-(wet?.55:.68))/.32,0,1)
  wobble8+=(risk-wobble8)*(-Math.expm1(-dt*8))
- // Keep full steering authority for city turns, then taper for fast roads.
- const rate=Math.min(1.69,12.6/Math.max(1,velocity))*(1-.22*fast)
- return rate*(average?mean:steer8)*[.83,1,1.16][sensitivity8]
+ return (average?mean:steer8)*[.83,1,1.16][sensitivity8]
 }
 function steeringRate(dt,axis){
  unsampledTurn=0
@@ -4509,7 +4541,7 @@ function steeringRate(dt,axis){
 function release(){
  steer8=wobble8=0
  unsampledTurn=tapTime=tapAxis=0
- pressed.clear();direction();gas=brake=clutch=false
+ pressed.clear();direction();gas=brake=false;throttle35=pressure35=0;setSignal35(0)
  if(backing)speed=0
  backing=false
 }
@@ -4523,7 +4555,7 @@ onkeydown=e=>{
  if(arrows[c]){e.preventDefault();if(!e.repeat){pressed.set(c,arrows[c]);direction()}}
  if(['ArrowUp','KeyW'].includes(c))gas=true
  if(c==='KeyS')brake=true
- if(c==='Space'){clutch=true;e.preventDefault()}
+ if(c==='Space')e.preventDefault()
  if(e.repeat)return
  let id=({KeyH:'horn5',KeyQ:'turnL',KeyE:'turnR',KeyL:'light5',KeyC:'camera5',KeyK:'stand5',KeyR:'startMotor',KeyB:'service5',KeyT:'season',KeyF:remaining<4?'give':'greet'})[c]
  if(id&&!$(id).hidden)$(id).click()
@@ -4534,7 +4566,6 @@ onkeyup=e=>{
  if(pressed.delete(e.code))direction(arrows[e.code]!=='back6')
  if(['KeyW','ArrowUp'].includes(e.code))gas=false
  if(e.code==='KeyS')brake=false
- if(e.code==='Space')clutch=false
 }
 
 const graph=new Map(),routeCache=new Map()
@@ -4806,9 +4837,9 @@ function pose9(dt){
 dress()
 
 function fall(msg){
- engine=false;speed=0;fallen=true;damage++;release();bike.rotation.z=1.2;notice(msg+' · Tekan starter',4);beep(74,.47,.14,'sawtooth')
+ zero35();engine=false;speed=0;fallen=true;damage++;release();bike.rotation.z=1.2;notice(msg+' · Tekan starter',4);beep(74,.47,.14,'sawtooth')
 }
-function restore(){lift31=pitch31=bounce31=bike.rotation.x=0;release();engine=true;gear=1;fallen=stand=false;bike.rotation.z=0;remaining=Infinity;lastNav=-1;damage=0}
+function restore(){zero35();lift31=pitch31=bike.rotation.x=0;release();engine=true;gear=1;fallen=stand=false;bike.rotation.z=0;remaining=Infinity;lastNav=-1;damage=0}
 function walkRoutes31(){
  // Clip each walk to a continuous free sidewalk interval. Endpoints are
  // turnarounds, not teleport points. Cihideung is a pedestrian corridor.
@@ -4853,54 +4884,99 @@ function curb31(x,z){
  const f=clamp((e-.10)/.29,0,1)
  return .117*f*f*(3-2*f)
 }
-function freeRide31(p,next,dir,step){
- const truck=rideModel===5,width=truck?.91:.32
- const axles=truck?[-1.8,-.9,0,.9,1.8]:[-.64,-.24,.24,.64]
- for(const offset of axles){
-  const x=p.x+dir.x*offset*bike.scale.z,z=p.z+dir.z*offset*bike.scale.z
-  let last=clearance31(walls31,x,z)
-  const n=Math.max(1,Math.ceil(Math.abs(step)/.13))
-  for(let i=1;i<=n;i++){
-   const gap=clearance31(walls31,x+(next.x-p.x)*i/n,z+(next.z-p.z)*i/n)
-   if(gap<width&&(last>=width||gap<last-1e-5))return false
-   last=gap
+// Signed contact along a vehicle's length. Retreat from an existing
+// overlap is permitted, so a low-speed touch never locks out reverse.
+const bikeAxles35=[-.64,-.32,0,.32,.64],truckAxles35=[-1.65,-.83,0,.83,1.65]
+function contact35(p,q,dir,oldDir){
+ const truck=rideModel===5,radius=truck?.91:.32
+ let hit=null
+ function record(nx,nz,other=0,person=false){
+  const sign=backing?-1:1,normal=(dir.x*nx+dir.z*nz)*sign
+  const force=Math.max(0,other-speed*normal)
+  if(!hit||force>hit.force)hit={nx,nz,force,person}
+ }
+ for(const offset of truck?truckAxles35:bikeAxles35){
+  const arm=offset*bike.scale.z
+  const x=q.x+dir.x*arm,z=q.z+dir.z*arm,X=p.x+oldDir.x*arm,Z=p.z+oldDir.z*arm
+  const rows=walls31.get(key31(x,z))
+  if(rows)for(const s of rows){
+   const t=clamp(((x-s.a)*s.dx+(z-s.b)*s.dz)/s.len2,0,1)
+   const dx=x-s.a-s.dx*t,dz=z-s.b-s.dz*t,gap=dx*dx+dz*dz
+   if(gap>=(radius+s.r)**2)continue
+   const u=clamp(((X-s.a)*s.dx+(Z-s.b)*s.dz)/s.len2,0,1)
+   if(gap+1e-10>=(X-s.a-u*s.dx)**2+(Z-s.b-u*s.dz)**2)continue
+   const d=Math.sqrt(gap)||1
+   record(dx/d,dz/d)
   }
  }
- return true
+ for(const v of traffic){
+  if(!v.dir)continue
+  const a=v.van.position,h=v.dir,dx=q.x-a.x,dz=q.z-a.z
+  if(dx*dx+dz*dz>(v.halfLength+4)**2)continue
+  const length=v.halfLength-.09,width=v.halfWidth-.06
+  for(const o of truck?truckAxles35:bikeAxles35){
+   const arm=o*bike.scale.z
+   const u=(dx+dir.x*arm)*h.x+(dz+dir.z*arm)*h.z
+   const w=(dx+dir.x*arm)*h.z-(dz+dir.z*arm)*h.x
+   const f=u-clamp(u,-length,length),b=w-clamp(w,-width,width)
+   const d=Math.sqrt(f*f+b*b)
+   if(d>=radius||d===0)continue
+   const X=p.x+oldDir.x*arm-a.x,Z=p.z+oldDir.z*arm-a.z
+   if(d*d+1e-10>=Math.max(0,Math.abs(X*h.x+Z*h.z)-length)**2+Math.max(0,Math.abs(X*h.z-Z*h.x)-width)**2)continue
+   record((h.x*f+h.z*b)/d,(h.z*f-h.x*b)/d,(v.velocity||0)*f/d)
+  }
+ }
+ for(const w of walkers){
+  if(!w.m.visible||w.noPath)continue
+  const a=w.m.position,arm=(backing?-1:1)*(truck?1.7:.62)
+  const x=q.x-a.x+dir.x*arm,z=q.z-a.z+dir.z*arm
+  if(x*x+z*z<(radius+.29)**2&&x*x+z*z<(p.x-a.x+oldDir.x*arm)**2+(p.z-a.z+oldDir.z*arm)**2)record(0,0,0,true)
+ }
+ return hit
 }
 const wheels31=bike.children.filter(m=>m.isGroup&&Math.abs(m.position.y-.273)<.01&&Math.abs(m.position.z)>.5)
-let pitch31=0,lift31=0,bounce31=0
+let pitch31=0,lift31=0
 function ride31(p,dir,dt){
- const wheelbase=.63*bike.scale.z
- const h=k=>curb31(p.x+k*dir.x*wheelbase,p.z+k*dir.z*wheelbase)
- const front=h(1),rear=h(-1),gain=-Math.expm1(-dt*19)
- const rough=Math.min(1,speed*.18)*(.006*Math.sin(odometer*4.7)+.004*Math.sin(odometer*13))
- bounce31*=Math.exp(-dt*8)
- const dive=brake?Math.min(.032,speed*.009):0
- lift31+=((front+rear)*.5+rough+bounce31-dive*.48-lift31)*gain
- pitch31+=((front-rear)/(2*wheelbase)-dive-pitch31)*gain
+ const half=.63*bike.scale.z
+ const front=curb31(p.x+dir.x*half,p.z+dir.z*half),rear=curb31(p.x-dir.x*half,p.z-dir.z*half)
+ const rough=Math.min(1,speed*.18)*(.005*Math.sin(odometer*4.7)+.003*Math.sin(odometer*13))
+ const dive=clamp(decel35*.005,-.018,.046)
+ // Damped chassis springs. Wheels stay in contact while the frame settles.
+ const height=(front+rear)*.5+rough-dive*.42
+ const pitch=Math.atan2(front-rear,2*half)-dive
+ heave35+=dt*((height-lift31)*490-35*heave35)
+ nod35+=dt*((pitch-pitch31)*340-29*nod35)
+ lift31+=heave35*dt;pitch31+=nod35*dt
  bike.rotation.order='YXZ'
  bike.rotation.x=fallen||rideModel===5?0:pitch31
- bike.position.y=rideModel===5?0:lift31
  for(const m of wheels31)m.position.y=.273+(m.position.z<0?front:rear)-lift31+pitch31*m.position.z*bike.scale.z
  shade7.position.y=.045+curb31(p.x,p.z)-lift31
 }
-
-function drive(dt){
- timer+=dt
- let p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
- // Keep speed unsigned for the HUD, fuel, delivery and collision thresholds.
- const reverse=reverseHeld&&!gas&&!brake&&!fallen&&!stand&&engine&&!clutch
- if(backing&&!reverse)speed=0
- backing=reverse&&(backing||speed===0)
- let yawRate=steeringRate(dt,axis)
- let turn=steer8*(backing?-.55:1)
- if(!fallen&&!stand)heading+=dt*yawRate*(backing?-.55:1)
- let dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading)),side=new T.Vector3(-dir.z,0,dir.x)
- let [lamp,L]=lightAt(p,dir)
- let powering=gas&&!reverseHeld&&engine&&!stand&&!clutch&&gear&&clock>gearTimer&&account.fuel>0
- let vmax=[0,6.8,10,13,16,20][gear]*(account.energy<10?.66:1)
- speed=backing?Math.min(1.6,speed+dt*3):Math.max(0,speed+dt*(brake||reverseHeld?-12:powering&&speed<vmax?[4.3,4.6,4,4.95,3.9,3.05][rideModel]+account.tune*.55:clutch?-1:-2.5))
+function wheelStep35(p,axis,dt){
+ const reverse=reverseHeld&&!gas&&!brake&&!fallen&&!stand&&engine
+ if(!backing&&reverse&&speed===0)backing=true
+ const braking=brake||(backing?!reverse:reverseHeld)
+ const powering=gas&&!braking&&!backing&&engine&&!stand&&!fallen&&account.fuel>0
+ automatic35(dt)
+ signal35(axis,dt)
+ const before=speed,truck=rideModel===5
+ pressure35+=((braking?1:0)-pressure35)*(-Math.expm1(-dt*(braking?20:27)))
+ throttle35+=((powering?1:0)-throttle35)*(-Math.expm1(-dt*(powering?9:26)))
+ const grip=wet?.72:1
+ const vmax=ratios35[manual35?gear:5]*(account.energy<10?.66:1)
+ const pull=([4.3,4.6,4,4.95,3.9,3.05][rideModel]+account.tune*.55)*(1-.38*(speed/20)**2)
+ if(stand||fallen)speed=0
+ else if(braking)speed=Math.max(0,speed-dt*(1.15+(truck?6.1:8.25)*grip*pressure35))
+ else if(backing)speed=Math.min(1.6,speed+dt*2.6)
+ else if(powering&&speed<=vmax)speed=Math.min(vmax,speed+dt*pull*throttle35)
+ else speed=Math.max(0,speed-dt*(1.25+.004*speed*speed))
+ const sign=backing?-1:1
+ if(backing&&speed===0&&!reverse)backing=false
+ const input=steeringRate(dt,axis)
+ const velocity=(speed+before)*.5
+ const lock=truck?.25:.49,traction=(truck?6.1:8.6)*grip*Math.sqrt(1-.65*pressure35**2)
+ const rate=Math.min(1.72,velocity*lock,traction/Math.max(1,velocity))
+ const yaw=input*rate*sign
  if(wobble8>.08){
   speed=Math.max(0,speed-dt*3.8*wobble8)
   if(wobble8>.4&&clock>until){
@@ -4908,53 +4984,74 @@ function drive(dt){
    try{navigator.vibrate?.([22,45,18])}catch{}
   }
  }
- let step=(backing?-speed:speed)*dt,next=p.clone().addScaledVector(dir,step),seg=roadAt(next.x,next.z)
- let edge31=verge31(next.x,next.z)
- // Keep the tangential part of a glancing movement along the outer paving.
- // No projection onto another street and no bypass of the delivery boundary.
- if(!seg&&step&&rideModel!==5&&edge31.edge>1.62&&edge31.seg){
-  const side=verge31(p.x,p.z),s=edge31.seg
-  if(side.seg===s&&side.edge<=1.62){
-   const t=step*(dir.x*s.dx+dir.z*s.dz)/(s.dx*s.dx+s.dz*s.dz)
-   if(Math.abs(t)*Math.hypot(s.dx,s.dz)>.15*Math.abs(step)){
-    next.set(p.x+s.dx*t,0,p.z+s.dz*t)
-    edge31=verge31(next.x,next.z)
-    step=Math.sign(step)*p.distanceTo(next)
-   }
+ const old=heading,oldDir=new T.Vector3(-Math.sin(old),0,-Math.cos(old))
+ heading+=yaw*dt
+ let dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
+ let step=sign*(before+speed)*.5*dt
+ const next=p.clone().addScaledVector(dir,step)
+ let edge=verge31(next.x,next.z)
+ if(!truck&&edge.edge>1.62&&edge.seg&&step){
+  const s=edge.seg,t=step*(dir.x*s.dx+dir.z*s.dz)/(s.dx*s.dx+s.dz*s.dz)
+  if(Math.abs(t)*Math.hypot(s.dx,s.dz)>.16*Math.abs(step)){
+   next.set(p.x+s.dx*t,0,p.z+s.dz*t);edge=verge31(next.x,next.z)
+   step=sign*p.distanceTo(next)
   }
  }
- if(!seg&&rideModel!==5&&edge31.edge<=1.62001)seg=edge31.seg
- if(!seg||inside(next.x,next.z,marketArea)||inside(next.x,next.z,lake)){
-  if(speed>8&&edge31.edge>1.8)fall('Keluar badan jalan')
-  else if(speed>0)notice(seg?'Batas kurir di tepi pasar':'Tepi jalan · putar setang',.85)
-  speed=step=0
- }else if(step&&!freeRide31(p,next,dir,step)){
-  speed=step=0
-  notice('Terhalang · mundur perlahan',.7)
- }else if(step){
-  for(let v of traffic){
-   let r=v.moto?.65:1.14
-   if(!v.dir||v.van.position.distanceToSquared(next)>(v.bus?45:16))continue
-   let gap=next.clone().sub(v.van.position),along=gap.dot(v.dir)
-   if(Math.abs(along)<(v.moto?1.44:v.bus?5.9:2.65)&&Math.abs(gap.x*v.dir.z-gap.z*v.dir.x)<r&&gap.dot(dir)*step<0){
-    if(speed>5)fall('Tabrakan')
-    speed=step=0;break
+ if(step){
+  const limit=truck?!roadAt(next.x,next.z):edge.edge>1.62001
+  const hit=contact35(p,next,dir,oldDir)
+  if(hit){
+   const dot=dir.x*hit.nx+dir.z*hit.nz
+   const slide=next.copy(p).addScaledVector(dir,step)
+   slide.x-=dot*hit.nx*step;slide.z-=dot*hit.nz*step
+   if(!hit.person&&Math.abs(dot)<.48&&hit.force<4&&verge31(slide.x,slide.z).edge<=(truck?-.18:1.62)&&!contact35(p,slide,dir,oldDir)){
+    step=sign*p.distanceTo(slide);speed*=Math.exp(-dt*3.6)
+   }else{
+    speed=step=0;heading=old;dir=oldDir
+    if(!hit.person&&hit.force>5.5&&!truck)fall('Tabrakan')
+    else if(clock>until)notice(hit.person?'Beri jalan pejalan kaki':'Terhalang · mundur perlahan',.8)
    }
+  }else if(limit){
+   speed=step=0
+   if(clock>until)notice('Tepi jalan · putar setang',.85)
   }
-  if(step){
-   if(rideModel!==5&&speed>3.5&&edge31.edge>.04&&verge31(p.x,p.z).edge<=.04){
-    bounce31=Math.min(.082,speed*.007)
-    speed*=.78
-   }
-   p.copy(next)
+  if(step&&(inside(next.x,next.z,marketArea)||inside(next.x,next.z,lake))){
+   speed=step=0
+   if(clock>until)notice('Batas area kurir',.85)
   }
  }
- if(step>0&&lamp===0&&L>12&&L-step<=12){account.streak=0;notice('Menerobos lampu merah · streak putus');damage++}
- odometer+=step;account.fuel=Math.max(0,account.fuel-Math.abs(step)*.004);account.energy=Math.max(0,account.energy-Math.abs(step)*.005)
+ if(step){
+  const [lamp,L]=lightAt(p,dir)
+  if(step>0&&lamp===0&&L>12&&L-step<=12){account.streak=0;notice('Menerobos lampu merah · streak putus');damage++}
+  if(!truck){
+   const arm=sign*.63*bike.scale.z
+   const prev=verge31(p.x+oldDir.x*arm,p.z+oldDir.z*arm).edge
+   const now=verge31(next.x+dir.x*arm,next.z+dir.z*arm).edge
+   const rise=(now-prev)/dt
+   if(prev<=.14&&now>.14&&rise>1.3){
+    speed*=1-clamp((rise-1.3)*.038,0,.29)
+    heave35+=Math.min(.82,.092*rise)
+   }
+  }
+  p.copy(next)
+  odometer+=step;account.fuel=Math.max(0,account.fuel-Math.abs(step)*.004);account.energy=Math.max(0,account.energy-Math.abs(step)*.005)
+ }
  if(!account.fuel)engine=false
- bike.userData.spin(odometer);bike.position.copy(p);bike.rotation.y=heading
- if(!fallen)bike.rotation.z=stand?.17:rideModel===5?turn*.026:turn*Math.min(speed*.036,.41)+wobble8*.067*Math.sin(clock*22)
+ decel35+=(clamp((before-speed)/dt,-5,10)-decel35)*(-Math.expm1(-dt*16))
+ const lean=truck?input*.026:Math.atan2(yaw*velocity,9.81)*.68
+ bank35+=(lean-bank35)*(-Math.expm1(-dt*9))
+ if(!fallen)bike.rotation.z=stand?.17:bank35+wobble8*.041*Math.sin(clock*22)
  ride31(p,dir,dt)
+}
+function drive(dt){
+ timer+=dt
+ const p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
+ // 120 Hz bounds each sweep to 17 cm even on a slow display.
+ const steps=Math.ceil(dt*120)
+ for(let k=0;k<steps;k++)wheelStep35(p,axis,dt/steps)
+ const dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading)),side=new T.Vector3(-dir.z,0,dir.x)
+ const [lamp,L]=lightAt(p,dir),seg=roadAt(p.x,p.z)||verge31(p.x,p.z).seg
+ bike.userData.spin(odometer);bike.position.set(p.x,rideModel===5?0:lift31,p.z);bike.rotation.y=heading
  const dest=target.position
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
  navigation(p,seg,dest)
@@ -4973,7 +5070,7 @@ function drive(dt){
  $('cockpit').innerHTML='<strong>'+Math.round(speed*3.6)+'</strong> km/h · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent=contract?'Serahkan':'Ngobrol'
  target.visible=!ready
- for(let [id,on] of [['gas',gas],['brake',brake],['clutch',clutch],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
+ for(let [id,on] of [['gas',gas],['brake',brake],['clutch',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
 }
 function paintRear(){
  if(!mode||view!==1||fallen)return
@@ -5157,7 +5254,7 @@ for(const flasher of flashes)emission29(flasher)
 for(const m of nightLamps.children)if(m.material.emissive)emission29(m)
 popSignals.forEach((m,i)=>emission29(m,i?'right':'left'))
 function lightState29(){
- for(let i=0;i<2;i++)indicators29[i].value=blink===(i?1:-1)&&clock%1<.5?1:0
+ for(let i=0;i<2;i++)indicators29[i].value=blink===(i?1:-1)&&flash35<.39?1:0
  headPower29.value=lit?1:0
  tailPower29.value=brake?1:lit?.38:0
  for(const m of optics29)m.emissive.setRGB(1,.83,.49).multiplyScalar(lit?(night?1.22:.44):0)
