@@ -1439,6 +1439,25 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
 }
 function point(curve,u){return curve.getPoint(clamp(u,0,1))}
 function tangent(curve,u){return point(curve,u+.001).sub(point(curve,u-.001)).normalize()}
+// Reserve oriented footprints, including mirrors and a small bumper gap.
+// Earlier vehicles have committed this tick, later vehicles retain their last pose.
+function trafficBlocked(v,p,dir){
+ const a=v.halfLength,b=v.halfWidth
+ for(const o of traffic){
+  if(o===v||!o.dir)continue
+  const dx=o.van.position.x-p.x,dz=o.van.position.z-p.z
+  const c=o.halfLength,e=o.halfWidth
+  if(dx*dx+dz*dz>(a+c+1)**2)continue
+  const dot=Math.abs(dir.x*o.dir.x+dir.z*o.dir.z)
+  const cross=Math.abs(dir.x*o.dir.z-dir.z*o.dir.x)
+  if(Math.abs(dx*dir.x+dz*dir.z)>=a+c*dot+e*cross||
+     Math.abs(dx*dir.z-dz*dir.x)>=b+c*cross+e*dot||
+     Math.abs(dx*o.dir.x+dz*o.dir.z)>=c+a*dot+b*cross||
+     Math.abs(dx*o.dir.z-dz*o.dir.x)>=e+a*cross+b*dot)continue
+  return true
+ }
+ return false
+}
 function animateCars(dt){
  clock+=dt
  for(let a of arms){
@@ -1449,7 +1468,11 @@ function animateCars(dt){
  let focus=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z}
  for(let [i,v] of traffic.entries()){
   let {van,curve,len}=v
-  if(v.m==null)v.m=v.offset*len
+  if(v.m==null){
+   v.m=v.offset*len
+   v.halfLength=v.bus?6.05:v.moto?1.1:v.no||v.carry?2.28:2.44
+   v.halfWidth=v.bus?1.52:v.moto?.48:v.no||v.carry?1.01:1.06
+  }
   let dir=tangent(curve,v.m/len),p=point(curve,v.m/len)
   let lane=v.lane??(v.no==='02'?3.43:1.78)
   if(v.no||v.carry||v.freight){
@@ -1483,7 +1506,18 @@ function animateCars(dt){
   }
   if(v.bus){v.pass+=(v.wantPass?1:-1)*dt*.65;v.pass=clamp(v.pass,0,1);lane-=v.pass*2.85}
   p.x+=dir.z*lane;p.z-=dir.x*lane
-  let [lamp,L]=lightAt(p,dir),limit=v.loading?0:lamp===2?Infinity:L-15
+  // Never publish a colliding transform. Retry the same queue position until
+  // clear. A conflicting initial spawn waits outside the simulation.
+  if(trafficBlocked(v,p,dir)){
+   if(!v.dir){van.visible=false;continue}
+   p=van.position;dir=v.dir
+   v.blocked=(v.blocked||0)+dt
+   // Recycle a gridlocked NPC only beyond the active view, never on camera.
+   if(v.blocked>10&&!van.visible&&i!==follow&&Math.hypot(p.x-focus.x,p.z-focus.z)>190){
+    v.dir=null;v.m=(v.m+18)%len;v.blocked=0;continue
+   }
+  }else v.blocked=0
+  let [lamp,L]=lightAt(p,dir),limit=v.blocked?0:v.loading?0:lamp===2?Infinity:L-15
   if(mode){
    let dx=bike.position.x-p.x,dz=bike.position.z-p.z,ahead=dx*dir.x+dz*dir.z
    if(ahead>0&&ahead<15&&Math.abs(dx*dir.z-dz*dir.x)<(v.moto?.68:1.24))limit=Math.min(limit,ahead-(v.moto?2.5:3.7))
@@ -1491,7 +1525,8 @@ function animateCars(dt){
   for(let other of traffic){
    if(other===v||!other.dir||other.dir.dot(dir)<.64)continue
    let dx=other.van.position.x-p.x,dz=other.van.position.z-p.z,forward=dx*dir.x+dz*dir.z
-   if(forward>.02&&forward<18&&Math.abs(dx*dir.z-dz*dir.x)<(v.moto||other.moto?1.14:1.88))limit=Math.min(limit,forward-(v.bus||other.bus?9:v.moto&&other.moto?2.7:5))
+   if(forward>.02&&forward<18&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+other.halfWidth)
+    limit=Math.min(limit,forward-v.halfLength-other.halfLength-.42)
   }
   if(v.bus){
    const clear=!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceTo(p)<34&&o.dir.dot(dir)<-.3)
@@ -3725,7 +3760,7 @@ function beep(hz=428,duration=.17,level=.048,type='sine'){
  let o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz;g.gain.value=level;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+duration);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+duration)
 }
 function horn(){
- for(let v of traffic)if((v.no||v.carry)&&v.van.position.distanceTo(bike.position)<24)v.yieldUntil=clock+3
+ for(let v of traffic)if(v.dir&&(v.no||v.carry)&&v.van.position.distanceTo(bike.position)<24)v.yieldUntil=clock+3
  beep(395,.52,.12,'sawtooth');beep(499,.5,.082,'square')}
 function soundUpdate(){
  music.volume=mode&&sound&&!done?(talking?.024:.15):0
