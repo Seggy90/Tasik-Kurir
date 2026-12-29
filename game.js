@@ -4942,6 +4942,22 @@ function roadAt(x,z){
  return result
 }
 document.head.insertAdjacentHTML('beforeend',`<style>
+body.seated49 :is(#gas,#brake,#wheel,#extra,aside){display:none!important}
+#sit49{background:#14685a;color:white;font-weight:700}
+#warkop49{position:fixed;z-index:8;right:max(10px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;width:min(36vw,340px);max-height:calc(100dvh - 86px - env(safe-area-inset-bottom));overflow:auto;touch-action:pan-y;background:#102b30f5;color:white;padding:13px;border:1px solid #b7eee144;border-radius:16px;box-shadow:0 6px 26px #0005;font:14px/1.32 system-ui}
+#warkop49 strong,#warkop49 small,#warkop49 em{display:block;font:inherit}
+#warkop49 strong{color:#ffdc83;font-size:12px;font-weight:800}
+#warkop49 small{font-size:12px;color:#a3f4d6;margin-top:3px}
+#warkop49 p{margin:9px 0 4px;white-space:pre-line}
+#warkop49 em{font-size:12px;color:#c1dbdf}
+#warkop49 div{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+#warkop49 button{box-shadow:none;background:#245256;color:white;font:bold 12px system-ui;border-radius:9px;padding:8px 3px;min-height:38px;max-width:none;white-space:normal}
+#warkop49 button:disabled{opacity:.5}
+#warkop49 div:nth-of-type(2){grid-template-columns:repeat(3,1fr)}
+#warkop49 div+strong{border-top:1px solid #ffffff30;margin-top:9px;padding-top:7px}
+#warkop49 div:last-child button:first-child{background:#ffcf69;color:#102831}
+@media(orientation:portrait){#warkop49{width:min(94vw,390px);right:50%;transform:translateX(50%);max-height:48dvh}}
+@media(orientation:landscape) and (max-height:480px){#warkop49{font-size:12px;width:min(42vw,320px);padding:9px;max-height:calc(100dvh - 74px - env(safe-area-inset-bottom))}#warkop49 button{min-height:32px;padding:5px 1px}#warkop49 p{margin:5px 0 3px}#warkop49 em{font-size:11px}}
 #mount48{background:#ffd56e;color:#102831;font-weight:800;min-height:42px;white-space:nowrap}
 body.walking48 :is(#actions,#cockpit,#dash,#bar,#panel5,#greet,#assist,#give,#startMotor){display:none!important}
 body.walking48 #extra{left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:7}
@@ -5218,6 +5234,7 @@ onkeydown=e=>{
  if(talking){if(e.code==='Escape')closeTalk();return}
  if(!mode||done)return
  let c=e.code
+ if(seated49){if(c==='Escape'&&!e.repeat)stand49();return}
  if(c==='KeyX'){if(!e.repeat)mount48.onclick();return}
  if(foot48&&!arrows[c]&&!['ArrowUp','KeyW','KeyS'].includes(c))return
  if(arrows[c]){e.preventDefault();if(!e.repeat){pressed.set(c,arrows[c]);direction()}}
@@ -5527,6 +5544,7 @@ function safe48(p){
  return !walkers.some(w=>w.m.visible&&w.m.position.distanceToSquared(p)<.23)
 }
 function setFoot48(on){
+ stand49(true);sit49.hidden=true
  foot48=dad48.visible=on
  document.body.classList.toggle('walking48',on)
  if(on){
@@ -5564,7 +5582,7 @@ function nearBike48(){
  return true
 }
 mount48.onclick=()=>{
- if(!mode||done||talking||fallen||rideModel===5)return
+ if(!mode||seated49||done||talking||fallen||rideModel===5)return
  if(foot48){if(nearBike48())setFoot48(false);return}
  if(speed>.08)return notice('Berhenti dulu')
  for(const side of [-1,1])for(const offset of [0,.46,-.46]){
@@ -5577,7 +5595,159 @@ mount48.onclick=()=>{
  }
  notice('Cari ruang kosong di samping motor')
 }
+// Warkop Stasiun. Keep the world running while seated, including incoming jobs.
+const keeper49=walkers.find(w=>w.idx===4).torso.clone()
+keeper49.position.set(.31,.15,-.045);keeper49.rotation.y=2.74
+// Keep the animated host outside the frozen city matrices on phones.
+const counter49=new T.Group()
+counter49.position.copy(coffee48.position);counter49.rotation.y=coffee48.rotation.y
+scene.add(counter49);counter49.add(keeper49)
+const apron49=obj(keeper49,fillet31(.287,.38,.036),0x14504b,0,1.14,-.149)
+rod(keeper49,[-.112,1.295,-.16],[-.08,1.357,-.083],.015,0x14504b)
+rod(keeper49,[.112,1.295,-.16],[.08,1.357,-.083],.015,0x14504b)
+const visitor49=new T.Group()
+face10(visitor49,0)
+ball(visitor49,0x251e1c,.111,.079,.12,0,1.584,-.032)
+ball(visitor49,0x251e1c,.109,.108,.074,0,1.529,.004)
+batch8(visitor49);visitor49.position.y=.066;visitor49.visible=false;chest48.add(visitor49)
+const hand49=new T.Group(),cup49=new T.Group(),snack49=new T.Group()
+hand49.add(cup49,snack49);chest48.add(hand49);hand49.visible=false
+ball(hand49,skin,.047,.055,.05,0,0,0)
+obj(cup49,new T.CylinderGeometry(.051,.042,.104,24),0xffefbd,.075,.021,0)
+obj(cup49,new T.CylinderGeometry(.047,.047,.004,24),0x411e12,.075,.074,0)
+obj(cup49,new T.TorusGeometry(.027,.007,8,20),0xffefbd,.018,.019,0)
+ball(snack49,0xdb8528,.061,.048,.039,.038,.058,0)
+for(let i=0;i<7;i++)ball(snack49,0xffb549,.022,.018,.024,.038+.046*Math.sin(i),.059+.032*Math.cos(i),-.018)
+const sleeve49=new T.Group();chest48.add(sleeve49);sleeve49.visible=false
+const elbow49=new T.Vector3(-.24,1.104,-.123)
+rod(sleeve49,[-.196,1.323,0],elbow49.toArray(),.073,0x137661)
+ball(sleeve49,0x137661,.071,.073,.077,...elbow49.toArray())
+const fore49=obj(sleeve49,new T.CylinderGeometry(.045,.065,1,14),0x137661,0,0,0)
+const up49=new T.Vector3(0,1,0),vec49=new T.Vector3()
+const sit49=document.createElement('button'),panel49=document.createElement('section')
+sit49.id='sit49';sit49.textContent='Duduk di warung';sit49.hidden=true;$('extra').prepend(sit49)
+panel49.id='warkop49';panel49.hidden=true;document.body.append(panel49)
+function item49(parent,tag,text,fn){
+ const el=document.createElement(tag);el.textContent=text
+ if(fn)el.onclick=fn
+ parent.append(el);return el
+}
+item49(panel49,'strong','WARKOP STASIUN  ·  MANG UJANG')
+const balance49=item49(panel49,'small',''),line49=item49(panel49,'p',''),sub49=item49(panel49,'em','')
+const actions49=item49(panel49,'div','')
+const drinks49=item49(actions49,'button','Ngopi · 5rb',()=>taste49(true))
+const snacks49=item49(actions49,'button','Gorengan · 2rb',()=>taste49(false))
+item49(actions49,'button','Ngobrol',()=>{topics49.hidden=!topics49.hidden})
+
+item49(actions49,'button','Berdiri',()=>stand49())
+const topics49=item49(panel49,'div','')
+topics49.hidden=true
+const subjects49=["Warung","Bala-bala","Kereta"]
+subjects49.forEach((label,i)=>item49(topics49,'button',label,()=>chat49(i)))
+const job49=item49(panel49,'strong',''),answer49=item49(panel49,'div','')
+item49(answer49,'button','Terima',()=>reply49(true))
+item49(answer49,'button','Lewati',()=>reply49(false))
+let seated49=false,bite49=0,order49=null,wait49=0,topic49=0,next49=0
+const seat49=point48(-1.06,1.32),return49=new T.Vector3()
+const chats49=[
+ ['Kumaha, Mang, tos seueur nu mesen?','Alhamdulillah, ti énjing mah tos sababaraha kali nyeduh kopi.','Sudah ramai? • Lumayan, sejak pagi sudah beberapa kali menyeduh kopi.'],
+ ['Éta bala-balana énggal digoréng, Mang?','Muhun, nembé diangkat. Sing ati-ati, masih panas!','Bala-balanya baru digoreng? • Iya, baru diangkat. Hati-hati, masih panas!'],
+ ['Karéta tos sumping, Mang?','Tuh, panumpangna tos mimiti kalaluar. Mugia seueur orderan, nya!','Kereta sudah datang? • Penumpangnya mulai keluar. Semoga banyak pesanan!']
+]
+function message49(su,id){line49.textContent=su;sub49.textContent=id}
+function chat49(i=topic49++%chats49.length){
+ topics49.hidden=true
+ stopVoice()
+ const [q,a,id]=chats49[i]
+ message49('Dadang • '+q+'\nUjang • '+a,id)
+}
+function showBalance49(){
+ balance49.textContent='Rp'+account.money.toLocaleString('id-ID')+'  ·  Stamina '+Math.ceil(account.energy)+'%'
+ drinks49.disabled=snacks49.disabled=bite49>0
+}
+function taste49(coffee){
+ if(!seated49||bite49>0)return
+ topics49.hidden=true;stopVoice()
+ const cost=coffee?5000:2000
+ if(account.money<cost){message49('Artosna teu cekap, Mang.','Saldo kurang. Ngobrol dan menunggu order gratis.');return}
+ account.money-=cost;account.energy=Math.min(100,account.energy+(coffee?20:10));save()
+ bite49=2.35;cup49.visible=coffee;snack49.visible=!coffee;showBalance49()
+ if(coffee)message49('Mangga, kopina. Gulana dipisah, nya.','Silakan kopinya. Gulanya terpisah. • Rp5.000')
+ else message49('Mangga bala-balana, haneut kénéh.','Silakan bala-balanya, masih hangat. • Rp2.000')
+}
+function showJob49(){
+ answer49.hidden=!order49
+ job49.textContent=contract?'Aktif • '+contract.name:order49?order49.name+' · Rp'+order49.pay.toLocaleString('id-ID')+(order49.cod?' · COD Rp'+order49.cod.toLocaleString('id-ID'):''):'Menunggu order masuk…'
+}
+function reply49(yes){
+ if(!seated49||!order49||contract)return
+ const offer=order49;order49=null;wait49=14
+ if(yes){
+  accept(offer)
+  message49('Muhun, Mang. Mugia lancar di jalan.','Order diterima. Berdiri dan naik motor untuk mengantar.')
+  if(sound){clip='13';playLine()}
+ }
+ showJob49()
+}
+function canSit49(){
+ const p=dad48.position
+ return foot48&&!seated49&&p.distanceToSquared(seat49)<3.25&&
+ (p.x-seat49.x)*Math.sin(coffee48.rotation.y)+(p.z-seat49.z)*Math.cos(coffee48.rotation.y)>-.17
+}
+sit49.onclick=()=>{
+ if(!canSit49()||talking||done)return
+ release();seated49=true;opening48=false;return49.copy(dad48.position)
+ dad48.position.copy(seat49);dad48.position.y=-.224;dad48.rotation.y=coffee48.rotation.y-1.59
+ feetShadow48.visible=helmet48.visible=false;visitor49.visible=true
+ for(const {leg,knee,arm} of limbs48){leg.position.y=.826;leg.rotation.x=1.54;knee.rotation.x=-1.54;arm.rotation.x=.66}
+ sit49.hidden=mount48.hidden=true;panel49.hidden=false;document.body.classList.add('seated49')
+ message49(words[1][0],idLines[1][0])
+ if(sound){clip='10';playLine()}
+ topics49.hidden=true;panel49.scrollTop=0;wait49=10;showBalance49();showJob49();rest49(0)
+}
+function stand49(exit=false){
+ if(!seated49)return
+ if(!exit&&!safe48(return49)){
+  const free=[point48(.34,1.67),point48(-1.08,2.03),point48(-1.79,1.95)].find(safe48)
+  if(!free){message49('Antosan sakedap, Mang.','Jalan terhalang. Coba berdiri lagi sebentar.');return}
+  return49.copy(free)
+ }
+ release();stopVoice();seated49=false;bite49=0;order49=null
+ panel49.hidden=true;document.body.classList.remove('seated49')
+ visitor49.visible=hand49.visible=sleeve49.visible=false;feetShadow48.visible=helmet48.visible=true
+ for(const {leg,knee,arm} of limbs48){arm.visible=true;leg.rotation.x=knee.rotation.x=arm.rotation.x=0}
+ chest48.rotation.y=visitor49.rotation.y=0;keeper49.rotation.y=2.74
+ dad48.position.copy(return49);angle48=coffee48.rotation.y
+ if(!exit){opening48=nearBike48()&&!contract;walk48(0)}
+}
+function rest49(dt){
+ if(!contract&&!order49&&(wait49-=dt)<=0){
+  const index=[0,1,2,3,4,6,7][next49++%7], [name,id,pay,cod]=offers[index]
+  order49={name,index,pay,cod,goal:stops[id]};showJob49();beep(782,.27);panel49.scrollTop=panel49.scrollHeight
+ }
+ const f=bite49>0?Math.sin(Math.PI*bite49/2.35):0
+ if(bite49>0){bite49=Math.max(0,bite49-dt);if(!bite49)showBalance49()}
+ chest48.rotation.y=.26;visitor49.rotation.y=.36-.33*f
+ chest48.position.y=.005*Math.sin(clock*2.8)
+ keeper49.rotation.y=2.59+.05*Math.sin(clock*1.85)
+ hand49.visible=sleeve49.visible=bite49>0
+ for(const {arm,s} of limbs48)if(s<0)arm.visible=!bite49
+ if(bite49){
+  hand49.position.set(-.18+.11*f,1.02+.415*f,-.388+.15*f)
+  cup49.rotation.x=-.49*f*f
+  fore49.position.copy(elbow49).lerp(hand49.position,.5)
+  vec49.subVectors(hand49.position,elbow49);fore49.scale.y=vec49.length()
+  fore49.quaternion.setFromUnitVectors(up49,vec49.normalize())
+ }
+ const tall=innerHeight>innerWidth
+ cam.position.copy(point48(1.33,tall?4.04:3.34)).setY(1.59)
+ cam.lookAt(point48(tall?-.34:.26,.79).setY(tall?.35:1.14))
+ target.visible=false
+}
+
 function walk48(dt){
+ if(seated49){rest49(dt);return}
+ sit49.hidden=!canSit49()
  const p=dad48.position,b=bike.position
  const turn=Number(turnL)-Number(turnR),move=Number(gas)-Number(brake||reverseHeld)
  if(move||turn)opening48=false
@@ -5853,7 +6023,7 @@ function wheelStep35(p,axis,dt){
  ride31(p,dir,dt)
 }
 function drive(dt){
- if(foot48){if(!opening48)timer+=dt;walk48(dt);return}
+ if(foot48){if(contract||(!opening48&&!seated49))timer+=dt;walk48(dt);return}
  timer+=dt
  const p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
  // 120 Hz bounds each sweep to 17 cm even on a slow display.
