@@ -1545,6 +1545,7 @@ function angkot20(paint,upper,no,label,id){
     if(i%2===0)ball(car,steel,.011,.011,.011,s*.864,.331+.071*Math.cos(t),z+.071*Math.sin(t))
    }
    obj(car,new T.TorusGeometry(.262,.009,5,32),0x292c2d,.846*s,.331,z).rotation.y=Math.PI/2
+   obj(car,new T.TorusGeometry(.368,.03,8,28,Math.PI),0x1d2022,.842*s,.331,z).rotation.y=Math.PI/2
   }
   side(s,[[-2.01,1.03],[-1.458,1.824],[-.53,1.824],[-.53,1.03]],upper)
   pane(s,[[-1.919,1.095],[-1.43,1.765],[-.629,1.765],[-.629,1.095]])
@@ -1658,6 +1659,9 @@ function angkot20(paint,upper,no,label,id){
   slab(.418,.118,.195,0,1.956,-.952,paint,.034)
   box(.348,.063,.009,0,1.965,-1.053,upper)
  }
+ // Rak atap: dua rel, kaki, dan palang.
+ for(const s of [-1,1]){rod(car,[s*.69,2.02,-.55],[s*.69,2.02,1.72],.019,0x2b3034);for(const z of [-.5,.58,1.66])rod(car,[s*.69,1.88,z],[s*.69,2.02,z],.016,0x2b3034)}
+ for(const z of [-.5,.05,.6,1.15,1.68])rod(car,[-.69,2.02,z],[.69,2.02,z],.012,0x8d9496)
  batch8(panes)
  const windows=panes.children[0];car.add(windows)
  // Keep the tint separate from the white stamped panels. Use the same local
@@ -5267,6 +5271,46 @@ bike.traverse(m=>{
    optics29.add(m.material);emission29(m,'front')
   }
  }
+})
+// Cat mengilap, pantulan jalan, dan debu di bagian bawah kendaraan.
+const gloss=new Map()
+function gloss9(root){root.traverse(o=>{
+ const m=o.material
+ if(!o.isMesh||!m?.isMeshLambertMaterial||m.map||m.transparent||m.emissive.getHex())return
+ if(!gloss.has(m)){
+  const g=new T.MeshPhongMaterial({color:m.color,vertexColors:m.vertexColors,side:m.side,envMap:streetEnv8,combine:T.MixOperation,reflectivity:.2,shininess:70,specular:0x777777})
+  g.onBeforeCompile=p=>{
+   p.vertexShader='varying vec3 obj9;varying float high9;\n'+p.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nobj9=position;high9=(modelMatrix*vec4(transformed,1.)).y;')
+   p.fragmentShader='varying vec3 obj9;varying float high9;\n'+p.fragmentShader.replace('#include <specularmap_fragment>',`
+    float specularStrength=smoothstep(.02,.25,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+    float n9=fract(sin(dot(floor(obj9*38.),vec3(12.99,78.23,37.72)))*43758.5);
+    float dirt9=(1.-smoothstep(.28,.8,high9))*(.6+.4*n9);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.085,.055),dirt9*.5)*(.97+.06*n9);
+    specularStrength*=1.-dirt9*.8;`)
+  }
+  gloss.set(m,g)
+ }
+ o.material=gloss.get(m)
+})}
+for(const v of traffic)gloss9(v.van)
+// Debu dan cipratan untuk cat yang sudah mengilap (material Phong/Physical).
+const dusty=new Set(gloss.values())
+for(const v of traffic)v.van.traverse(o=>{
+ const m=o.material
+ if(!o.isMesh||!(m.isMeshPhysicalMaterial||m.isMeshPhongMaterial)||m.map||m.transparent||m.emissive.getHex()||dusty.has(m))return
+ dusty.add(m)
+ const prev=m.onBeforeCompile,key=m.customProgramCacheKey()
+ m.customProgramCacheKey=()=>key+'|debu9'
+ m.onBeforeCompile=(p,renderer)=>{
+  prev.call(m,p,renderer)
+  p.vertexShader='varying vec3 obj8;varying float high8;\n'+p.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nobj8=position;high8=(modelMatrix*vec4(transformed,1.)).y;')
+  p.fragmentShader='varying vec3 obj8;varying float high8;\n'+p.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float speck=fract(sin(dot(floor(obj8*42.),vec3(12.99,78.23,37.72)))*43758.5);
+   float patch8=.5+.5*sin(obj8.z*7.+sin(obj8.x*9.))*sin(obj8.y*13.+obj8.z*3.);
+   float mud=(1.-smoothstep(.3,.95,high8))*(.35+.4*patch8+.25*speck);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.1,.065),mud*.65)*(.96+.08*speck);`)
+ }
+ m.needsUpdate=true
 })
 for(const arm of arms)for(const lamp of arm.bulbs)emission29(lamp)
 for(const flasher of flashes)emission29(flasher)
