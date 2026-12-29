@@ -1298,7 +1298,15 @@ function trimMotor9(root,id,parked=false){
 }
 function trimCar9(root,id,bus=false,cityVan=false){
  const type=root.userData.model,carry=type==='Carry',truck=type==='L300'
- exhaust31(root,bus,cityVan||carry,truck)
+ if(cityVan||carry){
+  const tail=new T.Group()
+  for(const x of [.497,.607]){
+   rod(tail,[x,.236,1.74],[x,.218,2.144],.052,0xb9c1c5)
+   rod(tail,[x,.218,2.144],[x,.218,2.15],.04,0x141717)
+   obj(tail,new T.TorusGeometry(.047,.006,8,24),0xe5e9e8,x,.218,2.15)
+  }
+  batch8(tail);tail.name='Knalpot ganda';root.add(tail)
+ }else exhaust31(root,bus,false,truck)
  if(cityVan||carry)return // The shared angkot mesh already includes lights, wheels and plates.
  if(truck){
   for(const k of [-1,1]){
@@ -1954,28 +1962,76 @@ function angkot20(paint,upper,no,label,id){
   rod(car,[x-.334,1.204,-1.999],[x+.179,1.237,-1.976],.012,rubber)
   ball(car,rubber,.024,.019,.018,x+.14,1.118,-2.057)
  }
- // Stamped tailgate with inset glass, waist trim, handle and reflector lenses.
- slab(1.631,.45,.178,0,.555,1.932,paint,.05)
- slab(1.635,.327,.178,0,.896,1.934,white,.036)
- slab(1.659,.153,.146,0,.388,1.996,paint,.042)
- screen38(1.48,.704,.073,0,1.426,2.003,-.128)
- for(const k of [-1,1])slab(.079,.802,.11,k*.766,1.431,1.95,upper,.027).rotation.x=-.128
- slab(1.53,.082,.115,0,1.791,1.92,upper,.025)
- slab(1.54,.065,.104,0,1.054,1.994,upper,.023)
- box(1.582,.022,.021,0,1.066,2.066,rubber)
- box(.24,.039,.028,0,.946,2.037,0x262b2d)
- box(.37,.018,.029,0,.984,2.039,steel)
- box(1.537,.028,.019,0,.417,2.071,0x292e32)
- for(let s of [-1,1]){
-  box(.011,.578,.018,s*.605,.766,2.025,0x454448)
-  slab(.152,.344,.061,s*.715,.716,2.038,rubber,.019)
-  for(let [h,c] of [[.823,0xca621b],[.716,0x9f141a],[.61,0xd0cac1]]){
-   slab(.119,.092,.034,s*.715,h,2.072,c,.011)
-   for(let k=-2;k<=2;k++)box(.004,.081,.004,s*.715+k*.021,h,2.091,c)
-  }
-  box(.043,.024,.051,s*.574,1.808,1.962,rubber)
-  box(.161,.047,.017,s*.501,.346,2.074,0x922526)
+ // Profiled liftgate. Cut the aperture through the tail panel and seat the
+ // weather seal and glass on the same sloping frame as the corner pillars.
+ function back40(contour,color,z,depth,r=.008,holes=[]){
+  const points=p=>corners(p,r*3).map(([x,y])=>new T.Vector2(x,y))
+  const q=new T.Shape(points(contour))
+  for(const hole of holes)q.holes.push(new T.Path(points(hole)))
+  const g=new T.ExtrudeGeometry(q,{depth,bevelSize:r,bevelThickness:r,bevelSegments:3})
+  g.translate(0,0,-depth)
+  return obj(car,g,color,0,0,z)
  }
+ const pane40=(margin)=>[[-.708+margin,1.768-margin],[.708-margin,1.768-margin],
+  [.729-margin,1.263+margin*.6],[.396-margin*.5,1.071+margin],
+  [-.396+margin*.5,1.071+margin],[-.729+margin,1.263+margin*.6]]
+ const backTop40=[[-.795,1.82],[.795,1.82],[.808,1.012],[-.808,1.012]]
+ const upper40=back40(backTop40,upper,2.018,.081,.01,[pane40(0)])
+ const seal40=back40(pane40(-.005),rubber,2.043,.038,.007,[pane40(.038)])
+ const wind40=obj(panes,new T.ShapeGeometry(new T.Shape(corners(pane40(.03),.029).map(([x,y])=>new T.Vector2(x,y)))),glass,0,0,2.038)
+ for(const m of [upper40,seal40,wind40]){
+  const pos=m.geometry.attributes.position
+  for(let j=0;j<pos.count;j++){
+   const x=pos.getX(j),y=pos.getY(j)
+   pos.setZ(j,pos.getZ(j)-.126*(y-1.25)-.038*x*x)
+  }
+  m.geometry.computeVertexNormals()
+ }
+ slab(1.635,.394,.18,0,.525,1.93,paint,.063)
+ slab(1.635,.307,.182,0,.871,1.933,white,.046)
+ slab(1.666,.215,.209,0,.384,1.965,paint,.071)
+ slab(1.39,.049,.126,0,.286,1.962,rubber,.02)
+ slab(1.224,.047,.045,0,1.012,2.044,rubber,.018)
+ slab(.546,.179,.035,0,.859,2.034,0x2a2c29,.016)
+ slab(.329,.03,.051,0,.976,2.048,steel,.012)
+ for(const s of [-1,1]){
+  const mirror=poly=>poly.map(([x,y])=>[s*x,y])
+  // Three separate wrap-around prisms with a tapered upper red cap.
+  back40(mirror([[.551,.538],[.806,.538],[.806,1.193],[.721,1.157],[.608,1.024]]),rubber,2.064,.094,.009)
+  back40(mirror([[.57,.556],[.791,.556],[.791,.726],[.586,.726]]),0xb80916,2.089,.037)
+  back40(mirror([[.588,.743],[.793,.743],[.793,.944],[.611,.923]]),0xd5d7d2,2.088,.037)
+  back40(mirror([[.613,.947],[.793,.962],[.792,1.169],[.731,1.137],[.63,1.021]]),0xc30e24,2.083,.041)
+  for(let k=0;k<12;k++){
+   const y=.581+.044*k
+   const x=.577+.086*(y-.58)+.42*Math.max(0,y-1)
+   rod(car,[s*x,y,2.097],[s*.79,y,2.097],.0046,k>=4&&k<=8?0x989fa4:0x790e15)
+  }
+  for(let k=0;k<6;k++)rod(car,[s*(.628+.028*k),.75,2.099],[s*(.628+.028*k),.919,2.099],.004,0xe8e8de)
+  slab(.205,.03,.029,.503*s,1.011,2.067,0x982026,.012)
+  box(.012,.422,.018,.549*s,.754,2.029,0x393d3e)
+  box(.315,.17,.018,.566*s,.195,1.785,0x252929)
+ }
+ // The metal threshold, lock and seams are independent of route decals.
+ slab(1.09,.021,.027,0,.516,2.032,0x353638,.008)
+ slab(.093,.024,.024,.415,.583,2.03,steel,.009)
+ for(const y of [.797,.923])for(const x of [-.233,.233])ball(car,steel,.009,.009,.008,x,y,2.056)
+ // Stamped recess below the number plate and moulded bumper corners.
+ back40([[-.52,.69],[-.416,.571],[.416,.571],[.52,.69],[.48,.702], [.394,.599],[-.394,.599],[-.48,.702]],paint,2.04,.024,.006)
+ for(const s of [-1,1]){
+  back40([[s*.493,.47],[s*.756,.47],[s*.805,.426],[s*.803,.319],[s*.75,.306],[s*.72,.413],[s*.54,.428]],paint,2.078,.105,.009)
+  slab(.194,.068,.026,s*.607,.371,2.069,rubber,.013)
+  slab(.155,.035,.024,s*.607,.371,2.086,0xcf2021,.01)
+  for(const [y,h,c] of [[.644,.166,0x970f1b],[.838,.185,0xd5d7d2],[1.012,.142,0xab1122]]){
+   slab(.028,h,.098,s*.81,y,2.016,c,.012)
+  }
+  slab(.128,.032,.055,s*.469,1.795,1.948,0x333638,.012)
+ }
+ for(let i=-2;i<=2;i++)rod(car,[-.44,.496,1.991+i*.015],[.44,.496,1.991+i*.015],.005,rubber)
+ // Rear wiper follows the glass rake, clear of the destination stencil.
+ rod(car,[-.312,1.103,2.036],[-.312,1.103,2.092],.025,rubber)
+ rod(car,[-.312,1.103,2.092],[.083,1.329,2.057],.012,0x25282b)
+ rod(car,[.083,1.329,2.057],[.083,1.329,2.031],.016,rubber)
+ rod(car,[-.222,1.305,2.03],[.397,1.354,2.023],.011,rubber)
  // Formed roof with shallow pressed ribs and a continuous rain gutter.
  // The crest needs intermediate vertices to support the ribs across the roof.
  const roof37=new T.Shape()
@@ -1991,8 +2047,15 @@ function angkot20(paint,upper,no,label,id){
   rod(car,[x,1.905,-1.29],[x,1.905,1.77],.015,upper)
   rod(car,[x,1.889,-1.39],[x,1.905,-1.29],.015,upper)
  }
- slab(1.522,.068,.194,0,1.916,1.883,0x1d2022,.029)
- for(let s of [-1,1])box(.073,.074,.137,s*.638,1.884,1.849,rubber)
+ // Open bridge spoiler with a curved blade and body-coloured end plates.
+ const wing40=[]
+ for(let j=0;j<=18;j++){
+  const x=(j-9)*.081
+  wing40.push([x,2.087-.094*x*x])
+ }
+ back40([...wing40,...wing40.slice().reverse().map(([x,y])=>[x,y-.055])],upper,2.068,.217,.012)
+ for(const s of [-1,1])back40([[s*.616,1.872],[s*.735,1.821],[s*.743,2.034],[s*.657,2.041]],upper,2.023,.182,.014)
+ slab(.44,.047,.051,0,2.003,2.017,rubber,.015)
  for(let s of [-1,1])box(.037,.023,3.366,s*.816,1.801,.215,upper)
  if(no){
   slab(.418,.118,.195,0,1.956,-.952,paint,.034)
@@ -2039,11 +2102,14 @@ function angkot20(paint,upper,no,label,id){
   for(let j=0;j<lp.count;j++)lp.setZ(j,.009*(1-(lp.getX(j)/.153)**2)*(1-(lp.getY(j)/.0695)**2))
   lens.geometry.computeVertexNormals()
   lens.position.set(s*.553,.695,-2.131);lens.rotation.y=Math.PI;lens.name='Optik Carry';car.add(lens)
-  box(.096,.067,.01,s*.714,.701,2.099,0xfc261e).material=new T.MeshBasicMaterial({color:0xe92b1e})
+  const brake40=box(.174,.094,.013,s*.682,.635,2.096,0xfc261e)
+  brake40.name='Rem Carry';brake40.material=new T.MeshBasicMaterial({color:0xe92b1e})
  }
+ const stop40=box(.406,.024,.007,0,2.05,2.047,0xfc261e)
+ stop40.name='Rem Carry';stop40.material=new T.MeshBasicMaterial({color:0xe92b1e})
  const plate='Z '+(no?'12'+no+' TK':(1506+id)+' TU')
  badge8(car,plate,.398,.105,.487,-2.143,'#eabe40','#1a1c1c')
- badge8(car,plate,.396,.105,.834,2.041,'#eabe40','#1a1c1c')
+ badge8(car,plate,.423,.125,.859,2.059,'#eabe40','#1a1c1c')
  if(no){
   decal(no,.155,.152,.465,.86,2.039,0)
   decal(no,.155,.149,-.619,.89,-2.05,Math.PI)
@@ -2051,7 +2117,7 @@ function angkot20(paint,upper,no,label,id){
   decal('CARRY',.181,.047,.545,.886,-2.05,Math.PI)
   decal(livery33[no][1],1.182,.104,0,1.689,-1.671,Math.PI,'#ebe9db','#23302f').rotation.x=.596
   decal(no,.27,.202,.482,1.54,2.036,0,'#f2edd2').rotation.x=-.128
-  decal(livery33[no][1],1.047,.081,0,1.198,2.073,0,'#edead9').rotation.x=-.128
+  decal(livery33[no][1],.934,.077,0,1.203,2.068,0,'#edead9').rotation.x=-.128
  }else{
   const sign=badge8(car,label,1.151,.138,1.646,-1.704,'#132832','#fff7da')
   sign.rotation.x=.596
@@ -4591,11 +4657,11 @@ for(let v of traffic)if(v.freight||v.carry||v.no){
  v.legs34=[]
  if(!v.freight){
   // Each clone must brake independently of the other vans on its route.
-  v.brake34=v.van.children.filter(m=>m.material?.isMeshBasicMaterial&&!m.material.map&&m.position.z>2&&Math.abs(m.position.y-.701)<.005)
+  v.brake34=v.van.children.filter(m=>m.name==='Rem Carry')
   for(const m of v.brake34)m.material=m.material.clone()
   v.blink34=[]
   for(const side of [-1,1])for(const back of [true,false]){
-   const lens=lamp9(v.van,0xffac19,side*(back?.715:.749),back?.823:.695,back?2.099:-2.132,back?.055:.033,.044)
+   const lens=lamp9(v.van,0xffac19,side*(back?.715:.749),back?.823:.695,back?2.112:-2.132,back?.055:.033,.044)
    lens.userData.side=side;lens.visible=false;v.blink34.push(lens)
   }
  }
@@ -5668,15 +5734,59 @@ function carryAtlas37(){
  map.flipY=false;map.anisotropy=4
  return map
 }
+// Periodic multi-scale value noise generated once, with independent channels
+// for weathering, vertical runoff, metallic flecks and chipped edges.
+function makeNoise40(){
+ const N=256,pixels=new Uint8Array(N*N*4),grid=new Float32Array(N*N)
+ let state=0x34c55
+ for(let i=0;i<grid.length;i++){
+  state=(Math.imul(1664525,state)+1013904223)>>>0
+  grid[i]=state/4294967296
+ }
+ const smooth=t=>t*t*(3-2*t)
+ function field(x,y,n,m){
+  const a=x*n/N,b=y*m/N,i=a|0,j=b|0,u=smooth(a-i),v=smooth(b-j)
+  const k=(i+1)%n,l=(j+1)%m
+  return (1-v)*((1-u)*grid[j*N+i]+u*grid[j*N+k])+v*((1-u)*grid[l*N+i]+u*grid[l*N+k])
+ }
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const i=y*N+x
+  let f=0,g=0
+  for(let j=0;j<5;j++){
+   const w=.52/(2**j)
+   f+=field(x,y,4<<j,4<<j)*w
+   g+=field(x,y,16<<j,1<<j)*w
+  }
+  pixels[i*4]=255*f;pixels[i*4+1]=255*g;pixels[i*4+2]=255*grid[i]
+  pixels[i*4+3]=255*(.65*field(x,y,64,64)+.35*grid[i])
+ }
+ const tex=new T.DataTexture(pixels,N,N,T.RGBAFormat)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+ tex.generateMipmaps=true;tex.needsUpdate=true
+ return tex
+}
+const fractal40=makeNoise40()
 const workWear37=carryAtlas37()
 function carryFinish37(){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.21,envMap:streetEnv8,envMapIntensity:.46})
  mat.customProgramCacheKey=()=>'CarryPBR37'
  mat.onBeforeCompile=s=>{
+  s.uniforms.noise40={value:fractal40}
   s.uniforms.wear37={value:workWear37};s.uniforms.wet37=wetValue
   s.uniforms.avenue39={value:street39};s.uniforms.sky39=skyTint
-  s.vertexShader='attribute float finish37; varying vec4 body37;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbody37=vec4(position,finish37);')
-  s.fragmentShader=reflection39+'uniform vec3 sky39; uniform sampler2D wear37;uniform float wet37; varying vec4 body37;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+  s.vertexShader='varying float phase40; attribute float finish37; varying vec4 body37;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbody37=vec4(position,finish37);')
+  // Paint is baked into the vertex colours. For pooled Carry parts the
+  // otherwise white instance multiplier carries a stable per-vehicle phase.
+  s.vertexShader=s.vertexShader.replace('#include <color_vertex>',`
+   #include <color_vertex>
+   phase40=0.;
+   #ifdef USE_INSTANCING_COLOR
+    phase40=instanceColor.r;
+    vColor.xyz=color.xyz;
+   #endif
+  `)
+  s.fragmentShader=reflection39+'uniform sampler2D noise40; varying float phase40; uniform vec3 sky39; uniform sampler2D wear37;uniform float wet37; varying vec4 body37;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    vec3 p37=body37.xyz;
    float kind37=body37.w;
@@ -5684,7 +5794,12 @@ function carryFinish37(){
    float along37=mix(p37.z,p37.x*1.83,face37);
    if(p37.x>0.&&face37<.5)along37=-along37;
    vec2 uv37=vec2(.5+along37*.234375,p37.y*.46875);
-   vec3 stain37=texture2D(wear37,uv37).rgb;
+   vec2 local40=vec2(along37+.28*p37.x,p37.y+.063*p37.z);
+   vec2 offset40=vec2(phase40,phase40*.37);
+   vec4 cloud40=texture2D(noise40,local40*.83+offset40);
+   vec4 speck40=texture2D(noise40,local40*2.17+offset40);
+   vec2 chip40=uv37+(cloud40.ra-.5)*vec2(.013,.007);
+   vec3 stain37=texture2D(wear37,chip40).rgb;
    float grit37=stain37.b;
    float paint37=1.-step(.5,abs(kind37-1.));
    float alloy37=1.-step(.5,abs(kind37-2.));
@@ -5696,18 +5811,27 @@ function carryFinish37(){
    float oxide37=clamp(stain37.r*1.6,0.,1.)*paint37*side37*near37;
    float nick37=clamp(stain37.g*1.45,0.,1.)*near37*(paint37*side37+scuff37*face37);
    float soot37=(1.-smoothstep(.29,.81,p37.y))*(.06+.38*grit37)*near37;
-   vec3 enamel37=diffuseColor.rgb;
+   float coat40=near37*(paint37+scuff37);
+   float drip40=smoothstep(.53,.76,cloud40.g)*(.24+.76*speck40.a);
+   float spray40=(1.-smoothstep(.32,.85,p37.y))*(.39+cloud40.r);
+   float dust40=clamp(.15*drip40+spray40*(.09+.45*smoothstep(.54,.79,speck40.b)),0.,.67);
+   float flake40=smoothstep(.69,.93,cloud40.b);
+   float edge40=1.-smoothstep(.01,.048,abs(p37.y-.35));
+   oxide37=clamp(oxide37*(.48+.94*cloud40.r)+paint37*side37*near37*edge40*smoothstep(.52,.72,cloud40.a),0.,1.);
+   vec3 enamel37=diffuseColor.rgb*(1.+coat40*((cloud40.r-.5)*.095+(speck40.b-.5)*.062));
+   enamel37=mix(enamel37,vec3(.36,.262,.166),dust40*coat40*(1.-.55*wet37));
    enamel37=mix(enamel37,vec3(.143,.104,.071),soot37*min(1.,paint37+alloy37+rubber37+scuff37));
    enamel37=mix(enamel37,mix(vec3(.54,.484,.397),vec3(.085,.077,.071),scuff37),nick37);
    diffuseColor.rgb=mix(enamel37,mix(vec3(.061,.019,.008),vec3(.39,.135,.034),grit37),oxide37);
    roughnessFactor=.59-.25*hub38-.32*paint37-.29*alloy37+.24*rubber37-.17*scuff37;
+   roughnessFactor+=coat40*(dust40*.27+.11*(speck40.r-.5)-.08*flake40);
    roughnessFactor=clamp(roughnessFactor+.12*(grit37-.5)+.16*soot37+.55*oxide37+.15*nick37-.09*wet37,.16,.97);
   `).replace('#include <metalnessmap_fragment>',`
    #include <metalnessmap_fragment>
    metalnessFactor=(.17*hub38+.15*paint37+.42*alloy37+.12*scuff37)*(1.-oxide37);
   `).replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
-   vec3 grain37=texture2D(wear37,uv37+vec2(.00097656,.00195312)).rgb-stain37;
+   vec3 grain37=texture2D(wear37,chip40+vec2(.00097656,.00195312)).rgb-stain37;
    float curve37=.12*sin((p37.y-.34)*8.)+.055;
    curve37+=side37*(.18*exp(-pow(abs(p37.y-.711)*52.,2.))-.17*exp(-pow(abs(p37.y-.68)*48.,2.)));
    float rim39=length(p37.yz);
@@ -5723,6 +5847,7 @@ function carryFinish37(){
    float clear39=(paint37*(.084+.27*grazing39)+scuff37*.049+alloy37*.26+hub38*.145);
    vec3 reflectedColor39=roadReflection39(reflected39,1.4);
    float intensity39=clear39*(1.-oxide37)*(1.-soot37)*(.72+.28*near37);
+   outgoingLight+=sky39*coat40*flake40*(.025+.14*grazing39)*(1.-oxide37);
    outgoingLight+=reflectedColor39*reflectedColor39*sky39*intensity39;
    #include <opaque_fragment>
   `)
@@ -5770,7 +5895,12 @@ function coat29(root){
  })
 }
 coat29(bike)
-for(const v of traffic)coat29(v.van)
+for(const [index,v] of traffic.entries()){
+ coat29(v.van)
+ if(v.no||v.carry)v.van.traverse(m=>{
+  if(m.material===carryPaint37)m.userData.wear40=((index+1)*.61803398875)%1
+ })
+}
 for(const root of parked29)coat29(root)
 // One pool per exact geometry and compatible opaque finish. Keep the actor
 // hierarchy as the authority for poses, interaction, visibility and paint.
@@ -6030,6 +6160,7 @@ function installInstances27(){
   const i=mesh.count++
   mesh.setMatrixAt(i,m.matrixWorld)
   mesh.setColorAt(i,m.material.color)
+  if(m.userData.wear40!==undefined)mesh.instanceColor.setX(i,m.userData.wear40)
  }
  function collect(m){
   const p=owners.get(m)
