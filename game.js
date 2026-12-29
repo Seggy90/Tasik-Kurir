@@ -2619,7 +2619,7 @@ voice.onended=()=>{$('repeat').textContent='▶ Dengar lagi'}
 $('repeat').onclick=()=>{if(voice.paused)playLine();else{stopVoice();$('repeat').textContent='▶ Dengar lagi'}}
 function closeTalk(){$("portrait").hidden=$("repeat").hidden=false;stopVoice();$('phone').hidden=true;talking=false;last=performance.now();dirty=true}
 $('closeTalk').onclick=closeTalk
-function showTalk(){release();music.volume=sound?.02:0;
+function showTalk(){release();music.volume=sound?.01:0;
  talking=true;release();$('phone').hidden=false
  $('context').textContent=mode?'ANTAR PAKET   /   '+(stage+1)+' DARI 3':'TELEPON   /   MANG DADANG'
 }
@@ -4906,7 +4906,7 @@ function horn(){
  for(let v of traffic)if(v.dir&&(v.no||v.carry)&&v.van.position.distanceTo(bike.position)<24)v.yieldUntil=clock+3
  beep(395,.52,.12,'sawtooth');beep(499,.5,.082,'square')}
 function soundUpdate(){
- const level=mode&&sound&&!done?(talking?.024:.15):0
+ const level=mode&&sound&&!done?(talking?.01:.07):0
  if(music.volume!==level)music.volume=level
  if(!level&&!music.paused)music.pause()
  if(!ac)return
@@ -5215,7 +5215,7 @@ const fallback43=()=>new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOA
 let music=new Audio()
 function playMusic43(){
  if(!sound||document.hidden)return
- music.volume=talking?.024:.15
+ music.volume=talking?.01:.07
  music.play().catch(()=>{})
 }
 function fallbackMusic43(){
