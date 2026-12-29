@@ -1840,27 +1840,6 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
 }
 function point(curve,u){return curve.getPoint(clamp(u,0,1))}
 function tangent(curve,u){return point(curve,u+.001).sub(point(curve,u-.001)).normalize()}
-// Reserve oriented footprints, including mirrors and a small bumper gap.
-// Earlier vehicles have committed this tick, later vehicles retain their last pose.
-function trafficBlocked(v,p,dir){
- const a=v.halfLength,b=v.halfWidth
- for(const o of traffic){
-  if(o===v||!o.dir)continue
-  const dx=o.van.position.x-p.x,dz=o.van.position.z-p.z
-  const c=o.halfLength,e=o.halfWidth
-  if(dx*dx+dz*dz>(a+c+1)**2)continue
-  const dot=Math.abs(dir.x*o.dir.x+dir.z*o.dir.z)
-  const cross=Math.abs(dir.x*o.dir.z-dir.z*o.dir.x)
-  if(Math.abs(dx*dir.x+dz*dir.z)>=a+c*dot+e*cross||
-     Math.abs(dx*dir.z-dz*dir.x)>=b+c*cross+e*dot||
-     Math.abs(dx*o.dir.x+dz*o.dir.z)>=c+a*dot+b*cross||
-     Math.abs(dx*o.dir.z-dz*o.dir.x)>=e+a*cross+b*dot)continue
-  return true
- }
- return false
-}
-// All lateral manoeuvres use distance travelled, never elapsed time alone.
-// A quintic lane transition starts and ends parallel to the kerb.
 function ease34(t){
  t=clamp(t,0,1)
  return t*t*t*(10+t*(6*t-15))
@@ -1869,16 +1848,101 @@ function axis34(v,m){
  const reach=v.bus?4.6:v.moto?1.15:2.6
  return point(v.curve,(m+reach)/v.len).sub(point(v.curve,(m-reach)/v.len)).normalize()
 }
+// Smooth the offset lane itself. Rotating a fixed offset at each polyline
+// vertex otherwise makes an inside wheel reverse or the tail jump sideways.
+const lanes36=new WeakMap()
+function lane36(v,m){
+ let routes=lanes36.get(v.curve)
+ if(!routes)lanes36.set(v.curve,routes=new Map())
+ const key=v.cruiseLane+':'+(v.bus?'bus':v.moto?'bike':'car')
+ let data=routes.get(key)
+ if(!data){
+  const n=Math.ceil(v.len/.85),h=v.len/n,r=v.bus?14:v.moto?6:9
+  const raw=[],nodes=[]
+  for(let i=0;i<=n;i++){
+   const p=point(v.curve,i/n),d=axis34(v,i*h)
+   const road=roadAt(p.x,p.z)
+   const lane=road?Math.min(v.cruiseLane,Math.max(0,road.w*.5-v.halfWidth-.24)):v.cruiseLane
+   p.x+=d.z*lane;p.z-=d.x*lane
+   raw.push(p)
+  }
+  for(let i=0;i<=n;i++){
+   const p=new T.Vector3()
+   let sum=0
+   for(let k=-r;k<=r;k++){
+    const w=(1-(k/(r+1))**2)**3,j=i+k
+    p.addScaledVector(raw[clamp(j,0,n)],w)
+    if(j<0)p.addScaledVector(raw[1],j*w).addScaledVector(raw[0],-j*w)
+    if(j>n)p.addScaledVector(raw[n-1],(n-j)*w).addScaledVector(raw[n],(j-n)*w)
+    sum+=w
+   }
+   nodes.push(p.multiplyScalar(1/sum))
+  }
+  data={nodes,h,n};routes.set(key,data)
+ }
+ const {nodes,h,n}=data,u=clamp(m/h,0,n),i=Math.min(n-1,Math.floor(u)),t=u-i
+ const a=nodes[Math.max(0,i-1)],b=nodes[i],c=nodes[i+1],d=nodes[Math.min(i+2,n)]
+ const p=b.clone().lerp(c,t*t*(3-2*t)),s=t*(1-t)
+ const g=s*(1-t)*(i===0?1:.5),f=s*t*(i===n-1?1:.5)
+ return p.addScaledVector(c,g).addScaledVector(a,-g).addScaledVector(b,f).addScaledVector(d,-f)
+}
 function path34(v,m,pass){
- const axis=axis34(v,m),p=point(v.curve,m/v.len),stop=v.stop34
- let lane=v.cruiseLane
+ const p=lane36(v,m),stop=v.stop34
+ let offset=0
  if(stop){
   const t=(m-stop.start)/stop.run
-  lane+=stop.delta*(t<=1?ease34(t):1-ease34(t-1))
+  offset=stop.delta*(t<=1?ease34(t):1-ease34(t-1))
  }
- if(v.bus)lane-=ease34(pass)*2.85
- p.x+=axis.z*lane;p.z-=axis.x*lane
+ if(v.bus)offset-=ease34(pass)*2.85
+ if(offset){
+  const axis=v.bus?bearing36(v,m):axis34(v,m)
+  p.x+=axis.z*offset;p.z-=axis.x*offset
+ }
  return p
+}
+function bearing36(v,m){
+ return lane36(v,m+.35).sub(lane36(v,m-.35)).normalize()
+}
+// Test both longitudinal and lateral axes of each oriented footprint.
+function overlap36(p,d,a,b,q,h,c,e){
+ const x=q.x-p.x,z=q.z-p.z
+ if(x*x+z*z>(a+c+b+e)**2)return false
+ const dot=Math.abs(d.x*h.x+d.z*h.z),cross=Math.abs(d.x*h.z-d.z*h.x)
+ return Math.abs(x*d.x+z*d.z)<a+c*dot+e*cross&&
+  Math.abs(x*d.z-z*d.x)<b+c*cross+e*dot&&
+  Math.abs(x*h.x+z*h.z)<c+a*dot+b*cross&&
+  Math.abs(x*h.z-z*h.x)<e+a*cross+b*dot
+}
+function player36(v,p,d){
+ return mode&&overlap36(p,d,v.halfLength,v.halfWidth,bike.position,
+  {x:-Math.sin(heading),z:-Math.cos(heading)},rideModel===5?2.3:.99,rideModel===5?.96:.39)
+}
+function trafficBlocked(v,p,d){
+ for(const o of traffic)if(o!==v&&o.dir&&overlap36(p,d,v.halfLength,v.halfWidth,o.van.position,o.dir,o.halfLength,o.halfWidth))return true
+ return false
+}
+// Predict the crossing of the kerb lane, including motorcycles approaching
+// from behind. A stationary queue behind the bumper must not deadlock a merge.
+function gap36(v,delta,exit){
+ const p=v.van.position,d=v.dir
+ function conflict(q,h,length,width,velocity){
+  const x=q.x-p.x,z=q.z-p.z
+  if(x*x+z*z>1600)return false
+  const along=x*d.x+z*d.z,left=x*d.z-z*d.x
+  const dot=h.x*d.x+h.z*d.z,cross=h.x*d.z-h.z*d.x
+  const side=width*Math.abs(dot)+length*Math.abs(cross)+v.halfWidth+.1
+  const clearance=v.halfLength+length*Math.abs(dot)+width*Math.abs(cross)
+  for(let i=0;i<=6;i++){
+   const t=i*.4
+   const rel=along+velocity*dot*t-(exit?1.14*t*t:Math.min(11,v.velocity*t))
+   const lateral=left+velocity*cross*t
+   if(lateral<Math.min(0,delta)-side||lateral>Math.max(0,delta)+side)continue
+   if(rel> -clearance-.08&&rel<clearance+.65)return true
+  }
+  return false
+ }
+ if(mode&&conflict(bike.position,{x:-Math.sin(heading),z:-Math.cos(heading)},rideModel===5?2.3:1,rideModel===5?.96:.42,backing?-speed:speed))return false
+ return !traffic.some(o=>o!==v&&o.dir&&conflict(o.van.position,o.dir,o.halfLength,o.halfWidth,o.velocity||0))
 }
 function plan34(v,i){
  const yieldOnly=clock<v.yieldUntil&&clock<v.nextStop
@@ -1889,7 +1953,9 @@ function plan34(v,i){
  const at=v.m+run,mid=point(v.curve,at/v.len),axis=axis34(v,at)
  const road=roadAt(mid.x,mid.z)
  if(!road||road.w<6)return
- const room=road.w*.5-v.halfWidth-.23-v.cruiseLane
+ const base=lane36(v,at)
+ const lateral=(base.x-mid.x)*axis.z-(base.z-mid.z)*axis.x
+ const room=road.w*.5-v.halfWidth-.25-lateral
  if(room<.22)return
  const delta=yieldOnly?Math.min(.74,room):room
  // Check the length of the pull-in and exit, not just the stop centre.
@@ -1901,7 +1967,16 @@ function plan34(v,i){
  // No boarding on a crossing or at a stop bar. Allow clearance for a
  // pedestrian between the left-hand door and roadside furniture.
  if(arms.some(a=>Math.hypot(a.X-mid.x,a.Z-mid.z)<20))return
- const lane=v.cruiseLane+delta
+ if(!gap36(v,delta,false))return
+ const lane=lateral+delta
+ // Sample the actual swept envelope, including the overhang at each end.
+ for(let j=-run;j<=run;j++){
+  const p=lane36(v,at+j),f=ease34(1-Math.abs(j)/run)*delta
+  for(const k of [-v.halfLength,0,v.halfLength]){
+   const x=p.x+axis.x*k+axis.z*f,z=p.z+axis.z*k-axis.x*f
+   if(verge31(x,z).edge> -v.halfWidth-.04||clearance31(walls31,x,z)<v.halfWidth+.06)return
+  }
+ }
  for(const along of [-2.18,0,2.18]){
   const x=mid.x+axis.z*lane+along*axis.x,z=mid.z-axis.x*lane+along*axis.z
   if(verge31(x,z).edge> -v.halfWidth-.08||clearance31(walls31,x,z)<v.halfWidth+.05)return
@@ -1910,21 +1985,12 @@ function plan34(v,i){
  if(!yieldOnly&&(verge31(x,z).edge<.32||clearance31(walls31,x,z)<.44))return
  v.stop34={start:v.m,at,run,delta,yieldOnly,phase:'enter',duration:yieldOnly?1.2:v.freight?6:3.65}
 }
-function merge34(v){
- const p=v.van.position,d=v.dir
- function conflict(q,length,width,speed){
-  const x=q.x-p.x,z=q.z-p.z,along=x*d.x+z*d.z,right=z*d.x-x*d.z
-  if(right< -width||right>v.stop34.delta+width+v.halfWidth)return false
-  const gap=v.halfLength+length
-  // A vehicle already stopped in the queue leaves its leader room to exit.
-  return along<gap+1&&along>-(gap+.12+Math.min(14,speed*1.65))
- }
- if(mode&&conflict(bike.position,rideModel===5?2.3:1,rideModel===5?.95:.45,speed))return false
- return !traffic.some(o=>o!==v&&o.dir&&o.dir.dot(d)>.3&&conflict(o.van.position,o.halfLength,o.halfWidth,o.velocity||0))
-}
 function service34(v){
  const stop=v.stop34
- if(stop?.phase==='wait'&&clock>=stop.until&&merge34(v))stop.phase='exit'
+ if(stop?.phase==='wait'&&clock>=stop.until){
+  if(!gap36(v,-stop.delta,true))stop.clearSince=null
+  else if(clock-(stop.clearSince??=clock)>=.35)stop.phase='exit'
+ }
  const wait=stop?.phase==='wait'
  v.loading=!!(wait&&!stop.yieldOnly&&clock<stop.until)
  if(v.helper){
@@ -1961,8 +2027,8 @@ function move34(v,i,dt,focus){
   v.velocity=v.bus?7.8:v.moto?8.3:v.carry?7.1:v.private?7:6.5
  }
  if(!v.dir){
-  const p=path34(v,v.m,v.pass),dir=axis34(v,v.m)
-  if(trafficBlocked(v,p,dir)){van.visible=false;return}
+  const p=path34(v,v.m,v.pass),dir=bearing36(v,v.m)
+  if(player36(v,p,dir)||trafficBlocked(v,p,dir)){van.visible=false;return}
   van.position.set(p.x,.02,p.z);v.dir=dir
  }
  const p=van.position,dir=v.dir
@@ -1984,27 +2050,36 @@ function move34(v,i,dt,focus){
  }
  if(v.bus){
   const clear=!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceToSquared(p)<1156&&o.dir.dot(dir)<-.3)
-  if(limit<14&&L>44&&clear&&v.velocity>3){
+  const space=(roadAt(p.x,p.z)?.w||0)>=9&&bearing36(v,v.m).dot(bearing36(v,v.m+24))>.985
+  if(limit<14&&L>44&&clear&&space&&v.velocity>3&&!(clock<v.passingUntil)){
    v.passingUntil=clock+3.4
    if(v.honk<clock&&p.distanceTo(bike.position)<48&&mode){beep(206,.64,.15,'triangle');v.honk=clock+7}
   }
-  v.wantPass=clear&&L>44&&clock<v.passingUntil
+  v.wantPass=clear&&space&&L>44&&clock<v.passingUntil
  }
  const cruise=v.bus?(v.wantPass?10.1:7.8):v.moto?8.3:v.carry?7.1:v.private?7:6.5
  const decel=v.bus?3.1:wet?3.2:4.1
- const safe=Math.sqrt(2*decel*Math.max(0,limit))
+ const safe=Math.sqrt(2*decel*Math.max(0,limit)+(decel*dt)**2)-decel*dt
  // Slow before a bend by limiting lateral acceleration (v² / radius).
- const look=clamp(v.velocity*1.3,4,12),future=axis34(v,Math.min(v.m+look,v.len))
- const bend=Math.acos(clamp(axis34(v,v.m).dot(future),-1,1))
+ const look=clamp(v.velocity*1.3,4,12),future=bearing36(v,Math.min(v.m+look,v.len))
+ const bend=Math.acos(clamp(bearing36(v,v.m).dot(future),-1,1))
  const turnLimit=Math.sqrt((wet?2.2:v.bus?2.35:3.35)*look/Math.max(.001,bend))
- const target=Math.min(cruise*(wet?.78:1),safe,turnLimit,stop?5.4:Infinity)
+ const curveSpeed=stop?Math.sqrt((wet?1.8:2.45)*stop.run**2/(5.78*stop.delta)):Infinity
+ const target=Math.min(cruise*(wet?.78:1),safe,turnLimit,curveSpeed,stop?5.4:Infinity)
  const rate=target<v.velocity?decel:v.bus?1.6:v.moto?3.6:2.35
  const prior=v.velocity
  const velocity=v.velocity+clamp(target-v.velocity,-rate*dt,rate*dt)
  // Route distance and the actual wheel path differ on the outside of
  // bends. Cap physical travel; discard a blocked proposal as a whole.
  const budget=Math.min(Math.max(0,limit),velocity*dt)
- let ds=budget,m=(v.m+ds)%len,pass=v.bus?clamp(v.pass+(v.wantPass?1:-1)*ds/13,0,1):0
+ // Integrate passing by distance. Reversing a passing decision must first
+ // unwind the steering, not reverse lateral velocity in one frame.
+ function passAt(ds){
+  const goal=v.wantPass?1:-1,rate=v.passRate36||0
+  const next=rate+clamp(goal-rate,-ds/4.5,ds/4.5)
+  return clamp(v.pass+(rate+next)*ds/36,0,1)
+ }
+ let ds=budget,m=(v.m+ds)%len,pass=v.bus?passAt(ds):0
  let q=path34(v,m,pass)
  if(ds>0&&m>=v.m){
   for(let j=0;j<5;j++){
@@ -2012,22 +2087,31 @@ function move34(v,i,dt,focus){
    if(dist<=budget*1.002)break
    ds*=budget/dist*.999
    m=v.m+ds
-   if(v.bus)pass=clamp(v.pass+(v.wantPass?1:-1)*ds/13,0,1)
+   if(v.bus)pass=passAt(ds)
    q=path34(v,m,pass)
   }
  }
- const heading=ds>1e-6&&m>=v.m?new T.Vector3(q.x-p.x,0,q.z-p.z).normalize():m<v.m?axis34(v,m):dir
- const underPlayer=mode&&Math.abs((bike.position.x-q.x)*heading.z-(bike.position.z-q.z)*heading.x)<v.halfWidth+(rideModel===5?.94:.37)
-  &&Math.abs((bike.position.x-q.x)*heading.x+(bike.position.z-q.z)*heading.z)<v.halfLength+(rideModel===5?2.3:.96)
-  &&q.distanceToSquared(bike.position)<p.distanceToSquared(bike.position)
- if(ds>0&&(underPlayer||trafficBlocked(v,q,heading))){
+ const heading=ds>1e-8&&m>=v.m?new T.Vector3(q.x-p.x,0,q.z-p.z).normalize():m<v.m?bearing36(v,m):dir
+ const underPlayer=player36(v,q,heading)&&(m<v.m||!player36(v,p,dir)||q.distanceToSquared(bike.position)<p.distanceToSquared(bike.position))
+ let blocked=ds>0&&(underPlayer||trafficBlocked(v,q,heading))
+ if(!blocked&&ds>0&&m>=v.m){
+  const mid=p.clone().lerp(q,.5),axis=dir.clone().add(heading).normalize()
+  blocked=trafficBlocked(v,mid,axis)||(!player36(v,p,dir)&&player36(v,mid,axis))
+ }
+ if(blocked){
   v.velocity=0;v.blocked=(v.blocked||0)+dt
   if(v.blocked>10&&!van.visible&&i!==follow&&Math.hypot(p.x-focus.x,p.z-focus.z)>190){
    v.dir=null;v.m=(v.m+18)%len;v.blocked=0;v.stop34=null
   }
  }else{
   v.velocity=budget<velocity*dt&&ds===budget?0:velocity;v.blocked=0
-  if(ds>0){v.m=m;v.dir=heading;v.pass=pass;p.set(q.x,.02,q.z)}
+  if(ds>0){
+   if(v.bus){
+    const rate=v.passRate36||0
+    v.passRate36=pass===0||pass===1?0:rate+clamp((v.wantPass?1:-1)-rate,-ds/4.5,ds/4.5)
+   }
+   v.m=m;v.dir=heading;v.pass=pass;p.set(q.x,.02,q.z)
+  }
   if(stop?.phase==='enter'&&Math.abs(v.m-stop.at)<.0001){
    v.velocity=0;stop.phase='wait';stop.until=clock+stop.duration
    service34(v)
@@ -2042,16 +2126,21 @@ function move34(v,i,dt,focus){
  }
 }
 
-function animateCars(dt){
+function trafficStep36(dt,focus){
  clock+=dt
  for(let a of arms){
   let phase=(clock+a.i*4+(Math.abs(a.dx)>.72?12:0))%24
   a.state=a.permanent?2:phase<9?2:phase<11?1:0
   a.bulbs.forEach((b,i)=>b.material.color.setHex(i===a.state?[0xff2011,0xffbe11,0x21ff70][i]:0x202c32))
  }
- let focus=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z}
+ for(let i=0;i<traffic.length;i++)move34(traffic[i],i,dt,focus)
+}
+function animateCars(dt){
+ const focus=mode?bike.position:follow>=0?traffic[follow].van.position:{x,z}
+ // Recheck clearance at least every 1/30 s, even after a slow frame.
+ const steps=Math.max(1,Math.ceil(dt*30))
+ for(let j=0;j<steps;j++)trafficStep36(dt/steps,focus)
  for(let [i,v] of traffic.entries()){
-  move34(v,i,dt,focus)
   if(!v.dir)continue
   const {van,dir}=v,p=van.position
   van.rotation.y=Math.atan2(-dir.x,-dir.z)
