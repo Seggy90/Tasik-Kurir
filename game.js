@@ -298,7 +298,7 @@ function lighting(xx,zz){
 let chunks=[];let material=new T.MeshStandardMaterial({roughness:.85,vertexColors:true,side:T.DoubleSide}),bins=new Map()
 roadMaterial=material
 material.onBeforeCompile=shader=>{
- Object.assign(shader.uniforms,{tar29:{value:asphalt29},stone29:{value:concrete29},wall29:{value:plaster29},tile29:{value:clay29},tarField:{value:tar26},stoneField:{value:stone26},wallField:{value:stucco26},roofField:{value:roof26},wet:wetValue,evening:afterDark,mirrorPass,mirrorTex:{value:waterRT.texture},mirrorMatrix:waterMat})
+ Object.assign(shader.uniforms,{tar29:{value:asphalt29},stone29:{value:concrete29},wall29:{value:plaster29},tile29:{value:clay29},tarField:{value:tar26},stoneField:{value:stone26},wallField:{value:stucco26},roofField:{value:roof26},wet:wetValue,evening:afterDark,mirrorPass,mirrorTex:reflection41,mirrorMatrix:waterMat})
  shader.fragmentShader='uniform sampler2D tar29,stone29,wall29,tile29,tarField,stoneField,wallField,roofField;uniform float wet,evening,mirrorPass;uniform sampler2D mirrorTex;uniform mat4 mirrorMatrix;\n'+shader.fragmentShader
  shader.vertexShader='varying vec3 vCity;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCity=position;')
  shader.fragmentShader="float randomTile(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat stone(vec2 p){\n vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);\n return mix(mix(randomTile(i),randomTile(i+vec2(1.,0.)),f.x),mix(randomTile(i+vec2(0.,1.)),randomTile(i+1.),f.x),f.y);\n}\n"+'varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -4437,7 +4437,7 @@ function inside(x,z,poly){
 
 const weather=['Pagi','Siang','Hujan','Maghrib','Malam']
 let period=0,wet=false,night=false,lit=true,filmFrame=0,view=0,blink=0
-const wetValue={value:0},afterDark={value:0},mirrorPass={value:0},waterRT=new T.WebGLRenderTarget(320,180),waterMat={value:new T.Matrix4()},waterCam=new T.PerspectiveCamera(),backCam=new T.PerspectiveCamera(70,2.7,.12,155)
+const wetValue={value:0},afterDark={value:0},mirrorPass={value:0},waterRT=new T.WebGLRenderTarget(320,180),reflection41={value:waterRT.texture},waterMat={value:new T.Matrix4()},waterCam=new T.PerspectiveCamera(),backCam=new T.PerspectiveCamera(70,2.7,.12,155)
 const flakes=new Float32Array(900*6)
 for(let j=0;j<flakes.length;j+=6){
  let x=Math.random()*38-19,y=Math.random()*15,z=Math.random()*38-19
@@ -4577,7 +4577,10 @@ function atmosphere(dt){
   waterRT.userDataReady=true;waterCam.copy(cam);waterCam.position.y*=-1
   let dir=cam.getWorldDirection(new T.Vector3);dir.y*=-1;waterCam.lookAt(dir.add(waterCam.position));waterCam.updateMatrixWorld()
   waterMat.value.multiplyMatrices(waterCam.projectionMatrix,waterCam.matrixWorldInverse)
-  mirrorPass.value=1;rain.visible=false;r.setRenderTarget(waterRT);r.render(scene,waterCam);r.setRenderTarget(null);rain.visible=true;mirrorPass.value=0
+  // Unbind the sampler while the same reflection texture is attached for writing.
+  reflection41.value=null;mirrorPass.value=1;rain.visible=false
+  r.setRenderTarget(waterRT);r.render(scene,waterCam);r.setRenderTarget(null)
+  reflection41.value=waterRT.texture;rain.visible=true;mirrorPass.value=0
  }
  filmFrame++
 }
@@ -6032,9 +6035,179 @@ const present29=(()=>{
   [1.073,1.025,.953,.015,1.055,1.085,1.08],
   [1.095,1.14,1.18,.044,1.012,1.04,1.55]
  ]
- const grade=pass({beauty:{value:frame.texture},glow:{value:pong.texture},
+ // Integrate scattered light only up to this frame's opaque surface.
+ // Sun visibility uses the existing packed directional shadow map.
+ frame.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
+ const air=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ const depths={depth41:{value:frame.depthTexture},inv41:{value:new T.Matrix4()},origin41:{value:cam.position}}
+ const rayCode=`
+  uniform sampler2D depth41;
+  uniform mat4 inv41;
+  uniform vec3 origin41;
+  vec3 path41(vec2 uv){
+   vec4 p=inv41*vec4(uv*2.-1.,texture2D(depth41,uv).x*2.-1.,1.);
+   return p.xyz/max(p.w,.000001);
+  }`
+ const solar=pass({...depths,shade:{value:null},lightVP:{value:sunLight.shadow.matrix},
+  sunDir:{value:new T.Vector3()},radiance:{value:new T.Vector3()}},rayCode+`
+  uniform sampler2D shade;
+  uniform mat4 lightVP;
+  uniform vec3 sunDir,radiance;
+  void main(){
+   vec3 path=path41(v);
+   float distance41=min(length(path),68.);
+   vec3 dir=normalize(path);
+   float facing=max(dot(dir,sunDir),0.);
+   vec3 start=(lightVP*vec4(origin41,1.)).xyz;
+   vec3 delta=(lightVP*vec4(dir,0.)).xyz;
+   float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+   float sum=0.;
+   for(int i=0;i<16;i++){
+    float f=(float(i)+jitter)/16.;
+    float t=f*f*distance41;
+    vec3 coord=start+delta*t;
+    vec4 enc=texture2D(shade,coord.xy);
+    float z=dot(enc,vec4(1./16777216.,1./65536.,1./256.,1.)*(255./256.));
+    float edge=max(abs(coord.x-.5),abs(coord.y-.5));
+    float visibility=mix(step(coord.z-.00014,z),.54,smoothstep(.43,.5,edge));
+    sum+=visibility*2.*f*exp(-.045*t);
+   }
+   vec3 energy=radiance*(.66+1.7*pow(facing,5.))*sum*distance41/16.;
+   gl_FragColor=vec4(energy,1.);
+  }`)
+ // Each source occupies a single instanced box. Clip the ray against its
+ // bounds before sampling the soft cone, including cameras inside a beam.
+ const clouds=new T.Scene(),capacity=256
+ const geometry=new T.InstancedBufferGeometry().copy(new T.BoxGeometry(2,2,2))
+ const fields=['source41','axis41','tint41'].map(key=>{
+  const a=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute(key,a);return a
+ })
+ const cone=new T.ShaderMaterial({uniforms:{...depths,pixel:{value:new T.Vector2()}},
+  depthWrite:false,depthTest:false,transparent:true,blending:T.AdditiveBlending,side:T.BackSide,
+  vertexShader:`
+   attribute vec4 source41,axis41,tint41;
+   varying vec3 center,extent,axis,tint;
+   varying float range41,radius;
+   void main(){
+    axis=axis41.xyz;range41=axis41.w;radius=source41.w;tint=tint41.rgb;
+    center=source41.xyz+axis*(.5*range41);
+    extent=abs(axis)*(.5*range41)+sqrt(max(vec3(0.),1.-axis*axis))*radius+.01;
+    gl_Position=projectionMatrix*viewMatrix*vec4(center+extent*position,1.);
+   }`,
+  fragmentShader:rayCode+`
+   varying vec3 center,extent,axis,tint;
+   varying float range41,radius;
+   uniform vec2 pixel;
+   void main(){
+    vec3 ray=path41(gl_FragCoord.xy*pixel);
+    vec3 dir=normalize(ray);
+    vec3 off=origin41-center;
+    vec3 inv=1./mix(dir,vec3(.00001),lessThan(abs(dir),vec3(.00001)));
+    vec3 a=(-extent-off)*inv,b=(extent-off)*inv;
+    vec3 lo=min(a,b),hi=max(a,b);
+    float begin=max(0.,max(lo.x,max(lo.y,lo.z)));
+    float end=min(length(ray),min(hi.x,min(hi.y,hi.z)));
+    if(end<=begin)discard;
+    float stride=(end-begin)/8.;
+    float fog41=0.;
+    for(int i=0;i<8;i++){
+     vec3 p=off+dir*(begin+(float(i)+.5)*stride);
+     float along=dot(p,axis);
+     float u=along/range41+.5;
+     vec3 radial=p-axis*along;
+     float width=.095+radius*clamp(u,0.,1.);
+     float r2=dot(radial,radial)/(width*width);
+     float falloff=smoothstep(-.01,.035,u)*(1.-smoothstep(.36,1.,u));
+     fog41+=falloff*exp(-3.6*r2)/(.29+max(u,0.)*2.);
+    }
+    gl_FragColor=vec4(tint*(fog41*stride)*(1.+.6*max(0.,-dot(dir,axis))),1.);
+   }`})
+ const volumes=new T.Mesh(geometry,cone);volumes.frustumCulled=false;clouds.add(volumes)
+ const fixtures=[]
+ for(const b of nightLamps.children)if(b.material?.emissive)fixtures.push([b.position,6,3.85,.124])
+ for(const [list,len,width,strength] of [[posts9,3.8,2,.107],[mosque9,5,2.3,.091],[homes9,2.7,1.35,.102]]){
+  for(let j=0;j<list.length;j+=3)fixtures.push([new T.Vector3().fromArray(list,j),len,width,strength])
+ }
+ const point=new T.Vector3(),direction41=new T.Vector3(),bounds=new T.Sphere(),frustum=new T.Frustum(),vp=new T.Matrix4()
+ const yellow=[1,.72,.37],white=[1,.89,.68],red=[1,.074,.025],green=[.12,1,.39]
+ function scatter41(dw,dh){
+  air.setSize(dw,dh)
+  const first=mode&&view===1&&!fallen
+  const strength=(mode||follow>=0?1:1-T.MathUtils.smoothstep(d,40,160))
+  const world=depths.inv41.value.copy(cam.matrixWorld).setPosition(0,0,0)
+  world.multiply(cam.projectionMatrixInverse)
+  const u=solar.uniforms
+  u.shade.value=sunLight.shadow.map?.texture||null
+  u.sunDir.value.subVectors(sunLight.position,sunLight.target.position).normalize()
+  u.radiance.value.set(...[[1,.81,.56],[1,.96,.85],[.64,.78,1],[1,.53,.21],[.43,.63,1]][period])
+   .multiplyScalar(u.shade.value?strength*[.008,.003,.004,.011,.0019][period]:0)
+  quad.material=solar;r.setRenderTarget(air);r.render(screen,eye)
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  let n=0
+  function emit(p,axis,len,radius,c,power){
+   if(!power||n>=capacity)return
+   bounds.center.copy(p).addScaledVector(axis,len*.5);bounds.radius=Math.hypot(len*.5,radius)
+   if(!frustum.intersectsSphere(bounds))return
+   const intensity=power*strength*(wet?1.28:1)*(1-T.MathUtils.smoothstep(p.distanceToSquared(cam.position),32*32,63*63))
+   if(intensity<=0)return
+   fields[0].setXYZW(n,p.x,p.y,p.z,radius)
+   fields[1].setXYZW(n,axis.x,axis.y,axis.z,len)
+   fields[2].setXYZW(n,c[0]*intensity,c[1]*intensity,c[2]*intensity,1);n++
+  }
+  function lamp(root,x,y,z,dy,dz,len,width,c,power){
+   point.set(x,y,z).applyMatrix4(root.matrixWorld)
+   direction41.set(0,dy,dz).transformDirection(root.matrixWorld)
+   emit(point,direction41,len,width,c,power)
+  }
+  if(mode&&rideModel===5){
+   for(const side of [-1,1]){
+    if(beam.intensity)lamp(pickup,.58*side,.75,-2.22,-.11,-1,14,4.2,white,night||wet?.058:.009)
+    lamp(pickup,.698*side,.555,2.19,-.1,1,1.3,.62,red,tailPower29.value*.17)
+   }
+  }else if(mode){
+   if(beam.intensity)lamp(bike,0,.78,-.92,-.111,-1,15,5,white,night||wet?.077:.012)
+   if(!first)lamp(bike,0,.734,.903,-.11,1,1.28,.65,red,tailPower29.value*.18)
+   for(const m of flashes)if(m.visible){
+    lamp(m,0,0,0,0,1,.87,.45,yellow,.17)
+    lamp(bike,m.position.x,.73,-.86,0,-1,.87,.45,yellow,.17)
+   }
+  }
+  if(strength>0){
+   for(const a of arms){
+    const m=a.bulbs[a.state]
+    if(m)lamp(m,0,0,.07,-.13,1,1.65,.84,[red,yellow,green][a.state],night||wet?.133:.036)
+   }
+   for(const v of traffic){
+    const root=v.van
+    if(!v.dir||!root.visible||root.position.distanceToSquared(cam.position)>4000)continue
+    const carry=v.no||v.carry
+    const front=v.bus?5.73:v.moto?.89:carry?2.14:2.22
+    const rear=v.bus?5.77:v.moto?.88:carry?2.12:v.freight?2.2:2.17
+    if(v.blink34)for(const m of v.blink34)if(m.visible)lamp(m,0,0,0,0,Math.sign(m.position.z),1.1,.47,yellow,.19)
+    const hot=v.brake34?.[0]?.material.color.getHex()===0xff3422
+    for(let side=v.moto?0:-1;side<=1;side+=2){
+     const x=side*(v.bus?.88:carry?.59:.58)
+     if(night||wet)lamp(root,x,v.bus?.93:carry?.71:v.moto?.71:.75,-front,-.107,-1,v.bus?14:10,3.04,white,v.moto?.064:.042)
+     if(night||wet||hot)lamp(root,side*(v.bus?.94:carry?.683:.698),v.bus?1.95:carry?.635:v.moto?.739:v.freight?.555:.965,rear,-.08,1,1.3,.66,red,hot?.19:.063)
+    }
+   }
+   if(nightLamps.visible){
+    direction41.set(0,-1,0)
+    for(const [p,len,width,power] of fixtures)if(p.distanceToSquared(cam.position)<3969)emit(p,direction41,len,width,yellow,power)
+   }
+  }
+  geometry.instanceCount=n
+  if(n){
+   for(const a of fields)a.needsUpdate=true
+   cone.uniforms.pixel.value.set(1/dw,1/dh)
+   r.autoClear=false;r.render(clouds,cam);r.autoClear=true
+  }
+  grade.uniforms.mirror41.value=first?Math.min(146,innerWidth*.237)/innerWidth:0
+ }
+ const grade=pass({air41:{value:air.texture},mirror41:{value:0},beauty:{value:frame.texture},glow:{value:pong.texture},
   gain:{value:new T.Vector3()},look:{value:new T.Vector4()}},`
-  uniform sampler2D beauty,glow;
+  uniform sampler2D beauty,glow,air41; uniform float mirror41;
   uniform vec3 gain;
   uniform vec4 look;
   void main(){
@@ -6046,6 +6219,11 @@ const present29=(()=>{
    c+=look.x*(1.-l)*vec3(.54,.88,1.);
    vec3 halo=texture2D(glow,v).rgb*look.w;
    c+=.28*max(look.w-1.,0.)*sqrt(max(vec3(0.),c))*(1.-l);
+   float x41=min(v.x,1.-v.x);
+   if(!(mirror41>0.&&x41>.179&&x41<.181+mirror41&&v.y>.509&&v.y<.511+mirror41*float(textureSize(beauty,0).x)/float(textureSize(beauty,0).y)/2.7)){
+    vec3 scatter=texture2D(air41,v).rgb;
+    c+=(1.-c)*(.54*scatter/(.54+scatter));
+   }
    c+=halo*(1.-clamp(c,0.,1.)*.85);
    gl_FragColor=vec4(clamp(c,0.,1.),1.);
   }`)
@@ -6057,6 +6235,7 @@ const present29=(()=>{
    frame.setSize(w,h);ping.setSize(dw,dh);pong.setSize(dw,dh)
   }
   r.setRenderTarget(frame);r.render(scene,cam);paintRear()
+  scatter41(dw,dh)
   quad.material=blur
   const u=blur.uniforms,spread=Math.max(.9,Math.min(w,h)/470)*(night?1.58:1.)
   u.source.value=frame.texture;u.axis.value.set(spread/dw,0);u.extract.value=true
