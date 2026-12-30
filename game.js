@@ -5305,8 +5305,46 @@ function beep(hz=428,duration=.17,level=.048,type='sine'){
 function horn(){
  for(let v of traffic)if(v.dir&&(v.no||v.carry)&&v.van.position.distanceTo(bike.position)<24)v.yieldUntil=clock+3
  beep(395,.52,.12,'sawtooth');beep(499,.5,.082,'square')}
+// Short environmental cues, with a single output bus for mute and pause.
+let townBus56,nextBird56=0,nextTrain56=3,nextCup56=1,nextDrum56=0
+function town56(){
+ const now=ac.currentTime
+ if(!townBus56){townBus56=ac.createGain();townBus56.connect(ac.destination)}
+ const live=sound&&mode&&!talking&&!done&&!document.hidden
+ townBus56.gain.setTargetAtTime(live?1:0,now,.03)
+ if(!live)return
+ function cue(start,end,level,len,delay=0,type='sine'){
+  const t=now+delay,o=ac.createOscillator(),g=ac.createGain()
+  o.type=type;o.frequency.setValueAtTime(start,t);o.frequency.exponentialRampToValueAtTime(end,t+len)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+Math.min(.05,len*.1))
+  g.gain.exponentialRampToValueAtTime(.00001,t+len)
+  o.connect(g).connect(townBus56);o.start(t);o.stop(t+len+.01)
+ }
+ const p=foot48?dad48.position:bike.position
+ if(now>=nextCup56){
+  nextCup56=now+4+Math.random()*6
+  const near=1-p.distanceTo(coffee48.position)/14
+  if(near>0)for(const delay of [0,.14]){cue(1680,1650,.018*near,.21,delay);cue(2970,2960,.008*near,.14,delay)}
+ }
+ if(now>=nextTrain56){
+  nextTrain56=now+5
+  const near=1-p.distanceTo(coffee48.position)/165
+  if(near>0){nextTrain56=now+37;for(const f of [301,374,451])cue(f,f*.964,.012*near,1.9,0,'triangle')}
+ }
+ if(now>=nextBird56){
+  nextBird56=now+3+Math.random()*5
+  const level=(1-rain55)*.009/(1+speed*.15)
+  if(period===0)for(let i=0;i<3;i++)cue(1850+i*110,3200-i*480,level,.17,.23*i)
+  if(period===4)for(let i=0;i<5;i++)cue(3870,4130,level*.44,.06,.09*i)
+ }
+ if(period===3&&now>=nextDrum56){
+  const near=1-Math.hypot(p.x-stops[1][0],p.z-stops[1][1])/210
+  if(near>0){nextDrum56=now+65;for(const delay of [0,.62,1.45])cue(144,65,.095*near,.84,delay,'triangle')}
+ }
+}
 function soundUpdate(){
  if(!ac)return
+ town56()
  rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+(manual35?speed*15/Math.max(gear,1):speed*3.4+throttle35*31)+(gas?18:0),ac.currentTime,.075)
  volume.gain.setTargetAtTime(sound&&mode&&!talking&&engine&&!done?(gas?.078:.032):0,ac.currentTime,.055)
  noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(rain55*.046+(1-rain55)*speed*.00085):0,ac.currentTime,.09)
@@ -5761,11 +5799,86 @@ const pipe=rod(bike,[.195,.29,.502],[.195,.397,.92],.072,0x959da8)
 const fairing=ball(bike,0x273644,.178,.221,.042,0,1.128,-.643)
 const logBook=document.createElement('button');logBook.textContent='Garasi';logBook.onclick=workshop
 $('panel5').append(logBook)
+const colors56=[0x788ca6,0x9b2924,0x23597b,0x087862,0xddd4ae,0xe47425,0x692b72]
+const alloys56=[0x252529,0xc39c52,0xd7d7d7,0xc67149]
+const parts56=[
+ ['Cat',['Abu','Merah','Biru','Hijau','Krem','Jingga Galunggung','Ungu Geulis'],5,12000],
+ ['Velg',['Hitam','Emas','Perak','Tembaga'],3,9000],
+ ['Knalpot',['Standar','Sport'],2,0]
+]
+const garage56=account.garage56??={}
+if(!Array.isArray(garage56.owned))garage56.owned=[]
+function loadBike56(){
+ const values=garage56[rideModel]
+ ;[modPaint,modRim,exhaust]=parts56.map(([,names,free],i)=>{
+  const n=values?.[i]
+  return Number.isInteger(n)&&names[n]&&(n<free||garage56.owned.includes(i+'-'+n))?n:0
+ })
+}
+if(Number.isInteger(garage56.active)&&machines[garage56.active]&&garage56.active!==5)rideModel=garage56.active
+loadBike56()
+function fit56(){
+ garage56.active=rideModel
+ garage56[rideModel]=[modPaint,modRim,exhaust]
+ dress();save()
+}
 function workshop(){
- if(speed>.2)return notice('Berhenti untuk modifikasi')
- const buttons=machines.map((n,i)=>[(rideModel===i?'✓ ':'')+n,()=>{rideModel=i;dress();workshop()}])
- buttons.push(['Warna bodi',()=>{modPaint=(modPaint+1)%5;dress();workshop()}],['Velg',()=>{modRim=(modRim+1)%3;dress();workshop()}],['Knalpot',()=>{exhaust=1-exhaust;dress();workshop()}],['Sensitivitas belok • '+settings8[sensitivity8],changeSteering8],['Kembali berkendara',closeTalk])
- dialog('GARASI • '+machines[rideModel],'Varian prototipe dengan perbedaan ukuran dan akselerasi. Basis skutik sama. Modifikasi bodi, velg dan knalpot untuk motor.',buttons)
+ if(speed>.2||gas||fallen)return notice('Berhenti dan tegakkan motor dulu')
+ const a=account
+ card54('GARASI   /   '+machines[rideModel],money54(a.money)+'\nMesin '+a.tune+'/3 · BBM '+Math.ceil(a.fuel)+'%\n'+(foot48?'Naik motor dulu untuk mengganti kendaraan atau suku cadang.':'Setelan tiap motor disimpan di browser ini.'),[
+ ['Rumah Mang Dadang',()=>home56()],
+ ['Pilih kendaraan',vehicles56],['Bengkel',()=>shop56()],
+ ['Belok · '+settings8[sensitivity8],changeSteering8],['Tutup',closeTalk]])
+}
+function home56(msg='Wilujeng sumping, Mang!'){
+ const a=account,n=a.jobs
+ const medal=n>=25?'Andalan Tasik':n>=10?'Kurir tangguh':n>=1?'Kiriman pertama':'Kurir baru'
+ const goal=[1,10,25].find(k=>k>n)
+ card54('RUMAH MANG DADANG',msg+'\n'+medal+' · ★ '+a.stars.toFixed(1)+'\n'+n+' order selesai'+(goal?' · '+(goal-n)+' lagi untuk lencana baru':'')+'\nStamina '+Math.ceil(a.energy)+'% · '+money54(a.money),[
+ ['Istirahat gratis',()=>{
+  if(contract)return home56('Selesaikan order HP dulu, Mang.')
+  a.energy=100;save();home56('Geus seger deui! Stamina penuh.')
+ }],['Riwayat order',history54],['Garasi',workshop],['Tutup',closeTalk]])
+ const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 86"><rect width="240" height="86" rx="10" fill="'+(night?'#264057':'#87c5ca')+'"/><circle cx="201" cy="20" r="11" fill="#ffe6a7"/><path fill="#367568" d="M0 51L45 12 110 58 170 25 240 61V86H0Z"/><path fill="#ffe7b3" d="M32 75V34L83 9 135 37V26H209V75Z"/><path fill="#bc5037" stroke="#793732" stroke-width="4" d="M19 39L83 7 145 39H19ZM119 25H207L219 40H145Z"/><path fill="#3c3430" d="M45 48h25v17H45zM81 46h20v29H81zM136 44h64v31h-64z"/><path stroke="#ffc45e" stroke-width="2" d="M57 48v17M45 56h25M147 48h42"/><path stroke="#ceb58b" stroke-width="6" d="M15 77h211"/><g fill="#182630" stroke="#ddd"><circle cx="152" cy="68" r="6"/><circle cx="185" cy="68" r="6"/></g><path stroke="#eee" fill="#'+colors56[modPaint].toString(16).padStart(6,'0')+'" d="M147 63l11-11 5 13h7l3-7h19l-13 11h-22l-2-6Z"/></svg>'
+ const style=$('cast').children[0].style
+ style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(art)+'")'
+ style.backgroundSize='100% 72px';style.backgroundPosition='center 8px';style.backgroundRepeat='no-repeat';style.paddingTop='87px'
+}
+function vehicles56(){
+ if(foot48)return workshop()
+ card54('PILIH KENDARAAN','Setelan motor akan ikut berganti. L300 hanya untuk sesi ini.',[
+ ...machines.map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Garasi',workshop]])
+}
+function shop56(msg='Pilih komponen untuk melihat harga.'){
+ if(foot48)return workshop()
+ const buttons=[]
+ if(rideModel!==5)parts56.forEach(([part,names],i)=>buttons.push([part+' · '+names[[modPaint,modRim,exhaust][i]],()=>options56(i)]))
+ if(account.tune<3)buttons.push(['Akselerasi +1 · Rp20.000',()=>pay56('Akselerasi',20000,()=>account.tune++)])
+ card54('BENGKEL   /   '+machines[rideModel],money54(account.money)+' · Mesin '+account.tune+'/3\n'+(rideModel===5?'L300 hanya bisa upgrade mesin. ':'')+msg,[...buttons,['Garasi',workshop],['Tutup',closeTalk]])
+}
+function pay56(name,cost,apply){
+ if(account.money<cost)return shop56('Saldo kurang '+money54(cost-account.money)+'.')
+ let paid=false
+ card54('KONFIRMASI',name+' · '+money54(cost)+'\nSisa saldo '+money54(account.money-cost),[
+ ['Beli dan pasang',()=>{
+  if(paid||account.money<cost)return
+  paid=true;account.money-=cost;apply();save();shop56(name+' terpasang.')
+ }],['Batal',()=>shop56()]])
+}
+function options56(i){
+ const [part,names,free,cost]=parts56[i]
+ card54(part.toUpperCase(),money54(account.money)+'\nSekali beli untuk semua motor.',[
+ ...names.map((name,j)=>{
+  const key=i+'-'+j,owned=j<free||garage56.owned.includes(key)
+  function install(){
+   const values=[modPaint,modRim,exhaust];values[i]=j
+   ;[modPaint,modRim,exhaust]=values;fit56()
+  }
+  return [([modPaint,modRim,exhaust][i]===j?'✓ ':'')+name+(owned?'':' · '+money54(cost)),()=>{
+   if(owned){install();shop56(name+' terpasang.')}
+   else pay56(name,cost,()=>{garage56.owned.push(key);install()})
+  }]
+ }),['Bengkel',()=>shop56()]])
 }
 function dress(){
  let truck=rideModel===5
@@ -5773,8 +5886,8 @@ function dress(){
  beam.visible=true;beam.target.visible=true
  bike.scale.set([1,1.04,.91,1.17,.92,1][rideModel],1,[1,1.05,1.08,1.14,1.02,1][rideModel])
  pipe.visible=!truck&&!!exhaust;fairing.visible=[1,3].includes(rideModel)
- for(let m of paintParts)m.material.color.setHex([0x788ca6,0x9b2924,0x23597b,0x087862,0xddd4ae][modPaint]).convertLinearToSRGB()
- for(let m of rims)m.material.color.setHex([0x252529,0xc39c52,0xd7d7d7][modRim]).convertLinearToSRGB()
+ for(let m of paintParts)m.material.color.setHex(colors56[modPaint]).convertLinearToSRGB()
+ for(let m of rims)m.material.color.setHex(alloys56[modRim]).convertLinearToSRGB()
 }
 for(const [id,v] of traffic.entries()){
  if(v.moto)trimMotor9(v.van,id)
