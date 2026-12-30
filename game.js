@@ -741,7 +741,7 @@ function jump(){
  }
  let i=$('sel').selectedIndex;follow=i>=5&&i<10?(i-5)*3:-1;$('tools').hidden=follow>=0;if(i===2||$('sel').value==='hz7'){
  const station=i===2
- ;[x,z,d,yaw,pitch]=station?[347,-398,25,-.61,.15]:[-84,349,24,-.16,.127]
+ ;[x,z,d,yaw,pitch]=station?[345.9,-398.4,24,-.83,.134]:[-84,349,24,-.16,.127]
  dirty=true;$('title').textContent=station?'Stasiun Tasikmalaya':'Jl. HZ Mustofa'
  $('info').textContent=station?'Pelataran · Jalan Stasion':'Dari Cihideung ke arah utara'
  return
@@ -3067,17 +3067,8 @@ function frontage(x,z,angle){
   trims.push([x+c*u+s*v,h,z-s*u+c*v,angle,width,height,depth,color])
  }
 }
-// Covered drop-off, station columns and railings parallel to the station footprint.
+// Station perimeter
 {
- const add=frontage(347.5,-399.7,-.878)
- for(let u=-12;u<=24;u+=3){
-  add(u,1.92,3,.23,3.88,.23,0xece4cb)
-  add(u,.49,3,.37,.98,.37,0x585a58)
-  add(u,3.72,1.54,.13,.2,3.48,0x424952)
- }
- add(6,3.9,1.55,37,.18,3.65,0x607079)
- add(6,3.81,3.35,37,.32,.14,0xf8ebd5)
- add(6,3.66,3.36,37,.09,.16,0xe3803d)
  const fence=frontage(340,-378,-.836)
  for(let u=-12;u<1;u+=.22)fence(u,.69,0,.035,1.26,.04,0x284c3f)
  for(let y of [.28,1.14])fence(-5.5,y,0,13,.062,.082,0x264439)
@@ -3126,23 +3117,97 @@ for(let [x,z,angle,len] of [[340,-378,-.836,22],[-103,358.9,-.312,26],[-113,355.
   add(u*len,7.92-(.68+.14*k)*(1-4*u*u),k*.36,len/40+.03,.04,.035,0x20242a)
  }
 }
-// Stasion: white entrance portico, stepped roof, iron perimeter and shaded vendors.
+// Station frontage in local metres. The existing footprint, approach and kiosk stay fixed.
+const station70=new T.Group()
+station70.position.set(347.5,0,-399.7)
+station70.rotation.y=-.878
+scene.add(station70)
 {
- const hall=frontage(347.5,-399.7,-.878)
- hall(0,3.37,1.36,14,6.58,2.4,0xf1f1e8)
- hall(0,2,2.62,7.2,3.9,.18,0x222b32)
- for(let i=-3;i<=3;i++)hall(i,1.88,2.8,.08,3.75,.12,0x69402b)
- for(let u of [-5.9,-3.8,3.8,5.9]){
-  hall(u,2.23,4.7,.44,4.46,.44,0xece9db)
-  hall(u,.46,4.7,.53,.92,.53,0x534e46)
+ const ivory=0xf2eee4,grey=0x999891,frame=0x36404a,glass=0x243342,roof=0x465661
+ const block=(x,y,z,w,h,d,c)=>obj(station70,new T.BoxGeometry(w,h,d),c,x,y,z)
+ // Recessed wings with a covered walkway and transoms.
+ for(const [start,count] of [[-13.5,2],[7.5,6]]){
+  const span=count*3,mid=start+span/2
+  block(mid,2.26,-1.94,span,4.52,5,ivory)
+  block(mid,.33,.61,span,.66,.16,grey)
+  block(mid,4.33,1.48,span+.12,.14,4.28,roof).rotation.x=.11
+  block(mid,4.08,3.61,span,.21,.1,ivory)
+  for(let i=0;i<=count;i++){
+   const u=start+3*i
+   block(u,2.02,3.23,.18,4.04,.18,ivory)
+   block(u,.42,3.23,.28,.84,.28,grey)
+   rod(station70,[u,3.23,3.23],[u,4.1,2.16],.043,frame)
+   if(i===count)continue
+   block(u+1.5,2.26,.61,1.96,2.76,.16,frame)
+   for(let j of [-1,1]){
+    block(u+1.5+j*.46,2,.72,.86,2.05,.09,glass)
+    block(u+1.5+j*.46,3.34,.72,.86,.45,.09,0x607684)
+   }
+   block(u+1.5,.85,.73,2.17,.12,.37,ivory)
+  }
  }
- hall(0,4.36,3.9,13.9,.22,3.8,0x5b6768)
- hall(0,5.32,3,13.4,1.8,1.4,0xe4e0d7)
- for(let i=0;i<14;i++)hall(0,6.26+i*.092,1.5,15-i*.57,.105,6.1-i*.32,0xa4b1b1)
- for(let i=0;i<3;i++){
-  hall(0,7.65+i*.48,1,4.6-i*.56,.42,2.1,0x45565b)
-  hall(0,7.88+i*.48,1,5.3-i*.56,.095,2.6,0x233039)
+ // Paired entrance bays, tiled threshold and deep cantilever.
+ block(0,.09,2.99,14.7,.18,4.5,0xc8c7bf)
+ block(0,3.29,.61,15,6.52,1.04,ivory)
+ for(const side of [-1,1]){
+  const u=side*3.48
+  block(u,2,1.2,5.87,3.68,.1,0x11191f)
+  block(u,.2,3.7,2.48,.028,2.9,frame)
+  block(u,.105,5.45,2.48,.1,.68,grey).rotation.x=.22
+  for(let j of [-1,1]){
+   block(u+j*2.21,1.84,1.39,1.28,3.28,.1,glass)
+   for(let k of [1.5,2.9])block(u+j*k,1.93,1.49,.075,3.54,.12,frame)
+   block(u+j*1.65,1.42,1.55,.04,.76,.06,0xd5c897)
+  }
+  block(u,3.52,1.49,5.7,.14,.1,frame)
  }
+ for(let u of [-6.91,0,6.91]){
+  block(u,2.09,3.04,1.06,3.95,3.8,ivory)
+  block(u,1,4.96,1.085,1.65,.07,0xd1cec5)
+  block(u,3.88,4.94,1.21,.22,.18,ivory)
+ }
+ block(0,4.11,3.28,15.42,.28,4.97,ivory)
+ block(0,4.27,5.73,15.6,.085,.19,roof)
+ block(0,5.38,1.89,14.91,2.24,1.91,ivory)
+ for(let i=-6;i<=6;i++){
+  for(let j of [-1,1])for(let k of [-1,1])
+   block(i*1.1+j*.209,5.45+k*.246,2.86,.34,.35,.06,0x50575b)
+ }
+ block(0,6.46,.14,17.97,.17,7.8,roof).rotation.x=.043
+ block(0,6.23,4.03,17.99,.13,.12,frame)
+ for(let j=0;j<3;j++){
+  const w=4.68-j*.72,h=6.85+j*.61
+  block(0,h,-.95,w,.64,w*.76,0x536b77)
+  for(let k=-3;k<4;k++)block(k*w/8,h,-.94+w*.38,.058,.54,.06,frame)
+  block(0,h+.31,-.95,w+.94,.125,w*.76+.81,frame)
+ }
+ for(let i of [-1,1]){
+  const u=i*6.02
+  obj(station70,new T.CylinderGeometry(.35,.24,.61,10),0x696864,u,.49,4.42)
+  for(let j=-2;j<=2;j++){
+   const leaf=obj(station70,new T.SphereGeometry(1,8,5),j%2?0x47652b:0x66813a,u+j*.146,1.06,4.42+.1*Math.cos(j*3))
+   leaf.scale.set(.113,.46,.14);leaf.rotation.z=-j*.49
+  }
+  for(let x of [2.4,4.6]){
+   const p=i*x
+   obj(station70,new T.CylinderGeometry(.045,.185,.68,10),0xe55d15,p,.35,6.4)
+   obj(station70,new T.CylinderGeometry(.087,.115,.129,10),ivory,p,.44,6.4)
+   block(p,.035,6.4,.43,.07,.43,frame)
+  }
+ }
+ batch8(station70)
+ station70.children[0].receiveShadow=true
+ const canvas=document.createElement('canvas')
+ canvas.width=1536;canvas.height=192
+ const ctx=canvas.getContext('2d')
+ ctx.font='bold italic 178px Arial, sans-serif'
+ ctx.fillStyle='#263b79';ctx.fillText('KAI',8,161,322)
+ ctx.fillStyle='#f57627';ctx.beginPath();ctx.moveTo(64,155);ctx.lineTo(221,35);ctx.lineTo(197,107);ctx.fill()
+ ctx.font='bold 161px Arial, sans-serif'
+ ctx.lineWidth=10;ctx.strokeStyle='#414754';ctx.strokeText('Tasikmalaya',356,151,1168)
+ ctx.fillStyle='#fffdf7';ctx.fillText('Tasikmalaya',356,151,1168)
+ const sign=new T.Mesh(new T.PlaneGeometry(12.83,1.604),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),alphaTest:.42}))
+ sign.position.set(0,5.26,3.94);station70.add(sign)
  const f=frontage(340,-378,-.836)
  f(-5.5,.14,0,13,.28,.34,0xcacbc1)
  for(let j=-12;j<=1;j+=.44)f(j,1.34,0,.078,.085,.078,0xc9a456)
@@ -8998,6 +9063,50 @@ function marketAction65(p){
 const food63={name:'Pedestrian Cihideung',street:'Parkir di HZ · jalan ke payung geulis',apron:new T.Vector3(-87.66,0,369.64),entry:new T.Vector3(-87.66,0,369.64),k:3}
 await stage45(92,'Menyiapkan pencahayaan…')
 installInstances27()
+// Reuse packed RG slopes on meshes without artist UVs. Use part-local coordinates
+// so rotating wheels and instanced pedestrians keep the grain attached.
+function normals70(){
+ const seen=new Set()
+ scene.traverse(o=>{
+  if(!o.isMesh||!o.geometry.attributes.normal)return
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){
+   if(seen.has(m)||m===roadMaterial||m.transparent||m.normalMap||m.bumpMap||
+      !(m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial))continue
+   seen.add(m)
+   const prior=m.onBeforeCompile,tag=m.customProgramCacheKey()
+   if(tag.startsWith('emit29:')||tag==='pane29'||tag==='window11')continue
+   const fine=m.envMap||m.metalness>.25
+   m.customProgramCacheKey=()=>tag+'|surface70'+(fine?'fine':'base')
+   m.onBeforeCompile=function(s,renderer){
+    prior.call(this,s,renderer)
+    if(s.uniforms.reliefField||s.fragmentShader.includes('slope29'))return
+    const coat=!!s.uniforms.surface29
+    s.vertexShader='varying vec3 point70;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     point70=position;
+     #ifdef USE_INSTANCING
+      point70*=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+     #endif
+    `)
+    if(!coat)s.uniforms.detail70={value:fine?plaster29:concrete29}
+    s.fragmentShader='varying vec3 point70;\n'+(coat?'':'uniform sampler2D detail70;\n')+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     vec3 face70=abs(cross(dFdx(point70),dFdy(point70)));
+     vec2 plane70=face70.y>max(face70.x,face70.z)?point70.xz:(face70.x>face70.z?point70.zy:point70.xy);
+     vec2 coord70=${coat?'st29*'+(tag.startsWith('rubber29')?'3.2':'1.6'):'plane70*'+(fine?'1.25':'.58')};
+     vec2 slope70=(${coat?'finish29':'texture2D(detail70,coord70)'}.rg*2.-1.)*(1.-2.*mod(floor(coord70),2.));
+     vec3 u70=cross(dFdy(-vViewPosition),normal),v70=cross(normal,dFdx(-vViewPosition));
+     vec3 t70=u70*dFdx(coord70.x)+v70*dFdy(coord70.x);
+     vec3 b70=u70*dFdx(coord70.y)+v70*dFdy(coord70.y);
+     float gain70=${fine?'.32':'.86'}*(1.-smoothstep(4.,${mobile45?'19.':'36.'},length(vViewPosition)));
+     normal=normalize(normal+(t70*slope70.x+b70*slope70.y)*gain70*inversesqrt(max(1e-16,max(dot(t70,t70),dot(b70,b70)))));
+    `)
+   }
+   m.needsUpdate=true
+  }
+ })
+}
+normals70()
 // Landing shortcuts use the same mission and safe mounting checks as the map.
 function quickStart53(hash){
  if(hash!=='#antar'&&hash!=='#warung')return
