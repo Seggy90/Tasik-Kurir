@@ -6015,6 +6015,7 @@ const saved48=new Map()
 let foot48=false,opening48=false,angle48=0,gait48=0,oldView48=0,oldLight48=false
 function point48(x,z){return new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),coffee48.rotation.y).add(coffee48.position)}
 function safe48(p){
+ if(doorHit60(p.x,p.z))return false
  if(occupied39(p.x,p.z,1,0,.25,.25)||clearance31(walls31,p.x,p.z)<.26||inside(p.x,p.z,lake)||inside(p.x,p.z,marketArea))return false
  const dx=p.x-bike.position.x,dz=p.z-bike.position.z
  if(Math.abs(dx*Math.cos(heading)-dz*Math.sin(heading))<.56&&Math.abs(dx*Math.sin(heading)+dz*Math.cos(heading))<1.16)return false
@@ -6252,6 +6253,7 @@ function mountLot58(){
  scene.add(root)
  root.updateMatrixWorld(true)
  root.traverse(node=>{node.matrixAutoUpdate=false})
+ for(const {hinge} of door60.leaves)hinge.matrixAutoUpdate=true
  for(const [l,r,t,b] of yard57.blocks){
   const corners=[[l,t],[l,b],[r,b],[r,t]].map(([x,z])=>point58(x,z))
   register39(corners.map(p=>[p.x,p.z]))
@@ -6417,16 +6419,93 @@ function chatPose59(){
  dad48.visible=false
 }
 
+// Twin leaves hinged inside the existing 1.93 m opening. Both faces have handles.
+const door60={leaves:[],progress:0,target:0,blocked:false,cos:1,sin:0}
+function buildDoor60(root){
+ const jamb=new T.Group()
+ root.add(jamb);jamb.position.set(-6,0,0)
+ const oak=0x8f512c,dark=0x492717,light=0xb27845,brass=0xd8aa53
+ function timber(parent,x,y,z,w,h,d,c){
+  return obj(parent,fillet31(w,h,d),c,x,y,z)
+ }
+ timber(jamb,0,2.405,0,1.94,.33,.126,dark)
+ for(const face of [-1,1]){
+  timber(jamb,0,2.25,.09*face,2.19,.096,.22,oak)
+  timber(jamb,0,2.56,.09*face,2.2,.084,.22,oak)
+  for(let n=-5;n<=5;n++)timber(jamb,n*.16,2.407,.079*face,.124,.121,.033,light).rotation.z=Math.PI/4
+ }
+ for(const s of [-1,1]){
+  const hinge=new T.Group()
+  root.add(hinge);hinge.position.set(-6+s*.94,0,.018)
+  door60.leaves.push({s,hinge})
+  timber(hinge,-s*.468,1.105,0,.93,2.18,.063,oak)
+  for(const f of [-1,1]){
+   const trim=(a,h,w,b,d,c)=>timber(hinge,-s*a,h,f*(.031+d/2),w,b,d,c)
+   for(const a of [.063,.868])trim(a,1.1,.118,2.17,.031,dark)
+   for(const h of [.09,.795,1.975,2.125])trim(.465,h,.72,.095,.03,dark)
+   for(const [h,b] of [[.443,.512],[1.385,.975]]){
+    trim(.465,h,.63,b,.024,light)
+    trim(.465,h,.571,b-.07,.037,oak)
+    for(let j=0;j<4;j++)trim(.255+.14*j,h,.009,b-.09,.04,dark)
+   }
+   trim(.843,1.025,.074,.246,.041,brass)
+   rod(hinge,[-s*.84,1.073,f*.064],[-s*.84,1.073,f*.127],.021,brass)
+   rod(hinge,[-s*.84,1.073,f*.126],[-s*.68,1.073,f*.126],.017,brass)
+   ball(hinge,dark,.014,.023,.01,-s*.843,.973,f*.075)
+  }
+  for(const h of [.24,1.1,1.94])rod(hinge,[0,h-.065,0],[0,h+.065,0],.025,brass)
+  batch8(hinge);hinge.children[0].receiveShadow=true
+ }
+ batch8(jamb)
+}
+function doorHit60(X,Z,pad=.27,cos=door60.cos,sin=door60.sin){
+ if(Math.abs(X-base58.x)>10||Math.abs(Z-base58.z)>10)return false
+ const x=lx58(X,Z)+6,z=lz58(X,Z)-.018
+ if(Math.abs(x)>1.5||z< -1.5||z>.57)return false
+ for(const side of [-1,1]){
+  const a=.94-side*x,t=clamp(a*cos-z*sin,0,.936)
+  if((a-t*cos)**2+(z+t*sin)**2<(pad+.068)**2)return true
+ }
+ return false
+}
+function toggle60(){
+ release();door60.target=1-door60.target;door60.blocked=false
+}
+function swing60(dt,p){
+ const d=door60
+ if(d.progress===d.target)return
+ // Sweep in short steps, so a low frame rate can't trap the player.
+ let left=Math.min(.1,dt)/.63
+ while(left>0&&d.progress!==d.target){
+  const f=d.progress+clamp(d.target-d.progress,-Math.min(left,.02),Math.min(left,.02))
+  const angle=f*f*(3-2*f)*Math.PI/2,cos=Math.cos(angle),sin=Math.sin(angle)
+  if(p&&doorHit60(p.x,p.z,.255,cos,sin)){d.blocked=true;return}
+  d.progress=f;d.cos=cos;d.sin=sin;d.blocked=false
+  for(const {s,hinge} of d.leaves)hinge.rotation.y=-s*angle
+  left-=.02
+ }
+}
+
 function room58(p){
  const x=lx58(p.x,p.z),z=lz58(p.x,p.z)
  const k=clamp(Math.round(x/6)+1,0,2)
- const near=z< -1.36&&Math.abs(x-(k-1)*6)<1.91&&(k!==2||p.distanceToSquared(shopSpot59)<5.76)
+ if(Math.abs(x+6)<1.28&&z>=-1.65&&z<=1.65){
+  action57=toggle60
+  use57.hidden=false;mount48.hidden=true
+  use57.textContent=door60.target?'Tutup pintu':'Buka pintu'
+  $('cap').textContent='RUMAH MANG DADANG'
+  $('title').textContent=door60.blocked?'Beri ruang untuk pintu':door60.progress===1?'Pintu terbuka':'Pintu depan'
+  $('info').textContent=door60.blocked?'Menjauh sedikit dari daun pintu':mobile45?'Ketuk tombol kuning':'F · '+use57.textContent
+  target.visible=false
+  return
+ }
+ const near=z< (k?-1.36:-1.65)&&Math.abs(x-(k-1)*6)<1.91&&(k!==2||p.distanceToSquared(shopSpot59)<5.76)
  action57=near?[()=>home56(),vehicles56,chatStart59][k]:null
  use57.hidden=!near;use57.textContent=['Istirahat','Pilih kendaraan','Ngobrol · Mang Asep'][k]
  mount48.hidden=near||!nearBike48()
  $('cap').textContent='MANG DADANG  ·  '+(z<0?places57[k]:'PEKARANGAN')
  $('title').textContent=near?use57.textContent:'Rumah · Garasi · Bengkel'
- $('info').textContent=near?(mobile45?'Ketuk tombol kuning':'Tekan F untuk berinteraksi'):z<0?'Dekati '+['tempat tidur','motor','Mang Asep'][k]:'Masuk lewat pintu terbuka'
+ $('info').textContent=near?(mobile45?'Ketuk tombol kuning':'Tekan F untuk berinteraksi'):z<0?'Dekati '+['tempat tidur','motor','Mang Asep'][k]:'Dekati pintu rumah atau masuk ke garasi'
  target.visible=false
 }
 let yard57=null,action57=null
@@ -6620,6 +6699,7 @@ function build57(){
   for(const m of g.children)if(m.material?.vertexColors)m.receiveShadow=true
  }
  blocks.push([7.12,7.52,-2.57,-2.17])
+ buildDoor60(world)
  batch8(shell);batch8(details)
  for(const g of [shell,details])g.children[0].receiveShadow=true
  return {world,blocks,walls,displays,sets59}
@@ -6634,6 +6714,7 @@ function paint57(){
  })
 }
 function walk48(dt){
+ swing60(dt,dad48.position)
  if(sleep59){sleepPose59(dt);return}
  if(chat59){chatPose59();return}
  if(seated49){rest49(dt);return}
@@ -6681,7 +6762,7 @@ function walk48(dt){
   let reach=3.42
   for(let t=.48;t<=reach;t+=.18){
    const x=p.x-dx*t,z=p.z-dz*t
-   if(occupied39(x,z,1,0,.1,.1)||clearance31(walls31,x,z)<.16){reach=Math.max(.36,t-.21);break}
+   if(doorHit60(x,z,.116)||occupied39(x,z,1,0,.1,.1)||clearance31(walls31,x,z)<.16){reach=Math.max(.36,t-.21);break}
   }
   if(reach<1.05&&onLot58(p.x,p.z)){
    dad48.visible=false;cam.position.set(p.x,p.y+1.58,p.z)
@@ -6938,7 +7019,7 @@ function wheelStep35(p,axis,dt){
  ride31(p,dir,dt)
 }
 function drive(dt){
- if(!foot48)incoming54(dt)
+ if(!foot48){incoming54(dt);swing60(dt,null)}
  if(foot48){if(contract||(!opening48&&!seated49))timer+=dt;walk48(dt);return}
  timer+=dt
  const p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
@@ -7010,6 +7091,8 @@ $('greet').onclick=()=>{
 jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){
+ door60.target=0
+ for(let n=0;n<7;n++)swing60(.1,null)
  if(sleep59)endSleep59()
  if(chat59)endChat59()
  gps58=false;gate57.textContent='GPS Rumah';action57=null;use57.hidden=true
