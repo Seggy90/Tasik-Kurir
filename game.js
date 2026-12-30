@@ -4832,7 +4832,7 @@ function atmosphere(dt){
  })
  scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);tint55(scene.fog.color,fog55)
  if(mode||follow>=0||d<230){scene.fog.near=mode?14:d*.58;scene.fog.far=(mode?0:d)+weighted55([197,440,128,246,157])}
- rain.visible=rain55>.025
+ rain.visible=rain55>.025&&!(mode&&foot48&&onLot58(dad48.position.x,dad48.position.z)&&lz58(dad48.position.x,dad48.position.z)<0)
  rain.material.opacity=.43*rain55
  if(rain.visible){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
  particles31()
@@ -4869,7 +4869,7 @@ function atmosphere(dt){
   // Unbind the sampler while the same reflection texture is attached for writing.
   reflection41.value=null;mirrorPass.value=1;rain.visible=false
   r.setRenderTarget(waterRT);r.render(scene,waterCam);r.setRenderTarget(null)
-  reflection41.value=waterRT.texture;rain.visible=rain55>.025;mirrorPass.value=0
+  reflection41.value=waterRT.texture;rain.visible=rain55>.025&&!(mode&&foot48&&onLot58(dad48.position.x,dad48.position.z)&&lz58(dad48.position.x,dad48.position.z)<0);mirrorPass.value=0
  }
  filmFrame++
 }
@@ -5198,8 +5198,8 @@ body.seated49 :is(#gas,#brake,#wheel,#extra,aside){display:none!important}
 @media(orientation:portrait){#warkop49{width:min(94vw,390px);right:50%;transform:translateX(50%);max-height:48dvh}}
 @media(orientation:landscape) and (max-height:480px){#warkop49{font-size:12px;width:min(42vw,320px);padding:9px;max-height:calc(100dvh - 74px - env(safe-area-inset-bottom))}#warkop49 button{min-height:32px;padding:5px 1px}#warkop49 p{margin:5px 0 3px}#warkop49 em{font-size:11px}}
 #gate57{display:none;position:fixed;right:12px;top:64px;z-index:6;background:#19554b;color:white;padding:11px 14px}
-body.walking48:not(.yard57):not(.seated49) #gate57{display:block}
-body.yard57 :is(#tags,#weather,#visor,#startMotor,#give){display:none!important}
+body.walking48:not(.seated49) #gate57{display:block}
+
 #use57,#mount48{background:#ffd56e;color:#102831;font-weight:800;min-height:42px;white-space:nowrap}
 body.walking48 :is(#actions,#cockpit,#dash,#bar,#panel5,#greet,#assist,#give,#startMotor){display:none!important}
 body.walking48 #extra{left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:7}
@@ -5313,7 +5313,7 @@ let townBus56,nextBird56=0,nextTrain56=3,nextCup56=1,nextDrum56=0
 function town56(){
  const now=ac.currentTime
  if(!townBus56){townBus56=ac.createGain();townBus56.connect(ac.destination)}
- const live=!visit57&&sound&&mode&&!talking&&!done&&!document.hidden
+ const live=sound&&mode&&!talking&&!done&&!document.hidden
  townBus56.gain.setTargetAtTime(live?1:0,now,.03)
  if(!live)return
  function cue(start,end,level,len,delay=0,type='sine'){
@@ -5348,7 +5348,6 @@ function town56(){
 function soundUpdate(){
  if(!ac)return
  town56()
- if(visit57){volume.gain.setTargetAtTime(0,ac.currentTime,.05);noiseVolume.gain.setTargetAtTime(0,ac.currentTime,.05);return}
  rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+(manual35?speed*15/Math.max(gear,1):speed*3.4+throttle35*31)+(gas?18:0),ac.currentTime,.075)
  volume.gain.setTargetAtTime(sound&&mode&&!talking&&engine&&!done?(gas?.078:.032):0,ac.currentTime,.055)
  noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(rain55*.046+(1-rain55)*speed*.00085):0,ac.currentTime,.09)
@@ -5520,11 +5519,7 @@ onkeydown=e=>{
  if(talking){if(e.code==='Escape')closeTalk();return}
  if(!mode||done)return
  let c=e.code
- if(visit57){
-  if(c==='Escape'){leave57();return}
-  if(c==='KeyF'&&!e.repeat)action57?.()
-  if(!arrows[c]&&!['ArrowUp','KeyW','KeyS'].includes(c))return
- }
+ if(foot48&&c==='KeyF'&&action57&&!e.repeat){action57();return}
  if(foot48&&c==='KeyB'&&!e.repeat){phone54();return}
  if(seated49){if(c==='Escape'&&!e.repeat)stand49();return}
  if(c==='KeyX'){if(!e.repeat)mount48.onclick();return}
@@ -5603,6 +5598,12 @@ function navigation(p,seg,dest){
  }
  g.lineCap=g.lineJoin='round'
  for(let [n,w,pts] of roads54(p))if(pts.some(a=>Math.abs(a[0]-p.x)<230&&Math.abs(a[1]-p.z)<230))stroke(pts,Math.max(2,w),n==='Jalan Cihideung'?'#996a51':'#577276')
+ if(gps58){
+  if(Math.hypot(p.x-approach58.x,p.z-approach58.z)<12){gpsPath.length=1;score=p.distanceTo(apron58)}
+  gpsPath.push([apron58.x,apron58.z])
+  gpsText=Math.round(isFinite(score)?score:p.distanceTo(apron58))+' m · Rumah'
+  dest=apron58
+ }
  if(isFinite(score))stroke(gpsPath,4.6,'#50f2c7')
  else{g.setLineDash([3,4]);stroke([[p.x,p.z],[dest.x,dest.z]],2,'#ffb456');g.setLineDash([])}
  for(let a of arms){g.fillStyle=['#ff533b','#ffd143','#5bf487'][a.state];g.beginPath();g.arc(a.X-a.dx*12,a.Z-a.dz*12,3,0,7);g.fill()}
@@ -5631,7 +5632,7 @@ const stops=[...paths.map(a=>a.at(-1)),nearestGoal(335,40),nearestGoal(-1990,149
 function accept(o){
  if(contract)return
  order49=null;wait49=22;until=0
- contract=o;damage=0;started=timer;codOK=false;remaining=Infinity
+ gps58=false;gate57.textContent='GPS Rumah';contract=o;damage=0;started=timer;codOK=false;remaining=Infinity
  target.position.set(o.goal[0],.3,o.goal[1]);lastNav=-1
  for(let npc of citizens)npc.visible=false
  if(o.index===5){manual55=-1;forecast55(0)}
@@ -5830,16 +5831,14 @@ function fit56(){
  garage56.active=rideModel
  garage56[rideModel]=[modPaint,modRim,exhaust]
  dress();save()
- if(visit57){
-  if(visit57.foot)for(const m of saved48.keys())m.visible=false
-  paint57()
- }
+ if(foot48)for(const m of saved48.keys())m.visible=false
+ paint57()
 }
 function workshop(){
  if(speed>.2||gas||fallen)return notice('Berhenti dan tegakkan motor dulu')
  const a=account
- card54('GARASI   /   '+machines[rideModel],money54(a.money)+'\nMesin '+a.tune+'/3 · BBM '+Math.ceil(a.fuel)+'%\n'+(foot48&&!visit57?'Naik motor dulu untuk mengganti kendaraan atau suku cadang.':'Setelan tiap motor disimpan di browser ini.'),[
- visit57?['Kembali ke pekarangan',closeTalk]:['Pulang · Pekarangan 3D',enter57],['Rumah Mang Dadang',()=>home56()],
+ card54('GARASI   /   '+machines[rideModel],money54(a.money)+'\nMesin '+a.tune+'/3 · BBM '+Math.ceil(a.fuel)+'%\n'+(foot48&&!action57?'Naik motor dulu untuk mengganti kendaraan atau suku cadang.':'Setelan tiap motor disimpan di browser ini.'),[
+ [gps58?'Batalkan GPS rumah':'GPS Rumah · Tarumanagara',toggle58],['Rumah Mang Dadang',()=>home56()],
  ['Pilih kendaraan',vehicles56],['Bengkel',()=>shop56()],
  ['Belok · '+settings8[sensitivity8],changeSteering8],['Tutup',closeTalk]])
 }
@@ -5858,12 +5857,13 @@ function home56(msg='Wilujeng sumping, Mang!'){
  style.backgroundSize='100% 72px';style.backgroundPosition='center 8px';style.backgroundRepeat='no-repeat';style.paddingTop='87px'
 }
 function vehicles56(){
- if(foot48&&!visit57)return workshop()
+ const bikesOnly58=foot48||onLot58(bike.position.x,bike.position.z)
+ if(foot48&&!action57)return workshop()
  card54('PILIH KENDARAAN','Setelan motor akan ikut berganti. L300 hanya untuk sesi ini.',[
- ...machines.slice(0,visit57?.foot?5:6).map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Garasi',workshop]])
+ ...machines.slice(0,bikesOnly58?5:6).map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Garasi',workshop]])
 }
 function shop56(msg='Pilih komponen untuk melihat harga.'){
- if(foot48&&!visit57)return workshop()
+ if(foot48&&!action57)return workshop()
  const buttons=[]
  if(rideModel!==5)parts56.forEach(([part,names],i)=>buttons.push([part+' · '+names[[modPaint,modRim,exhaust][i]],()=>options56(i)]))
  if(account.tune<3)buttons.push(['Akselerasi +1 · Rp20.000',()=>pay56('Akselerasi',20000,()=>account.tune++)])
@@ -5977,6 +5977,12 @@ const feetShadow48=new T.Mesh(new T.PlaneGeometry(.93,.63),shade7.material)
 feetShadow48.rotation.x=-Math.PI/2;feetShadow48.position.y=.025;dad48.add(feetShadow48)
 const helmet48=head9.clone()
 helmet48.position.set(0,.125,.035);chest48.add(helmet48)
+// Cover the open thigh rings across the whole stride and the seated pose.
+const hips58=new T.Group()
+dad48.add(hips58)
+ball(hips58,0x263648,.183,.119,.139,0,.789,.007)
+for(const side of [-1,1])ball(hips58,0x263648,.104,.134,.129,side*.092,.761,.009)
+batch8(hips58)
 const jacket48=upper9.children.flatMap(o=>o.children).find(m=>m.material?.map&&m.geometry?.attributes.uv&&m.material.map.image?.width===1024)
 const coat48=form10(chest48,0x137661,[[.8,.18,.14,0],[.87,.196,.157,0],[.94,.178,.14,0],[1.1,.18,.132,0],[1.28,.213,.14,0],[1.36,.191,.122,0],[1.406,.085,.086,0]],26,.05)
 if(jacket48)coat48.material=jacket48.material
@@ -5984,6 +5990,7 @@ ball(chest48,skin,.065,.115,.066,0,1.424,0)
 for(const s of [-1,1]){
  const src=walkers[0].limbs.find(o=>o.s===s)
  const leg=src.leg.clone(),knee=leg.children[src.leg.children.indexOf(src.knee)]
+ ball(leg,0x263648,.096,.063,.112,0,.006,.003)
  dad48.add(leg)
  const arm=new T.Group();arm.position.set(.199*s,1.322,0);chest48.add(arm)
  form10(arm,0x137661,[[-.472,.047,.047,-.069,.04*s],[-.429,.054,.062,-.06,.041*s],[-.25,.068,.074,.007,.036*s],[-.2,.075,.078,.005,.031*s],[0,.074,.079,0,0],[.047,.044,.041,0,0]],16,.061)
@@ -6010,7 +6017,7 @@ function safe48(p){
 }
 function setFoot48(on){
  stand49(true);sit49.hidden=true
- foot48=dad48.visible=on
+ action57=null;use57.hidden=true;foot48=dad48.visible=on
  document.body.classList.toggle('walking48',on)
  if(on){
   oldView48=view;oldLight48=lit;view=0;lit=false
@@ -6158,12 +6165,12 @@ function reply49(yes){
 }
 function canSit49(){
  const p=dad48.position
- return !visit57&&foot48&&!seated49&&p.distanceToSquared(seat49)<3.25&&
+ return foot48&&!seated49&&p.distanceToSquared(seat49)<3.25&&
  (p.x-seat49.x)*Math.sin(coffee48.rotation.y)+(p.z-seat49.z)*Math.cos(coffee48.rotation.y)>-.17
 }
 sit49.onclick=()=>{
  if(!canSit49()||talking||done)return
- walking54=chest48.rotation.z=helmet48.rotation.y=0;release();seated49=true;opening48=false;return49.copy(dad48.position)
+ hips58.position.y=hips58.rotation.y=walking54=chest48.rotation.z=helmet48.rotation.y=0;release();seated49=true;opening48=false;return49.copy(dad48.position)
  dad48.position.copy(seat49);dad48.position.y=-.224;dad48.rotation.y=coffee48.rotation.y-1.59
  feetShadow48.visible=helmet48.visible=false;visitor49.visible=true
  for(const {leg,knee,arm} of limbs48){leg.position.y=.826;leg.rotation.x=1.54;knee.rotation.x=-1.54;arm.rotation.x=.66}
@@ -6210,23 +6217,81 @@ function rest49(dt){
 }
 
 let walking54=0
-// A separate, lazy courtyard. Keep the city, parked bike and route in place.
-let yard57=null,visit57=null,action57=null
+// Fictional lot on the south-east side of Jalan Tarumanagara. X follows the road.
+const base58=new T.Vector3(311.56835700317475,.124,-342.738602694949)
+const angle58=-2.3029533174556174,c58=Math.cos(angle58),s58=Math.sin(angle58)
+const point58=(x,z)=>new T.Vector3(base58.x+c58*x+s58*z,base58.y,base58.z-s58*x+c58*z)
+const lx58=(x,z)=>(x-base58.x)*c58-(z-base58.z)*s58
+const lz58=(x,z)=>(x-base58.x)*s58+(z-base58.z)*c58
+function onLot58(x,z){
+ if(Math.abs(x-base58.x)>14||Math.abs(z-base58.z)>14)return false
+ const b=lz58(x,z)
+ return b>=-6.12&&b<=6.22&&Math.abs(lx58(x,z))<9.03
+}
+function driveIn58(x,z){
+ const b=lz58(x,z)
+ return b>=1.35&&b<=7.7&&Math.abs(lx58(x,z))<8.68
+}
+const apron58=point58(-4,4.5),approach58=point58(-4,10.5)
+let gps58=false
+function mountLot58(){
+ yard57=build57()
+ const root=yard57.world
+ root.name='Imah Dadang • Tarumanagara'
+ root.position.copy(base58);root.rotation.y=angle58
+ scene.add(root)
+ root.updateMatrixWorld(true)
+ root.traverse(node=>{node.matrixAutoUpdate=false})
+ for(const [l,r,t,b] of yard57.blocks){
+  const corners=[[l,t],[l,b],[r,b],[r,t]].map(([x,z])=>point58(x,z))
+  register39(corners.map(p=>[p.x,p.z]))
+  corners.forEach((a,i)=>{
+   const q=corners[(i+1)%4]
+   store31(walls31,a.x,a.z,q.x,q.z,.015)
+  })
+ }
+ paint57()
+ const seg=verge31(approach58.x,approach58.z).seg
+ const entry=[approach58.x,approach58.z]
+ for(const end of [[seg.a,seg.b],[seg.a+seg.dx,seg.b+seg.dz]])connect(end,entry,Math.hypot(end[0]-entry[0],end[1]-entry[1]))
+ graph.set(pointKey(...entry),{p:entry,edges:[]})
+}
+function toggle58(){
+ if(!mode||speed>.2||fallen||seated49)return
+ if(talking)closeTalk()
+ gps58=!gps58;lastNav=-1
+ gate57.textContent=gps58?'Batal GPS':'GPS Rumah'
+ notice(gps58?'Ikuti GPS ke Jl. Tarumanagara':'GPS kembali ke misi',3)
+}
+function tick58(){
+ const p=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:cam.position
+ const d2=base58.distanceToSquared(p)
+ yard57.world.visible=!mobile45||!mode||d2<180*180
+ for(const m of yard57.displays)m.visible=d2<(mobile45?24*24:64*64)
+}
+function room58(p){
+ const x=lx58(p.x,p.z),z=lz58(p.x,p.z)
+ const k=clamp(Math.round(x/6)+1,0,2)
+ const near=z< -1.36&&Math.abs(x-(k-1)*6)<1.91
+ action57=near?[()=>home56(),vehicles56,()=>shop56()][k]:null
+ use57.hidden=!near;use57.textContent=['Istirahat','Pilih kendaraan','Modifikasi'][k]
+ mount48.hidden=near||!nearBike48()
+ $('cap').textContent='MANG DADANG  ·  '+(z<0?places57[k]:'PEKARANGAN')
+ $('title').textContent=near?use57.textContent:'Rumah · Garasi · Bengkel'
+ $('info').textContent=near?(mobile45?'Ketuk tombol kuning':'Tekan F untuk berinteraksi'):z<0?'Dekati '+(k?'motor':'tempat tidur'):'Masuk lewat pintu terbuka'
+ target.visible=false
+}
+let yard57=null,action57=null
 const places57=['Rumah','Garasi','Bengkel']
 const gate57=document.createElement('button')
-gate57.textContent='Pulang';gate57.id='gate57';gate57.onclick=()=>enter57()
+gate57.textContent='GPS Rumah';gate57.id='gate57';gate57.onclick=toggle58
 document.body.append(gate57)
 const use57=document.createElement('button')
 use57.id='use57';use57.hidden=true;use57.onclick=()=>action57?.()
 $('extra').prepend(use57)
 function build57(){
- const world=new T.Scene(),blocks=[],walls=[],shell=new T.Group(),details=new T.Group()
+ const world=new T.Group(),blocks=[],walls=[],shell=new T.Group(),details=new T.Group()
  world.add(shell,details)
- const sky=new T.HemisphereLight(0xfff4de,0xb2b7bd,1.52),sun=new T.DirectionalLight(0xffdfaa,1.72)
- sun.position.set(-6,11,7);sun.castShadow=true
- Object.assign(sun.shadow.camera,{left:-14,right:14,bottom:-13,top:13,near:.1,far:42})
- sun.shadow.mapSize.setScalar(mobile45?512:2048);sun.shadow.normalBias=.027;sun.shadow.bias=-.00045
- world.add(sky,sun)
  const unit=new T.BoxGeometry(),wood=0x774833,cream=0xf3ddb7,ink=0x243a40
  function box(x,y,z,w,h,d,c,solid=0){
   const m=obj(solid?shell:details,unit,c,x,y,z);m.scale.set(w,h,d)
@@ -6239,8 +6304,8 @@ function build57(){
  function sign(x,y,z,w,h,label,bg){
   const m=badge8(world,label,w,h,y,z,bg);m.position.x=x;m.rotation.y=0
  }
- box(0,-.11,0,36,.2,32,0x918f79)
- for(let i=-10;i<=10;i++)for(let j=0;j<9;j++)box(i,-.02,j+.5,.985,.04,.985,[0xb9ae96,0xcac1ac,0xc1b8a0][Math.abs(i+j)%3])
+ box(0,-.102,0,18,.19,12.22,0x918f79)
+ for(let i=-8;i<=8;i++)for(let j=0;j<6;j++)box(i,-.02,j+.5,.985,.04,.985,[0xb9ae96,0xcac1ac,0xc1b8a0][Math.abs(i+j)%3])
  for(let k=0;k<3;k++){
   const x=(k-1)*6,c=[cream,0x719388,0xb24e39][k],gap=k?1.84:1.03
   box(x,-.04,-3,5.96,.08,6,0xd5c7b2)
@@ -6266,9 +6331,7 @@ function build57(){
   box(x,2.61,.43,6,.12,1.15,ink)
   sign(x,3,.15,3.65,.61,['IMAH DADANG','GARASI','BENGKEL TASIK'][k],['#70452e','#166452','#842f21'][k])
   sign(x,2.07,-5.88,3,.54,['Wilujeng sumping','PILIH MOTOR','SERVIS & MODIF'][k],'#153a40')
-  box(x,3.12,-3,1.65,.09,.25,0xffefbb)
-  const light=new T.PointLight(0xffd9a3,mobile45?3.4:5,5.5,1.5)
-  light.position.set(x,2.8,-3);world.add(light)
+  box(x,3.12,-3,1.65,.09,.25,0xffefbb).material=new T.MeshBasicMaterial({color:0xffefbb})
  }
  // Teak daybed with bolsters, woven rug, side table and a slatted partition.
  box(-6,.22,-4.77,3.3,.44,1.62,wood,1)
@@ -6297,20 +6360,14 @@ function build57(){
   model.traverse(m=>{if(m.isMesh)m.castShadow=true})
   return model
  })
- for(const s of [-1,1]){
-  box(s*10,.64,1,.19,1.28,17,0x876e54,2)
-  for(let j=0;j<6;j++){
-   const x=s*11,z=j*3-7
-   box(x,1.8,z,.36,3.6,.36,wood)
-   ball(details,j%2?0x416e47:0x60884c,1.86,2,2.1,x,3.7,z)
-  }
- }
- box(0,.68,9,20,1.36,.2,0x876e54,2)
- for(let j=-6;j<=6;j++)ball(details,0x467356,2.2,1.38,1.3,j*1.65,1.22,10)
+ // Open frontage and a marked bay away from the street pole.
+ for(const x of [-5.15,-2.85])box(x,.011,4.32,.085,.015,3.05,0xffe89b)
+ box(-4,.011,2.82,2.38,.015,.08,0xffe89b)
+ sign(-4,2.19,.22,1.26,.4,'P MOTOR','#105889')
+ for(const x of [-8.92,8.92])box(x,.49,3,.14,.98,5.91,wood,2)
  batch8(shell);batch8(details)
  for(const g of [shell,details])g.children[0].receiveShadow=true
- world.background=new T.Color()
- return {world,blocks,walls,sky,sun,displays}
+ return {world,blocks,walls,displays}
 }
 function paint57(){
  for(const model of yard57.displays)model.traverse(m=>{
@@ -6321,54 +6378,6 @@ function paint57(){
   }
  })
 }
-function enter57(){
- if(!mode||done||seated49||fallen||speed>.2||gas||visit57)return
- if(talking)closeTalk()
- yard57??=build57();paint57()
- visit57={pos:dad48.position.clone(),angle:angle48,foot:foot48,open:opening48,masks:[],near:cam.near,far:cam.far}
- dad48.traverse(m=>{visit57.masks.push([m,m.layers.mask]);m.layers.set(0)})
- yard57.world.add(dad48);dad48.visible=true;dad48.position.set(-6,0,5.4)
- angle48=0;foot48=true;opening48=false;release()
- document.body.classList.add('walking48','yard57')
- $('exit').textContent='Kembali';$('gas').textContent='Jalan';$('brake').textContent='Mundur'
- mount48.hidden=sit49.hidden=true
- yard57.world.background.setHex(night?0x17293c:0xaad8ed)
- yard57.sun.intensity=night?.28:1.72;yard57.sky.intensity=night?.56:1.52
- r.shadowMap.needsUpdate=true;walk48(0)
-}
-function leave57(){
- const v=visit57
- if(!v)return
- if(talking)closeTalk()
- release();scene.add(dad48);dad48.position.copy(v.pos);angle48=dad48.rotation.y=v.angle
- for(const [m,mask] of v.masks)m.layers.mask=mask
- foot48=dad48.visible=v.foot;opening48=v.open;cam.near=v.near;cam.far=v.far
- visit57=action57=null;use57.hidden=true
- document.body.classList.remove('yard57');document.body.classList.toggle('walking48',foot48)
- $('exit').textContent='Peta';$('gas').textContent=foot48?'Jalan':'GAS';$('brake').textContent=foot48?'Mundur':'REM'
- r.shadowMap.needsUpdate=true;dirty=true;last=cityTime=performance.now()
- if(foot48)walk48(0)
-}
-function clear57(x,z,list=yard57.blocks,pad=.29){
- return Math.abs(x)<9.55&&z<8.57&&z> -5.6&&!list.some(([a,b,c,d])=>x>a-pad&&x<b+pad&&z>c-pad&&z<d+pad)
-}
-function room57(p,dx,dz){
- const k=clamp(Math.round(p.x/6)+1,0,2),offset=p.x-(k-1)*6
- let reach=3.6
- for(let t=.12;t<=reach;t+=.09)if(!clear57(p.x-dx*t,p.z-dz*t,yard57.walls,.13)){reach=Math.max(.04,t-.12);break}
- const first=reach<1.1
- dad48.visible=!first
- cam.near=.035;cam.far=75
- cam.position.set(p.x-dx*(first?0:reach),first?1.59:2.03,p.z-dz*(first?0:reach))
- cam.lookAt(p.x+dx*1.65,first?1.48:1.09,p.z+dz*1.65)
- const near=p.z< -1.36&&Math.abs(offset)<1.91
- action57=near?[()=>home56(),vehicles56,()=>shop56()][k]:null
- use57.hidden=!near;use57.textContent=['Istirahat','Pilih kendaraan','Modifikasi'][k]
- $('cap').textContent='MANG DADANG  ·  '+(p.z<0?places57[k]:'PEKARANGAN')
- $('title').textContent=near?use57.textContent:'Rumah · Garasi · Bengkel'
- $('info').textContent=near?(mobile45?'Ketuk tombol kuning':'Tekan F untuk berinteraksi'):p.z<0?'Dekati '+(k?'motor':'tempat tidur'):'Masuk lewat pintu terbuka'
-}
-
 function walk48(dt){
  if(seated49){rest49(dt);return}
  sit49.hidden=!canSit49()
@@ -6383,26 +6392,29 @@ function walk48(dt){
   const step=dt*(move>0?1.68:-1.09)
   const q=p.clone()
   q.x+=dx*step;q.z+=dz*step
-  if(visit57){
-   const before=p.clone()
-   if(clear57(q.x,p.z))p.x=q.x
-   if(clear57(p.x,q.z))p.z=q.z
-   moved=p.distanceTo(before)*Math.sign(step);gait48+=moved*5.38
-  }else if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
+  if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
+  else if(onLot58(p.x,p.z)){
+   const across=dx*c58-dz*s58,along=dx*s58+dz*c58
+   for(const axis of [new T.Vector3(c58,0,-s58).multiplyScalar(across),new T.Vector3(s58,0,c58).multiplyScalar(along)]){
+    q.copy(p).addScaledVector(axis,step)
+    if(safe48(q)){moved=step*axis.length();p.copy(q);gait48+=moved*5.38;break}
+   }
+  }
  }
- p.y=visit57?0:curb31(p.x,p.z)
+ p.y=curb31(p.x,p.z)
  walking54+=((moved?1:0)-walking54)*(-Math.expm1(-dt*14))
  const stride54=Math.sin(gait48)*walking54
  chest48.position.y=.024*Math.abs(stride54)+.005*Math.sin(clock*2.4)*(1-walking54)
  chest48.rotation.y+=(-.11*stride54+.14*turn-chest48.rotation.y)*(-Math.expm1(-dt*12))
  chest48.rotation.z=.031*stride54
+ hips58.position.y=.5*chest48.position.y;hips58.rotation.y=-.045*stride54
  helmet48.rotation.y+=((turn*.28-chest48.rotation.y*.65)-helmet48.rotation.y)*(-Math.expm1(-dt*11))
  for(const {leg,knee,arm,s} of limbs48){
   const swing=s*stride54,lift=Math.max(0,s*Math.cos(gait48))*walking54
   knee.rotation.x=-.59*lift;leg.rotation.x=.36*swing+.29*lift
   arm.rotation.x=-.32*swing+.08;leg.position.y=.826-.043*swing*swing
  }
- if(visit57)return room57(p,dx,dz)
+ action57=null;use57.hidden=true;dad48.visible=true
  const distance=p.distanceTo(b),near=nearBike48()
  mount48.hidden=!near
  if(opening48){
@@ -6414,15 +6426,19 @@ function walk48(dt){
    const x=p.x-dx*t,z=p.z-dz*t
    if(occupied39(x,z,1,0,.1,.1)||clearance31(walls31,x,z)<.16){reach=Math.max(.36,t-.21);break}
   }
-  cam.position.set(p.x-dx*reach,p.y+2.05,p.z-dz*reach)
-  cam.lookAt(p.x+dx*1.13,p.y+1.07,p.z+dz*1.13)
+  if(reach<1.05&&onLot58(p.x,p.z)){
+   dad48.visible=false;cam.position.set(p.x,p.y+1.58,p.z)
+  }else cam.position.set(p.x-dx*reach,p.y+2.05,p.z-dz*reach)
+  cam.lookAt(p.x+dx*1.13,p.y+(dad48.visible?1.07:1.51),p.z+dz*1.13)
  }
  cam.near=.05;cam.far=1700
+ if(onLot58(p.x,p.z))return room58(p)
  const delta=Math.atan2((b.x-p.x)*dz-(b.z-p.z)*dx,(b.x-p.x)*dx+(b.z-p.z)*dz)
  const arrow=Math.abs(delta)<.37?'↑':Math.abs(delta)>2.76?'↓':delta>0?'←':'→'
  $('cap').textContent='MANG DADANG  ·  '+(opening48?'STASIUN':'JALAN KAKI')
  $('title').textContent=opening48?'Warkop Stasiun':near?'Di dekat motor':arrow+' Motor · '+Math.ceil(distance)+' m'
  $('info').textContent=opening48?(mobile45?'Mangkal dulu, Mang!':'Tekan X untuk naik motor'):near?'Naik motor untuk melanjutkan':'Dekati motor untuk naik'
+ if(gps58)$('info').textContent='Naik motor untuk mengikuti GPS rumah'
  target.visible=false
 }
 
@@ -6486,6 +6502,7 @@ function walkRoutes31(){
  }
 }
 function curb31(x,z,e=verge31(x,z).edge){
+ if(onLot58(x,z))return base58.y
  if(e<=0||e>2.1)return 0
  const f=clamp((e-.10)/.29,0,1)
  return .117*f*f*(3-2*f)
@@ -6610,7 +6627,7 @@ function wheelStep35(p,axis,dt){
  const midYaw=old+yaw*dt*.5
  const next=next54.set(p.x-Math.sin(midYaw)*step,0,p.z-Math.cos(midYaw)*step)
  let edge=step?verge31(next.x,next.z):null
- if(step&&!truck&&edge.edge>1.62&&edge.seg){
+ if(step&&!truck&&edge.edge>1.62&&edge.seg&&!driveIn58(next.x,next.z)){
   const s=edge.seg,t=step*(dir.x*s.dx+dir.z*s.dz)/(s.dx*s.dx+s.dz*s.dz)
   if(Math.abs(t)*Math.hypot(s.dx,s.dz)>.16*Math.abs(step)){
    next.set(p.x+s.dx*t,0,p.z+s.dz*t);edge=verge31(next.x,next.z)
@@ -6618,7 +6635,7 @@ function wheelStep35(p,axis,dt){
   }
  }
  if(step){
-  const limit=truck?!roadAt(next.x,next.z):edge.edge>1.62001
+  const limit=truck?!roadAt(next.x,next.z):edge.edge>1.62001&&!driveIn58(next.x,next.z)
   const hit=contact35(p,next,dir,oldDir)
   if(hit){
    const dot=dir.x*hit.nx+dir.z*hit.nz
@@ -6677,7 +6694,8 @@ function drive(dt){
  bike.userData.spin(odometer);bike.position.set(p.x,rideModel===5?0:lift31,p.z);bike.rotation.y=heading
  const dest=target.position
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
- navigation(p,seg,dest)
+ if(gps58&&onLot58(p.x,p.z)){gps58=false;gate57.textContent='GPS Rumah';lastNav=-1;notice('Sampai di rumah · parkir lalu turun',3)}
+ navigation(p,seg,gps58?approach58:dest)
  bike.visible=view!==1||fallen
  let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
@@ -6689,6 +6707,13 @@ function drive(dt){
  let n=contract?.index===8?'Sprint fiktif · '+Math.max(0,Math.ceil(195-timer+started))+' dtk':seg?.name||'Gang lingkungan'
  $('title').textContent=contract?contract.name:ready?people[stage][0]:'Antar ke '+names[stage]
  $('info').textContent=clock<until?warning:ready?'Tekan Serahkan':L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
+ if(gps58){
+  $('title').textContent='Rumah Mang Dadang'
+  if(clock>=until)$('info').textContent=p.distanceTo(apron58)<14?'Masuk ke petak kuning':'Jl. Tarumanagara · '+n
+ }else if(onLot58(p.x,p.z)){
+  $('title').textContent='Rumah · Garasi · Bengkel'
+  $('info').textContent=speed>.08?'REM · parkir di halaman':'Turun dan dekati pintu'
+ }
  const display54='<strong>'+Math.round(speed*3.6)+'</strong> km/h · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
  if(display54!==cluster54){$('cockpit').innerHTML=display54;cluster54=display54}
  mount48.hidden=fallen||speed>.08||rideModel===5||gas
@@ -6728,7 +6753,7 @@ $('greet').onclick=()=>{
 jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){
- if(visit57)leave57()
+ gps58=false;gate57.textContent='GPS Rumah';action57=null;use57.hidden=true
  order49=null;wait49=22;warning='';until=0
  if(foot48)setFoot48(false)
  mount48.hidden=true
@@ -6761,7 +6786,7 @@ $('start').onclick=()=>{
  riding45=true;startup45?.ride(sound);landscape7();run(true)
 }
 $('exit').onclick=()=>{
- if(visit57)return leave57()
+
  run(false)
  if(ownsScreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
 }
@@ -7351,14 +7376,14 @@ const present29=(()=>{
    gl_FragColor=vec4(clamp(c,0.,1.),1.);
   }`)
  const quad=new T.Mesh(plane,blur);quad.frustumCulled=false;screen.add(quad)
- return (world57=scene)=>{
+ return ()=>{
   const w=r.domElement.width,h=r.domElement.height
   const divisor=mobile45?4:2,dw=Math.max(1,Math.ceil(w/divisor)),dh=Math.max(1,Math.ceil(h/divisor))
   if(frame.width!==w||frame.height!==h){
    frame.setSize(w,h);ping.setSize(dw,dh);pong.setSize(dw,dh)
   }
-  r.setRenderTarget(frame);r.render(world57,cam);if(!visit57)paintRear()
-  const full47=!visit57&&(!mobile45||level45>=2)
+  r.setRenderTarget(frame);r.render(scene,cam);paintRear()
+  const full47=(!mobile45||level45>=2)
   grade.uniforms.air41.value=full47?air.texture:empty47
   if(full47)scatter41(dw,dh)
   grade.uniforms.glow.value=mobile45&&level45===0?empty47:pong.texture
@@ -7677,7 +7702,7 @@ function installInstances27(){
  }
 }
 await stage45(86,'Memeriksa jalur pejalan kaki…')
-slice31(city);slice31(post);walkRoutes31()
+slice31(city);slice31(post);mountLot58();walkRoutes31()
 await stage45(92,'Menyiapkan pencahayaan…')
 installInstances27()
 // Landing shortcuts use the same mission and safe mounting checks as the map.
@@ -7697,20 +7722,15 @@ function quickStart53(hash){
 }
 await stage45(97,'Menggambar tampilan pertama…')
 quickStart53(window.location?.hash)
-let lastPaint57=0,cityTime=0,lastPaint=0;function frame(t){if(!first45)requestAnimationFrame(frame);
+let cityTime=0,lastPaint=0;function frame(t){if(!first45)requestAnimationFrame(frame);
 if(!first45&&!talking&&!done)pace45(t-last);if(talking||done){
   if(waitingPhone54)tickPhone54(clamp((t-last)/1000,0,.1))
   soundUpdate();last=t;return
  }let dt=clamp((t-last)/1000,0,.1);last=t;if(!first45&&!dirty&&!mode&&follow<0&&t-lastPaint<105)return;lastPaint=t;dirty=false
-if(visit57){
- walk48(dt);soundUpdate();cam.updateProjectionMatrix()
- if(!mobile45||t-lastPaint57>95) {r.shadowMap.needsUpdate=true;lastPaint57=t}
- present29(yard57.world);return
-}
 if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
 else if(mode)drive(dt)
 citizens.forEach((person,i)=>{person.rotation.z=.016*Math.sin(t*.002+i);person.scale.y=1+.006*Math.sin(t*.003+i)})
-animateCars(Math.min(.15,(t-cityTime)/1000));cityTime=t;updateLight();cam.updateProjectionMatrix();atmosphere(dt);soundUpdate();present29();drawBikeHUD();drawTags()
+tick58();animateCars(Math.min(.15,(t-cityTime)/1000));cityTime=t;updateLight();cam.updateProjectionMatrix();atmosphere(dt);soundUpdate();present29();drawBikeHUD();drawTags()
  if(riding45){riding45=false;startup45?.finish()}
  if(first45){first45=false;startup45?.finish();requestAnimationFrame(frame)}
 }
