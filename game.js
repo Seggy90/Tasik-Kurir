@@ -5591,6 +5591,12 @@ for(let [name,w,pts] of roads){
   else if(!graph.has(pointKey(...b)))graph.set(pointKey(...b),{p:b,edges:[]})
  }
 }
+// Join the sub-metre seam where the two Mitra Batik data tiles meet.
+for(const [a,b] of [[[-584.66,-1000],[-584.8,-999.8]]]){
+ if(graph.has(pointKey(...a))&&graph.has(pointKey(...b))){
+  connect(a,b,.25);connect(b,a,.25)
+ }
+}
 function routeTo(dest){
  const key=pointKey(dest.x,dest.z)
  if(routeCache.has(key))return routeCache.get(key)
@@ -5603,7 +5609,7 @@ function routeTo(dest){
    dist.set(v,dist.get(u)+c);next.set(v,u);todo.push(v)
   }
  }
- let result={dist,next};routeCache.set(key,result);return result
+ let result={dist,next};if(routeCache.size>=10)routeCache.delete(routeCache.keys().next().value);routeCache.set(key,result);return result
 }
 let gps=$('dash').getContext('2d'),lastNav=-1,gpsText='',gpsPath=[]
 // Candidate list covers a 40 m margin and retains original paint order.
@@ -5641,11 +5647,17 @@ function navigation(p,seg,dest){
   gpsText=Math.round(isFinite(score)?score:p.distanceTo(apron58))+' m · '+places57[active61.k]
   dest=apron58
  }
+ if(shift63&&!atPool65(shift63.k)&&bays64[shift63.k]){
+  const lane=bays64[shift63.k].lane
+  if(p.distanceTo(lane)<28){gpsPath.length=1;score=p.distanceTo(lane)}
+  gpsPath.push([lane.x,lane.z]);dest=lane
+  gpsText=Math.round(score)+' m · kiri'
+ }
  if(shift63&&atPool65(shift63.k)){
   const lane=bays64[shift63.k].lane
   if(p.distanceTo(pool63)<22){gpsPath.length=1;score=p.distanceTo(lane)}
   guide65(p);gpsPath.push([lane.x,lane.z]);dest=lane
-  gpsText=Math.round(isFinite(score)?score:p.distanceTo(lane))+' m · Peron 03'
+  gpsText=Math.round(isFinite(score)?score:p.distanceTo(lane))+' m · Peron '+shift63.no
  }
  if(isFinite(score))stroke(gpsPath,4.6,'#50f2c7')
  else{g.setLineDash([3,4]);stroke([[p.x,p.z],[dest.x,dest.z]],2,'#ffb456');g.setLineDash([])}
@@ -5789,7 +5801,7 @@ function phone54(){
  if(contract)actions.push(['Lihat order aktif',()=>detail54(o)])
  else if(order49)actions.push(['Terima order',()=>{if(o===order49)choose54(o)}],['Lewati',()=>{skip54();phone54()}])
  if(!contract)actions.push([o?'Pilih order lain':'Pilih order',orders54])
- if(!contract&&!foot48)actions.push(['Narik angkot 03',shiftMenu63])
+ if(!contract&&!foot48)rides67(actions)
  actions.push(['Riwayat',history54],['Saldo & layanan',ledger],['Tutup HP',closeTalk])
  card54('HP MANG DADANG   /   KURIR', (o?(contract?'SEDANG DIANTAR':'ORDER MASUK')+'\n'+o.name+'\n'+price54(o)+'\n'+distance54(o):'Menunggu order masuk…\nMisi utama • '+names[stage])+'\nSaldo '+money54(account.money)+'  ·  ★ '+account.stars.toFixed(1),actions)
  waitingPhone54=!o
@@ -6349,7 +6361,7 @@ function toggle58(){
  const choices=lots61.map(l=>[l.name+' · '+Math.round(p.distanceTo(l.apron))+' m\n'+l.street,()=>choose61(l)])
  for(const place of stops65)choices.push([place.name,()=>choose61(place)])
  choices.push(['Jajan · Cihideung',()=>choose61(food63)])
- if(!foot48&&!contract)choices.push(['Narik angkot 03',shiftMenu63])
+ if(!foot48&&!contract)rides67(choices)
  if(gps58)choices.push(['Kembali ke rute misi',()=>choose61(null)])
  if(!foot48)choices.push(['Motor & setelan',workshop])
  choices.push(['Tutup',closeTalk])
@@ -7149,7 +7161,7 @@ function drive(dt){
  if(shift63)target.position.copy(bays64[shift63.k]?.lane||dest).setY(.3)
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
  if(gps58&&stops65.includes(active61)&&p.distanceTo(active61.apron)<3.2){
-  gps58=false;lastNav=-1;notice(active61.k===4?'Terminal · Kurir → Narik angkot 03':'Pasar · parkir lalu turun',5)
+  gps58=false;lastNav=-1;notice(active61.k===4?'Terminal · Kurir → Narik angkot':'Pasar · parkir lalu turun',5)
  }
  if(gps58&&active61===food63&&p.distanceTo(food63.entry)<12){gps58=false;notice('Parkir · turun dan dekati payung geulis',5)}
  if(gps58&&lot61(p.x,p.z)===active61){gps58=false;gate57.textContent='GPS';lastNav=-1;notice(active61.name+' · parkir lalu turun',3)}
@@ -8318,7 +8330,7 @@ function stallHit63(p){
 // Pemkot Tasikmalaya, trayek 03. Playable urban section only.
 // Coordinates are road graph nodes. No stops on junctions or the pedestrian mall.
 const pool63=new T.Vector3(768.52,.3,54.09)
-const route63=[
+let route63=[
  [768.52,54.09,'Pancasila · Ahmad Yani','ambil'],
  [768.52,54.09,'Terminal Pancasila','ngetem',3],
  [701.21,158.41,'Sutisna Senjaya'],
@@ -8360,15 +8372,20 @@ function curb64(k){
  if(type==='via')return
  const from=route63[k===1?0:Math.max(0,k-1)][0]
  const dir=k<=1?new T.Vector3(-.5,0,.866):p.clone().sub(from).normalize()
+ const seg=verge31(p.x,p.z).seg
+ // Follow the local tangent even where the previous waypoint is around a bend.
+ if(k>1&&seg){
+  const sign=seg.dx*dir.x+seg.dz*dir.z<0?-1:1
+  dir.set(seg.dx*sign,0,seg.dz*sign).normalize()
+ }
  const side=new T.Vector3(dir.z,0,-dir.x)
- const seg=roadAt(p.x,p.z)
  const half=(seg?.w||8)/2
  let best=-1,place
  for(const j of [0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12]){
   for(const band of [.7,1.16,1.55]){
    const q=p.clone().addScaledVector(dir,j).addScaledVector(side,half+band)
    const lane=p.clone().addScaledVector(dir,j).addScaledVector(side,half-1.46)
-   if(!roadAt(lane.x,lane.z)||occupied39(lane.x,lane.z,dir.x,dir.z,2.38,1.04))continue
+   if(!roadAt(lane.x,lane.z)||verge31(lane.x,lane.z).edge>-.99||occupied39(lane.x,lane.z,dir.x,dir.z,2.38,1.04))continue
    const group=[]
    for(const step of [0,1,-1,2,-2,3,-3]){
     const spot=q.clone().addScaledVector(dir,step).setY(.12)
@@ -8380,11 +8397,11 @@ function curb64(k){
  }
  return place
 }
-const bays64=route63.map((_,i)=>curb64(i))
+let bays64=route63.map((_,i)=>curb64(i))
 const terminal64=14
-const coach63=traffic.find(v=>v.no==='03').van.clone()
+let coach63=traffic.find(v=>v.no==='03').van.clone()
 coach63.visible=false;scene.add(coach63)
-const door63=coach63.getObjectByName('Pintu penumpang')
+let door63=coach63.getObjectByName('Pintu penumpang')
 if(door63)door63.visible=true
 const stop63=new T.Group()
 scene.add(stop63);stop63.position.set(772.6,.12,56.4);stop63.rotation.y=-1.04
@@ -8392,7 +8409,7 @@ obj(stop63,new T.CylinderGeometry(.052,.068,2.8,10),0x364643,0,1.4,0)
 obj(stop63,new T.BoxGeometry(2.32,.78,.1),0x104838,0,2.53,0)
 for(const side of [-1,1]){
  badge8(stop63,'PANCASILA',2.21,.38,2.67,side*.055,'#104838')
- badge8(stop63,'PANGKALAN  •  03',2.21,.27,2.32,side*.055,'#f8bc43','#142a28')
+ badge8(stop63,'03   •   04   •   05',2.21,.27,2.32,side*.055,'#f8bc43','#142a28')
 }
 const queue63=[3,7,11].map((n,i)=>{
  const a=actor63(n);scene.add(a.m);a.m.visible=false
@@ -8400,15 +8417,111 @@ const queue63=[3,7,11].map((n,i)=>{
  a.m.rotation.y=1.05
  return a
 })
+// Dishub Kota Tasikmalaya /p/angkutan. Coordinates are existing road nodes.
+// Stops represent curbside hails, not formal halte. Western map ends on AH Nasution.
+const line03=route63,bays03=bays64,models67=new Map([['03',coach63]])
+const lines67={
+ '03':[24000,'Padayungan','Bagian kota trayek 03. Muncang dan Urug di luar peta.'],
+ '04':[36000,'Cikadongdong','Via Paseh dan Terminal Cikurubuk. Putar balik di batas peta Jl. A.H. Nasution.'],
+ '05':[42000,'Terminal Indihiang','Via Sukalaya dan Mitra Batik. Kembali lewat Dewi Sartika dan Komir Kartaman.']
+}
+function rides67(menu){
+ for(const no of Object.keys(lines67))menu.push(['Narik angkot '+no,()=>shiftMenu63(no)])
+}
+function line67(no){
+ if(no==='03')return line03
+ const west=no==='04'
+ const points=west?[
+  [-175.74,922.32,'Lurus · Nagarawangi'],
+  [-436.11,863.74,'Nagarawangi · pertokoan','naik',1],
+  [-599.87,837.27,'Lurus · Paseh'],
+  [-930.17,851.72,'Paseh','turun',1],
+  [-1532.6,1836.4,'Paseh · arah SL Tobing','naik',2],
+  [-1712.3,2191.3,'Kanan · SL Tobing'],
+  [-1924.8,2070.2,'Kanan · ABR Cikurubuk'],
+  [-2071.5,1725,"ABR · arah pasar"],
+  [-2131,1707.5,'Terminal Cikurubuk · akses ABR','turun',2],
+  [-2230.5,1625.3,'Kiri · Brigjen Sutoko'],
+  [-2478.9,1751.9,'Brigjen Sutoko','naik',1],
+  [-2665.7,1892.8,'Arah Cikadongdong · A.H. Nasution'],
+  [-3410.3,2222.5,'A.H. Nasution · arah barat','turun',1],
+  [-4056.4,2153.7,'Arah Cikadongdong · batas peta','turun',3],
+  [-4157.7,2146.4,'Putar balik · batas barat'],
+  [-3960.8,2158.2,'A.H. Nasution · arah kota','ngetem',3],
+  [-2665.7,1892.8,'Kembali · Brigjen Sutoko'],
+  [-2193.4,1612.6,'Cikurubuk · arah pasar','turun',1],
+  [-1994.4,1656.4,'Akses timur · Terminal Cikurubuk'],
+  [-1978.9,1745.9,'Terminal Cikurubuk · arah Paseh','naik',2],
+  [-1924.8,2070.2,'Kiri · SL Tobing'],
+  [-1712.3,2191.3,'Kiri · Paseh'],
+  [-1231.6,1470.1,'Paseh · arah pusat','turun',2],
+  [-599.87,837.27,'Kiri · Veteran']
+ ]:[
+  [236.33,470.32,'Tentara Pelajar · arah kota','naik',1],
+  [458.27,95.96,'Kiri · Otto Iskandardinata'],
+  [219.94,37.61,'Otista · Alun-Alun','turun',2],
+  [28.17,-9.25,'Kanan · Dokter Sukarjo'],
+  [98.07,-290.11,'Kiri · arah Galunggung'],
+  [-276.65,-330.98,'Arah Gunung Sabeulah','naik',2],
+  [-558.87,-325.02,'Kiri · Gunung Sabeulah'],
+  [-570.79,-61.52,'Kanan · Sukalaya I'],
+  [-813.02,-64.49,'Kanan · Sukalaya Barat'],
+  [-813.05,-353.48,'Kanan · Bantar'],
+  [-558.87,-325.02,'Kiri · arah Mitra Batik'],
+  [-624.28,-749.52,'Mitra Batik','turun',1],
+  [-513.6,-1142.5,'Kiri · RE Martadinata'],
+  [-1206,-1815.8,'RE Martadinata · arah utara','naik',1],
+  [-1999.4,-2798.4,'Lurus · Ibrahim Adjie'],
+  [-2258.4,-3406.5,'Ibrahim Adjie','turun',1],
+  [-2235.1,-4046.6,'Kiri · akses Wasita Kusumah'],
+  [-2813.3,-4169.5,'Lingkar luar · arah terminal'],
+  [-3061.3,-3752.1,'Terminal Indihiang · akses Letnan Harun','turun',3],
+  [-3188,-3360.7,'Putar balik · simpang Letnan Harun'],
+  [-3197.5,-3358.6,'Arah pintu terminal'],
+  [-3037.7,-3809.5,'Terminal Indihiang · arah Pancasila','ngetem',3],
+  [-2825.7,-4169.1,'Kanan · akses Wasita Kusumah'],
+  [-2235.1,-4046.6,'Kanan · Ibrahim Adjie'],
+  [-2118.3,-2982,'Ibrahim Adjie · arah kota','naik',1],
+  [-1676.7,-2407.6,'RE Martadinata · arah kota','turun',1],
+  [-513.6,-1142.5,'Kanan · Mitra Batik'],
+  [-619.73,-725.01,'Mitra Batik · arah pusat','naik',1],
+  [-558.87,-325.02,'Kiri · arah Galunggung'],
+  [229.23,-255.95,'Dewi Sartika','turun',2],
+  [400.98,-212.74,'Kanan · Wiratanuningrat'],
+  [431.66,-165.86,'Kiri · arah Komir Kartaman'],
+  [730.03,-316.48,'Komir Kartaman','turun',1],
+  [972.59,-282.69,'Kanan · Ahmad Yani']
+ ]
+ return [line03[0],[pool63,"Terminal Pancasila","ngetem",2],...line03.slice(2,west?9:6),...(west?[]:[[line03[7][0],'Kanan · Tentara Pelajar','via',0]]),
+  ...points.map(([x,z,name,type='via',n=0])=>[new T.Vector3(x,.3,z),name,type,n]),
+  ...(west?line03.slice(20):line03.slice(-1))]
+}
+function dispatch67(no){
+ route63=line67(no)
+ bays64=no==='03'?bays03:route63.map((_,k)=>atPool65(k)?bays03[0]:curb64(k))
+ if(!models67.has(no)){
+  const model=traffic.find(v=>v.no===no).van.clone()
+  model.visible=false;scene.add(model);models67.set(no,model)
+ }
+ coach63=models67.get(no)
+ door63=coach63.getObjectByName('Pintu penumpang')
+ if(door63){door63.visible=true;door63.position.z=0}
+ // One shared departure stand, the other vans remain in the holding area.
+ standby66.clear()
+ const waiting=coach63.clone();waiting.visible=true;waiting.position.set(0,0,0);waiting.rotation.set(0,0,0)
+ standby66.add(waiting)
+}
 var shift63=null
-function shiftMenu63(){
- if(shift63)return card54('ANGKOT 03 · '+route63[shift63.k][1],route63[shift63.k][2]+' · '+shift63.people+' penumpang\nIkuti GPS. Menepi di kiri searah trayek, berhenti dan ketuk tombol saat penumpang naik atau turun.',[
+function shiftMenu63(no='03'){
+ if(shift63)return card54('ANGKOT '+shift63.no+' · '+route63[shift63.k][1],route63[shift63.k][2]+' · '+shift63.people+' penumpang\nIkuti GPS. Menepi di kiri searah trayek, berhenti dan ketuk tombol saat penumpang naik atau turun.',[
   ['Lanjut',closeTalk],['Batalkan giliran',()=>{end63(false);closeTalk()}],
   ['BBM Rp8.000',()=>{if(account.money>=8000){account.money-=8000;account.fuel=100;save();closeTalk()}else notice('Saldo kurang')} ]])
- card54('NARIK ANGKOT 03','Rp24.000 · Pancasila – Padayungan PP\nBagian kota trayek 03. Muncang dan Urug di luar peta. Ngetem di pangkalan, menepi kiri saat disetop atau mendengar “Kiri, Mang!”',[
+ const [pay,goal,summary]=lines67[no]
+ card54('NARIK ANGKOT '+no,money54(pay)+' · Pancasila – '+goal+' PP\n'+summary+' Berhenti di belakang angkot '+no+' di peron keberangkatan. Ngetem lalu ikuti GPS dan panggilan penumpang.',[
   ['Mulai narik',()=>{
    if(contract||shift63||foot48||fallen||speed>.2||onLot58(bike.position.x,bike.position.z))return card54('Narik angkot','Naik kendaraan dan berhenti di jalan dulu. Selesaikan order aktif sebelum narik.',[['Tutup',closeTalk]])
-   shift63={k:0,model:rideModel,prev:target.position.clone(),people:0,wait:0,order:order49}
+   dispatch67(no)
+   shift63={no,pay,k:0,model:rideModel,prev:target.position.clone(),people:0,wait:0,order:order49}
    order49=null;badge54();gps58=false;target.position.copy(pool63);lastNav=-1;closeTalk()
   }],['Kembali',closeTalk]])
 }
@@ -8417,7 +8530,7 @@ function end63(paid){
  if(!s)return
  call64?.pause();shift63=null;coach63.visible=false;rideModel=s.model;dress();bike.visible=true
  target.position.copy(s.prev);order49=s.order;badge54();lastNav=-1;remaining=Infinity
- if(paid){account.money+=24000;account.jobs++;save();notice('Setoran bersih +Rp24.000',5)}
+ if(paid){account.money+=s.pay;account.jobs++;save();notice('Setoran bersih +'+money54(s.pay),5)}
 }
 function current64(){
  const s=shift63,[p,name,type,n]=route63[s.k],bay=bays64[s.k]
@@ -8462,7 +8575,7 @@ function drive63(dt){
  if(!s)return
  const {type,dist,n,enter}=current64()
  if(type==='via'){
-  if(dist<(s.k===13?9:17))next64()
+  if(dist<(s.no==='03'&&s.k===13?9:17))next64()
   return
  }
  if(!s.called&&dist<55&&type!=='ambil'&&type!=='ngetem'){
@@ -8479,17 +8592,17 @@ function drive63(dt){
 }
 function status63(){
  const s=shift63,{type,name,n,enter,dist,bay}=current64()
- const act=!s.k?'Ambil angkot 03':type==='ngetem'?'Ngetem':enter?'Naikkan '+n+' orang':type==='akhir'?'Turun & selesai':'Turunkan '+n+' orang'
+ const act=!s.k?'Ambil angkot '+s.no:type==='ngetem'?'Ngetem':enter?'Naikkan '+n+' orang':type==='akhir'?'Turun & selesai':'Turunkan '+n+' orang'
  const near=s.k&&dist<55&&type!=='ngetem'&&bay
  const ask=near?(enter?'“Mang, punten!” · ':'“Kiri, Mang!” · '):''
  const headingOK=!s.k||!bay||-Math.sin(heading)*bay.dir.x-Math.cos(heading)*bay.dir.z>.56
- $('cap').textContent='ANGKOT 03 · '+s.people+' penumpang · '+gpsText
+ $('cap').textContent='ANGKOT '+s.no+' · '+s.people+' penumpang · '+gpsText
  $('title').textContent=name
  $('info').textContent=s.wait?(type==='ngetem'?'Ngetem':enter?'Penumpang naik':'Penumpang turun')+' · '+Math.ceil(s.wait)+' dtk':
   type==='via'?'Ikuti GPS · tanpa berhenti':ready63()?ask+act:
   near||dist<28?ask+(!headingOK?'Putar arah':s.k?'Menepi kiri & berhenti':'Berhenti di penanda'):
   clock<until?warning:'Ikuti GPS · '+act
- if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(!s.k?'Berhenti di belakang angkot 03':dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak 03')
+ if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(!s.k?'Berhenti di belakang angkot '+s.no:dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak '+s.no)
  $('prog').style.width=(s.k*100/(route63.length-1))+'%'
  mount48.hidden=true
  $('give').hidden=!ready63();$('give').textContent=act
@@ -8604,7 +8717,7 @@ function build65(){
   for(const d of [-.83,.83])box(16.6,.24,z+d,.41,.44,.09,iron)
  }
  sign(13.48,3.16,0,-Math.PI/2,9.9,.77,'TERMINAL PANCASILA')
- sign(16,2.8,-4.49,Math.PI,3.1,.59,'03   •   KAWALU','#164681')
+ sign(16,2.8,-4.49,Math.PI,3.1,.59,'03  •  04  •  05','#164681')
  for(const [i,no] of ['04','05'].entries()){
   const x=21.75+i*3.5,van=traffic.find(v=>v.no===no).van.clone()
   van.rotation.y=Math.PI;van.position.set(x,.045,0);van.visible=true;plaza65.add(van)
