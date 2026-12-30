@@ -8499,17 +8499,11 @@ function line67(no){
 function dispatch67(no){
  route63=line67(no)
  bays64=no==='03'?bays03:route63.map((_,k)=>atPool65(k)?bays03[0]:curb64(k))
- if(!models67.has(no)){
-  const model=traffic.find(v=>v.no===no).van.clone()
-  model.visible=false;scene.add(model);models67.set(no,model)
- }
  coach63=models67.get(no)
  door63=coach63.getObjectByName('Pintu penumpang')
  if(door63){door63.visible=true;door63.position.z=0}
  // One shared departure stand, the other vans remain in the holding area.
- standby66.clear()
- const waiting=coach63.clone();waiting.visible=true;waiting.position.set(0,0,0);waiting.rotation.set(0,0,0)
- standby66.add(waiting)
+ for(const [id,van] of waiting68)van.visible=id===no
 }
 var shift63=null
 function shiftMenu63(no='03'){
@@ -8603,6 +8597,12 @@ function status63(){
   near||dist<28?ask+(!headingOK?'Putar arah':s.k?'Menepi kiri & berhenti':'Berhenti di penanda'):
   clock<until?warning:'Ikuti GPS · '+act
  if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(!s.k?'Berhenti di belakang angkot '+s.no:dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak '+s.no)
+ if(s.k===1&&!s.wait){
+  const [x,z]=local65(bike.position.x,bike.position.z)
+  if(ready63())$('info').textContent='Ketuk Ngetem · tunggu penumpang naik'
+  else if(Math.abs(x-11)<1.32&&Math.abs(z)<2.6&&headingOK)$('info').textContent='Lepas gas dan berhenti untuk ngetem'
+  else if(z>=2.6&&z<10&&x>6&&x<14)$('info').textContent='Kembali ke petak '+s.no+' · belum ngetem'
+ }
  $('prog').style.width=(s.k*100/(route63.length-1))+'%'
  mount48.hidden=true
  $('give').hidden=!ready63();$('give').textContent=act
@@ -8865,7 +8865,21 @@ function build65(){
  plaza65.updateMatrixWorld(true)
 }
 build65()
-const standby66=coach63.clone()
+// Register every playable and waiting mesh before installInstances27 assigns
+// layer 0 masks. A late clone inherits hidden parts without their pool entries.
+const standby66=new T.Group(),waiting68=new Map()
+for(const no of Object.keys(lines67)){
+ if(!models67.has(no)){
+  const model=traffic.find(v=>v.no===no).van.clone()
+  model.visible=false;scene.add(model);models67.set(no,model)
+ }
+ const waiting=models67.get(no).clone()
+ const door=waiting.getObjectByName("Pintu penumpang")
+ if(door){door.visible=true;door.position.z=0}
+ waiting.position.set(0,0,0);waiting.rotation.set(0,0,0)
+ waiting.visible=no==='03'
+ standby66.add(waiting);waiting68.set(no,waiting)
+}
 standby66.position.set(11,.045,1.35);standby66.rotation.y=Math.PI
 standby66.visible=true;plaza65.add(standby66)
 function blocked66(p,margin){
