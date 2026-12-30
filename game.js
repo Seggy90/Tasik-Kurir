@@ -5197,7 +5197,10 @@ body.seated49 :is(#gas,#brake,#wheel,#extra,aside){display:none!important}
 #warkop49 div:last-child button:first-child{background:#ffcf69;color:#102831}
 @media(orientation:portrait){#warkop49{width:min(94vw,390px);right:50%;transform:translateX(50%);max-height:48dvh}}
 @media(orientation:landscape) and (max-height:480px){#warkop49{font-size:12px;width:min(42vw,320px);padding:9px;max-height:calc(100dvh - 74px - env(safe-area-inset-bottom))}#warkop49 button{min-height:32px;padding:5px 1px}#warkop49 p{margin:5px 0 3px}#warkop49 em{font-size:11px}}
-#mount48{background:#ffd56e;color:#102831;font-weight:800;min-height:42px;white-space:nowrap}
+#gate57{display:none;position:fixed;right:12px;top:64px;z-index:6;background:#19554b;color:white;padding:11px 14px}
+body.walking48:not(.yard57):not(.seated49) #gate57{display:block}
+body.yard57 :is(#tags,#weather,#visor,#startMotor,#give){display:none!important}
+#use57,#mount48{background:#ffd56e;color:#102831;font-weight:800;min-height:42px;white-space:nowrap}
 body.walking48 :is(#actions,#cockpit,#dash,#bar,#panel5,#greet,#assist,#give,#startMotor){display:none!important}
 body.walking48 #extra{left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:7}
 @media(orientation:landscape){body.walking48 #extra{bottom:calc(30px + env(safe-area-inset-bottom))}}
@@ -5310,7 +5313,7 @@ let townBus56,nextBird56=0,nextTrain56=3,nextCup56=1,nextDrum56=0
 function town56(){
  const now=ac.currentTime
  if(!townBus56){townBus56=ac.createGain();townBus56.connect(ac.destination)}
- const live=sound&&mode&&!talking&&!done&&!document.hidden
+ const live=!visit57&&sound&&mode&&!talking&&!done&&!document.hidden
  townBus56.gain.setTargetAtTime(live?1:0,now,.03)
  if(!live)return
  function cue(start,end,level,len,delay=0,type='sine'){
@@ -5345,6 +5348,7 @@ function town56(){
 function soundUpdate(){
  if(!ac)return
  town56()
+ if(visit57){volume.gain.setTargetAtTime(0,ac.currentTime,.05);noiseVolume.gain.setTargetAtTime(0,ac.currentTime,.05);return}
  rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+(manual35?speed*15/Math.max(gear,1):speed*3.4+throttle35*31)+(gas?18:0),ac.currentTime,.075)
  volume.gain.setTargetAtTime(sound&&mode&&!talking&&engine&&!done?(gas?.078:.032):0,ac.currentTime,.055)
  noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(rain55*.046+(1-rain55)*speed*.00085):0,ac.currentTime,.09)
@@ -5516,6 +5520,11 @@ onkeydown=e=>{
  if(talking){if(e.code==='Escape')closeTalk();return}
  if(!mode||done)return
  let c=e.code
+ if(visit57){
+  if(c==='Escape'){leave57();return}
+  if(c==='KeyF'&&!e.repeat)action57?.()
+  if(!arrows[c]&&!['ArrowUp','KeyW','KeyS'].includes(c))return
+ }
  if(foot48&&c==='KeyB'&&!e.repeat){phone54();return}
  if(seated49){if(c==='Escape'&&!e.repeat)stand49();return}
  if(c==='KeyX'){if(!e.repeat)mount48.onclick();return}
@@ -5821,12 +5830,16 @@ function fit56(){
  garage56.active=rideModel
  garage56[rideModel]=[modPaint,modRim,exhaust]
  dress();save()
+ if(visit57){
+  if(visit57.foot)for(const m of saved48.keys())m.visible=false
+  paint57()
+ }
 }
 function workshop(){
  if(speed>.2||gas||fallen)return notice('Berhenti dan tegakkan motor dulu')
  const a=account
- card54('GARASI   /   '+machines[rideModel],money54(a.money)+'\nMesin '+a.tune+'/3 · BBM '+Math.ceil(a.fuel)+'%\n'+(foot48?'Naik motor dulu untuk mengganti kendaraan atau suku cadang.':'Setelan tiap motor disimpan di browser ini.'),[
- ['Rumah Mang Dadang',()=>home56()],
+ card54('GARASI   /   '+machines[rideModel],money54(a.money)+'\nMesin '+a.tune+'/3 · BBM '+Math.ceil(a.fuel)+'%\n'+(foot48&&!visit57?'Naik motor dulu untuk mengganti kendaraan atau suku cadang.':'Setelan tiap motor disimpan di browser ini.'),[
+ visit57?['Kembali ke pekarangan',closeTalk]:['Pulang · Pekarangan 3D',enter57],['Rumah Mang Dadang',()=>home56()],
  ['Pilih kendaraan',vehicles56],['Bengkel',()=>shop56()],
  ['Belok · '+settings8[sensitivity8],changeSteering8],['Tutup',closeTalk]])
 }
@@ -5845,12 +5858,12 @@ function home56(msg='Wilujeng sumping, Mang!'){
  style.backgroundSize='100% 72px';style.backgroundPosition='center 8px';style.backgroundRepeat='no-repeat';style.paddingTop='87px'
 }
 function vehicles56(){
- if(foot48)return workshop()
+ if(foot48&&!visit57)return workshop()
  card54('PILIH KENDARAAN','Setelan motor akan ikut berganti. L300 hanya untuk sesi ini.',[
- ...machines.map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Garasi',workshop]])
+ ...machines.slice(0,visit57?.foot?5:6).map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Garasi',workshop]])
 }
 function shop56(msg='Pilih komponen untuk melihat harga.'){
- if(foot48)return workshop()
+ if(foot48&&!visit57)return workshop()
  const buttons=[]
  if(rideModel!==5)parts56.forEach(([part,names],i)=>buttons.push([part+' · '+names[[modPaint,modRim,exhaust][i]],()=>options56(i)]))
  if(account.tune<3)buttons.push(['Akselerasi +1 · Rp20.000',()=>pay56('Akselerasi',20000,()=>account.tune++)])
@@ -6145,7 +6158,7 @@ function reply49(yes){
 }
 function canSit49(){
  const p=dad48.position
- return foot48&&!seated49&&p.distanceToSquared(seat49)<3.25&&
+ return !visit57&&foot48&&!seated49&&p.distanceToSquared(seat49)<3.25&&
  (p.x-seat49.x)*Math.sin(coffee48.rotation.y)+(p.z-seat49.z)*Math.cos(coffee48.rotation.y)>-.17
 }
 sit49.onclick=()=>{
@@ -6197,6 +6210,165 @@ function rest49(dt){
 }
 
 let walking54=0
+// A separate, lazy courtyard. Keep the city, parked bike and route in place.
+let yard57=null,visit57=null,action57=null
+const places57=['Rumah','Garasi','Bengkel']
+const gate57=document.createElement('button')
+gate57.textContent='Pulang';gate57.id='gate57';gate57.onclick=()=>enter57()
+document.body.append(gate57)
+const use57=document.createElement('button')
+use57.id='use57';use57.hidden=true;use57.onclick=()=>action57?.()
+$('extra').prepend(use57)
+function build57(){
+ const world=new T.Scene(),blocks=[],walls=[],shell=new T.Group(),details=new T.Group()
+ world.add(shell,details)
+ const sky=new T.HemisphereLight(0xfff4de,0xb2b7bd,1.52),sun=new T.DirectionalLight(0xffdfaa,1.72)
+ sun.position.set(-6,11,7);sun.castShadow=true
+ Object.assign(sun.shadow.camera,{left:-14,right:14,bottom:-13,top:13,near:.1,far:42})
+ sun.shadow.mapSize.setScalar(mobile45?512:2048);sun.shadow.normalBias=.027;sun.shadow.bias=-.00045
+ world.add(sky,sun)
+ const unit=new T.BoxGeometry(),wood=0x774833,cream=0xf3ddb7,ink=0x243a40
+ function box(x,y,z,w,h,d,c,solid=0){
+  const m=obj(solid?shell:details,unit,c,x,y,z);m.scale.set(w,h,d)
+  if(solid){
+   const bounds=[x-w/2,x+w/2,z-d/2,z+d/2]
+   blocks.push(bounds);if(solid===2)walls.push(bounds)
+  }
+  return m
+ }
+ function sign(x,y,z,w,h,label,bg){
+  const m=badge8(world,label,w,h,y,z,bg);m.position.x=x;m.rotation.y=0
+ }
+ box(0,-.11,0,36,.2,32,0x918f79)
+ for(let i=-10;i<=10;i++)for(let j=0;j<9;j++)box(i,-.02,j+.5,.985,.04,.985,[0xb9ae96,0xcac1ac,0xc1b8a0][Math.abs(i+j)%3])
+ for(let k=0;k<3;k++){
+  const x=(k-1)*6,c=[cream,0x719388,0xb24e39][k],gap=k?1.84:1.03
+  box(x,-.04,-3,5.96,.08,6,0xd5c7b2)
+  for(let j=0;j<6;j++){
+   box(x,.002,-j-.5,5.9,.004,.012,0x958d80)
+   box(x+j-2.5,.002,-3,.012,.004,5.9,0x958d80)
+  }
+  box(x,1.65,-6,6,3.3,.18,c,2)
+  for(const s of [-1,1]){
+   box(x+s*2.93,1.65,-3,.13,3.3,6,c,2)
+   box(x+s*(3+gap)/2,1.65,0,3-gap,3.3,.17,c,2)
+   box(x+s*gap,1.29,.1,.13,2.58,.24,k?ink:wood,2)
+   box(x+s*2.8,1.4,.55,.13,2.8,.13,wood,2)
+   if(!k){
+    box(x+s*1.94,1.53,.11,1.18,1.42,.09,wood)
+    for(let n of [-1,1])box(x+s*1.94+n*.268,1.53,.17,.48,1.24,.04,0x577e83)
+   }
+  }
+  box(x,2.93,0,gap*2,.74,.18,c)
+  box(x,3.27,-3,6,.1,6,cream)
+  for(let s of [-1,1])box(x,3.91,-3+s*1.88,6.08,.16,4.06,k===1?0x3b5958:0x994631).rotation.x=s*.31
+  box(x,4.58,-3,6.1,.21,.24,wood)
+  box(x,2.61,.43,6,.12,1.15,ink)
+  sign(x,3,.15,3.65,.61,['IMAH DADANG','GARASI','BENGKEL TASIK'][k],['#70452e','#166452','#842f21'][k])
+  sign(x,2.07,-5.88,3,.54,['Wilujeng sumping','PILIH MOTOR','SERVIS & MODIF'][k],'#153a40')
+  box(x,3.12,-3,1.65,.09,.25,0xffefbb)
+  const light=new T.PointLight(0xffd9a3,mobile45?3.4:5,5.5,1.5)
+  light.position.set(x,2.8,-3);world.add(light)
+ }
+ // Teak daybed with bolsters, woven rug, side table and a slatted partition.
+ box(-6,.22,-4.77,3.3,.44,1.62,wood,1)
+ box(-6,.53,-4.77,3.24,.2,1.58,0xf8ead3)
+ box(-5.45,.66,-4.77,2,.09,1.6,0x257b72)
+ ball(details,0xfff0d0,.37,.13,.61,-7.08,.71,-4.73)
+ for(let j=0;j<8;j++)box(-6,.015,-3.43+j*.21,3.38,.018,.21,j%3?0x9c4934:0xe9bb68)
+ box(-8.29,.39,-3,.78,.78,1.02,wood,1)
+ for(let i=0;i<13;i++)box(-3.25,1.29,-5+i*.28,.12,2.55,.11,wood)
+ // Racks, workbench, socket tools and two bike stands.
+ for(const x of [0,6]){
+  box(x,.47,-5.37,4.6,.94,.82,ink,1)
+  box(x,.99,-5.37,4.72,.09,.9,wood)
+  for(let i=0;i<8;i++){
+   box(x-1.96+i*.56,.53,-4.94,.51,.69,.045,x?0xb8462b:0x398378)
+   box(x-1.96+i*.56,.74,-4.9,.23,.04,.04,cream)
+   rod(details,[x-1.8+i*.5,1.23,-5.78],[x-1.8+i*.5,1.66,-5.78],.036,0xbcc4bc)
+  }
+  box(x,.056,-3.45,2.54,.11,1.14,x?0xbe492d:0x516466,1)
+  for(let j=0;j<4;j++)obj(details,new T.TorusGeometry(.31,.1,8,24),0x242629,x+2,.12+.21*j,-3.85).rotation.x=Math.PI/2
+  blocks.push([x+1.56,x+2.44,-4.3,-3.4])
+ }
+ const displays=[0,6].map(x=>{
+  const model=skutik(T,false,true,true)
+  model.rotation.y=-1.15;model.position.set(x,.12,-3.45);world.add(model)
+  model.traverse(m=>{if(m.isMesh)m.castShadow=true})
+  return model
+ })
+ for(const s of [-1,1]){
+  box(s*10,.64,1,.19,1.28,17,0x876e54,2)
+  for(let j=0;j<6;j++){
+   const x=s*11,z=j*3-7
+   box(x,1.8,z,.36,3.6,.36,wood)
+   ball(details,j%2?0x416e47:0x60884c,1.86,2,2.1,x,3.7,z)
+  }
+ }
+ box(0,.68,9,20,1.36,.2,0x876e54,2)
+ for(let j=-6;j<=6;j++)ball(details,0x467356,2.2,1.38,1.3,j*1.65,1.22,10)
+ batch8(shell);batch8(details)
+ for(const g of [shell,details])g.children[0].receiveShadow=true
+ world.background=new T.Color()
+ return {world,blocks,walls,sky,sun,displays}
+}
+function paint57(){
+ for(const model of yard57.displays)model.traverse(m=>{
+  if(!m.isMesh)return
+  if(m.name==='Velg')m.material.color.setHex(alloys56[modRim]).convertLinearToSRGB()
+  else if(m.userData.tint57||m.material.color.getHex(T.LinearSRGBColorSpace)===0x788ca6){
+   m.userData.tint57=true;m.material.color.setHex(colors56[modPaint]).convertLinearToSRGB()
+  }
+ })
+}
+function enter57(){
+ if(!mode||done||seated49||fallen||speed>.2||gas||visit57)return
+ if(talking)closeTalk()
+ yard57??=build57();paint57()
+ visit57={pos:dad48.position.clone(),angle:angle48,foot:foot48,open:opening48,masks:[],near:cam.near,far:cam.far}
+ dad48.traverse(m=>{visit57.masks.push([m,m.layers.mask]);m.layers.set(0)})
+ yard57.world.add(dad48);dad48.visible=true;dad48.position.set(-6,0,5.4)
+ angle48=0;foot48=true;opening48=false;release()
+ document.body.classList.add('walking48','yard57')
+ $('exit').textContent='Kembali';$('gas').textContent='Jalan';$('brake').textContent='Mundur'
+ mount48.hidden=sit49.hidden=true
+ yard57.world.background.setHex(night?0x17293c:0xaad8ed)
+ yard57.sun.intensity=night?.28:1.72;yard57.sky.intensity=night?.56:1.52
+ r.shadowMap.needsUpdate=true;walk48(0)
+}
+function leave57(){
+ const v=visit57
+ if(!v)return
+ if(talking)closeTalk()
+ release();scene.add(dad48);dad48.position.copy(v.pos);angle48=dad48.rotation.y=v.angle
+ for(const [m,mask] of v.masks)m.layers.mask=mask
+ foot48=dad48.visible=v.foot;opening48=v.open;cam.near=v.near;cam.far=v.far
+ visit57=action57=null;use57.hidden=true
+ document.body.classList.remove('yard57');document.body.classList.toggle('walking48',foot48)
+ $('exit').textContent='Peta';$('gas').textContent=foot48?'Jalan':'GAS';$('brake').textContent=foot48?'Mundur':'REM'
+ r.shadowMap.needsUpdate=true;dirty=true;last=cityTime=performance.now()
+ if(foot48)walk48(0)
+}
+function clear57(x,z,list=yard57.blocks,pad=.29){
+ return Math.abs(x)<9.55&&z<8.57&&z> -5.6&&!list.some(([a,b,c,d])=>x>a-pad&&x<b+pad&&z>c-pad&&z<d+pad)
+}
+function room57(p,dx,dz){
+ const k=clamp(Math.round(p.x/6)+1,0,2),offset=p.x-(k-1)*6
+ let reach=3.6
+ for(let t=.12;t<=reach;t+=.09)if(!clear57(p.x-dx*t,p.z-dz*t,yard57.walls,.13)){reach=Math.max(.04,t-.12);break}
+ const first=reach<1.1
+ dad48.visible=!first
+ cam.near=.035;cam.far=75
+ cam.position.set(p.x-dx*(first?0:reach),first?1.59:2.03,p.z-dz*(first?0:reach))
+ cam.lookAt(p.x+dx*1.65,first?1.48:1.09,p.z+dz*1.65)
+ const near=p.z< -1.36&&Math.abs(offset)<1.91
+ action57=near?[()=>home56(),vehicles56,()=>shop56()][k]:null
+ use57.hidden=!near;use57.textContent=['Istirahat','Pilih kendaraan','Modifikasi'][k]
+ $('cap').textContent='MANG DADANG  ·  '+(p.z<0?places57[k]:'PEKARANGAN')
+ $('title').textContent=near?use57.textContent:'Rumah · Garasi · Bengkel'
+ $('info').textContent=near?(mobile45?'Ketuk tombol kuning':'Tekan F untuk berinteraksi'):p.z<0?'Dekati '+(k?'motor':'tempat tidur'):'Masuk lewat pintu terbuka'
+}
+
 function walk48(dt){
  if(seated49){rest49(dt);return}
  sit49.hidden=!canSit49()
@@ -6211,9 +6383,14 @@ function walk48(dt){
   const step=dt*(move>0?1.68:-1.09)
   const q=p.clone()
   q.x+=dx*step;q.z+=dz*step
-  if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
+  if(visit57){
+   const before=p.clone()
+   if(clear57(q.x,p.z))p.x=q.x
+   if(clear57(p.x,q.z))p.z=q.z
+   moved=p.distanceTo(before)*Math.sign(step);gait48+=moved*5.38
+  }else if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
  }
- p.y=curb31(p.x,p.z)
+ p.y=visit57?0:curb31(p.x,p.z)
  walking54+=((moved?1:0)-walking54)*(-Math.expm1(-dt*14))
  const stride54=Math.sin(gait48)*walking54
  chest48.position.y=.024*Math.abs(stride54)+.005*Math.sin(clock*2.4)*(1-walking54)
@@ -6225,6 +6402,7 @@ function walk48(dt){
   knee.rotation.x=-.59*lift;leg.rotation.x=.36*swing+.29*lift
   arm.rotation.x=-.32*swing+.08;leg.position.y=.826-.043*swing*swing
  }
+ if(visit57)return room57(p,dx,dz)
  const distance=p.distanceTo(b),near=nearBike48()
  mount48.hidden=!near
  if(opening48){
@@ -6550,6 +6728,7 @@ $('greet').onclick=()=>{
 jump();$("chat").hidden=false;function leg(){release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){
+ if(visit57)leave57()
  order49=null;wait49=22;warning='';until=0
  if(foot48)setFoot48(false)
  mount48.hidden=true
@@ -6582,6 +6761,7 @@ $('start').onclick=()=>{
  riding45=true;startup45?.ride(sound);landscape7();run(true)
 }
 $('exit').onclick=()=>{
+ if(visit57)return leave57()
  run(false)
  if(ownsScreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
 }
@@ -7171,14 +7351,14 @@ const present29=(()=>{
    gl_FragColor=vec4(clamp(c,0.,1.),1.);
   }`)
  const quad=new T.Mesh(plane,blur);quad.frustumCulled=false;screen.add(quad)
- return ()=>{
+ return (world57=scene)=>{
   const w=r.domElement.width,h=r.domElement.height
   const divisor=mobile45?4:2,dw=Math.max(1,Math.ceil(w/divisor)),dh=Math.max(1,Math.ceil(h/divisor))
   if(frame.width!==w||frame.height!==h){
    frame.setSize(w,h);ping.setSize(dw,dh);pong.setSize(dw,dh)
   }
-  r.setRenderTarget(frame);r.render(scene,cam);paintRear()
-  const full47=!mobile45||level45>=2
+  r.setRenderTarget(frame);r.render(world57,cam);if(!visit57)paintRear()
+  const full47=!visit57&&(!mobile45||level45>=2)
   grade.uniforms.air41.value=full47?air.texture:empty47
   if(full47)scatter41(dw,dh)
   grade.uniforms.glow.value=mobile45&&level45===0?empty47:pong.texture
@@ -7517,11 +7697,16 @@ function quickStart53(hash){
 }
 await stage45(97,'Menggambar tampilan pertama…')
 quickStart53(window.location?.hash)
-let cityTime=0,lastPaint=0;function frame(t){if(!first45)requestAnimationFrame(frame);
+let lastPaint57=0,cityTime=0,lastPaint=0;function frame(t){if(!first45)requestAnimationFrame(frame);
 if(!first45&&!talking&&!done)pace45(t-last);if(talking||done){
   if(waitingPhone54)tickPhone54(clamp((t-last)/1000,0,.1))
   soundUpdate();last=t;return
  }let dt=clamp((t-last)/1000,0,.1);last=t;if(!first45&&!dirty&&!mode&&follow<0&&t-lastPaint<105)return;lastPaint=t;dirty=false
+if(visit57){
+ walk48(dt);soundUpdate();cam.updateProjectionMatrix()
+ if(!mobile45||t-lastPaint57>95) {r.shadowMap.needsUpdate=true;lastPaint57=t}
+ present29(yard57.world);return
+}
 if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
 else if(mode)drive(dt)
 citizens.forEach((person,i)=>{person.rotation.z=.016*Math.sin(t*.002+i);person.scale.y=1+.006*Math.sin(t*.003+i)})
