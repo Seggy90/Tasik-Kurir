@@ -2745,9 +2745,10 @@ function animateCars(dt){
  nearby=null
  for(let w of walkers){
   if(w.noPath)continue
-  let {m,curve,start,len,side,phase}=w,f=clock*1.04/Math.max(1,start*.7)+phase,u=clamp((start+Math.sin(f)*Math.min(7,start*.7))/len,.002,.998)
+  if(w.mid62&&((focus.x-w.mid62.x)**2+(focus.z-w.mid62.z)**2>(mode?(mobile45?53:73):114)**2)){w.m.visible=false;continue}
+  let {m,curve,start,len,side,phase}=w,f=clock*(w.pace62||1.04)/Math.max(1,start*.7)+phase,u=clamp((start+Math.sin(f)*Math.min(7,start*.7))/len,.002,.998)
   let p=point(curve,u),dir=tangent(curve,u)
-  m.position.set(p.x+dir.z*side,curb31(p.x,p.z)||.055,p.z-dir.x*side)
+  m.position.set(p.x+dir.z*side,w.mid62?.056:curb31(p.x,p.z)||.055,p.z-dir.x*side)
   m.visible=(mode||follow>=0||d<250)&&Math.hypot(m.position.x-focus.x,m.position.z-focus.z)<(mode?64:105)
   if(!m.visible)continue
   const facing=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)
@@ -4983,6 +4984,22 @@ for(let v of traffic)if(v.freight||v.carry||v.no){
  if(v.freight)v.bundle=ball(v.van,0xe2c89e,.207,.192,.285,-.13,1.128,.47)
 }
 const roadUsers55=walkers.concat(passengers55)
+// Keep the two shopping approaches on the mapped carriageways, never on the promenade.
+function shoppingTraffic62(pts,count,shift){
+ const curve=routeCurve(pts),len=curve.getLength()
+ for(let j=0;j<count;j++){
+  const id=j+shift,moto=id%3!==1
+  const van=moto?skutik(T,true,true):sedan(palette[id%5],id%2?'Xenia':'Avanza',90+id)
+  if(moto)van.traverse(m=>{if(m.material?.color&&m.material.color.r>.94&&m.material.color.g>.5&&m.material.color.b<.25)m.material.color.setHex(palette[id%5])})
+  scene.add(van)
+  traffic.push({van,curve,len,moto,offset:(j+.27+.12*(id%4))/count,private:true,lane:moto?2.92:1.54,shopping62:true})
+ }
+}
+const pasar62=roads.filter(([n])=>n==='Jalan Pasar Wetan').map(r=>r[2]).sort((a,b)=>b[0][1]-a[0][1])
+const west62=pasar62.flatMap((p,i)=>i?p.slice(1):p)
+shoppingTraffic62(specs[2][3].slice(4,21),mobile45?9:14,0)
+shoppingTraffic62(west62,mobile45?5:8,15)
+shoppingTraffic62(west62.slice().reverse(),mobile45?5:8,24)
 let parade=routeCurve(specs[3][3])
 for(let j=0;j<6;j++){
  const van=skutik(T,true,true);scene.add(van)
@@ -8110,6 +8127,43 @@ function installInstances27(){
 }
 await stage45(86,'Memeriksa jalur pejalan kaki…')
 slice31(city);slice31(post);mountLot58();walkRoutes31()
+// Separate walking strips between the stalls. Keep the middle and both road crossings clear.
+function shoppers62(){
+ const co=Math.cos(.312),si=Math.sin(.312)
+ const at=(u,v)=>[-87.66-co*u+si*v,369.64-si*u-co*v]
+ const tracks=[]
+ for(const w of walkers)if(!w.noPath){
+  const p=point(w.curve,.5)
+  if(p.x< -91&&p.x> -450&&p.z>235&&p.z<385)tracks.push([p.x,p.z,w.len*.36+.77])
+ }
+ const rows=mobile45?3:4
+ for(let lane=0;lane<rows;lane++){
+  const lateral=[-2.65,2.65,-1.32,1.32][lane]
+  const step=mobile45?20:17
+  for(let u=24+lane*2;u<349;u+=step){
+   const seed=lane*17+Math.round(u/step),v=lateral+.08*((seed*7)%5-2)
+   let start=null,a,b,longest=0
+   for(let j=0;j<=step*4;j++){
+    const t=u+j*.25,[x,z]=at(t,v)
+    if(j<step*4-4&&t<354&&verge31(x,z).edge>.48&&clearance31(walls31,x,z)>.45&&!occupied39(x,z)&&!tracks.some(([X,Z,r])=>(X-x)**2+(Z-z)**2<r*r)){
+     start??=t
+     if(t-start>longest){longest=t-start;a=start;b=t}
+    }else start=null
+   }
+   if(longest<4)continue
+   const curve=routeCurve([at(a,v),at(b,v)]),len=curve.getLength()
+   const src=walkers[(seed*7+lane*3)%36],m=src.m.clone(),parts=new Map()
+   function pair(o,c){parts.set(o,c);o.children.forEach((p,i)=>pair(p,c.children[i]))}
+   pair(src.m,m)
+   const limbs=src.limbs.map(({leg,arm,knee,s})=>({leg:parts.get(leg),arm:parts.get(arm),knee:parts.get(knee),s}))
+   m.visible=false;m.scale.setScalar(.95+.015*(seed%7));scene.add(m)
+   const w={m,torso:parts.get(src.torso),limbs,idx:src.idx,curve,len,start:len*.5,side:0,phase:seed*2.39+lane,pace62:.78+.075*(seed%7),mid62:point(curve,.5)}
+   walkers.push(w);roadUsers55.push(w)
+  }
+ }
+}
+shoppers62()
+
 await stage45(92,'Menyiapkan pencahayaan…')
 installInstances27()
 // Landing shortcuts use the same mission and safe mounting checks as the map.
