@@ -5058,7 +5058,7 @@ document.body.insertAdjacentHTML('beforeend',`
   <button id="back6" aria-label="Mundur">↓</button>
   <button id="right6" aria-label="Belok kanan">→</button>
  </div>
- <div id="actions"><button id="turnL">◀ Sein</button><button id="turnR">Sein ▶</button><button id="light5">Lampu</button><button id="stand5">Standar</button><button id="horn5">Klakson</button><button id="clutch" title="Transmisi otomatis">AUTO</button><button id="down5">−</button><button id="up5">+</button></div>
+ <div id="actions"><button id="turnL">◀ Sein</button><button id="turnR">Sein ▶</button><button id="light5">Lampu</button><button id="stand5">Standar</button><button id="horn5">Klakson</button><button id="autoGear" title="Transmisi otomatis">AUTO</button><button id="down5">−</button><button id="up5">+</button></div>
  <button id="startMotor" hidden>Starter</button><div id="cockpit"></div>
 </section>`)
 let engine=true,gear=1,stand=false,fallen=false,reverseHeld=false,backing=false,warning='',until=0,damage=0,started=0,contract=null,codOK=false
@@ -5093,7 +5093,7 @@ $('weather').onclick=$('season').onclick=cycle
 $('camera5').onclick=()=>{view=(view+1)%4;$('camera5').textContent=['Belakang','Helm','Roda','Bonceng'][view]}
 $('sound5').onclick=()=>{sound=!sound;$('sound5').textContent=sound?'Suara ✓':'Senyap';voice.muted=!sound;soundUpdate()}
 $('horn5').onclick=horn
-// Automatic by default. +/- is a brief ratio override, never a clutch gate.
+// Automatic by default. +/- is a brief ratio override, no extra input required.
 const ratios35=[0,6.8,10,13,16,20],up35=[0,5.9,9.1,12.1,15.1],down35=[0,0,4.7,7.9,10.8,13.8]
 let manual35=0,throttle35=0,pressure35=0,decel35=0,bank35=0,heave35=0,nod35=0
 let intent35=0,dwell35=0,cancel35=0,manualSignal35=false,flash35=0
@@ -5130,7 +5130,7 @@ function shift(k){
  if(next===gear||speed>ratios35[next])return
  gear=next;manual35=4;beep(98,.08)
 }
-$('clutch').onclick=()=>{manual35=0;automatic35(0)}
+$('autoGear').onclick=()=>{manual35=0;automatic35(0)}
 function zero35(){
  manual35=throttle35=pressure35=decel35=bank35=heave35=nod35=0
  intent35=dwell35=flash35=0;setSignal35(0);gear=1
@@ -6060,12 +6060,12 @@ function drive(dt){
  let ready=remaining<4&&speed<.25&&!fallen
  let n=contract?.index===8?'Sprint fiktif · '+Math.max(0,Math.ceil(195-timer+started))+' dtk':seg?.name||'Gang lingkungan'
  $('title').textContent=contract?contract.name:ready?people[stage][0]:'Antar ke '+names[stage]
- $('info').textContent=clock<until?warning:ready?'Tekan '+(contract?'Serahkan':'Ngobrol'):L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
+ $('info').textContent=clock<until?warning:ready?'Tekan Serahkan':L<44?['🔴 REM • ','🟡 Hati-hati • ','🟢 Jalan • '][lamp]+n:remaining<14?'REM · berhenti dalam 4 m':n
  $('cockpit').innerHTML='<strong>'+Math.round(speed*3.6)+'</strong> km/h · <b id="gear5">'+(backing?'R':gear||'N')+'</b><em>BBM '+Math.ceil(account.fuel)+' · '+Math.ceil(account.energy)+'%</em>'
  mount48.hidden=fallen||speed>.08||rideModel===5||gas
- $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent=contract?'Serahkan':'Ngobrol'
+ $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent='Serahkan'
  target.visible=!ready
- for(let [id,on] of [['gas',gas],['brake',brake],['clutch',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
+ for(let [id,on] of [['gas',gas],['brake',brake],['autoGear',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
 }
 function paintRear(){
  if(!mode||view!==1||fallen)return
@@ -7045,7 +7045,23 @@ await stage45(86,'Memeriksa jalur pejalan kaki…')
 slice31(city);slice31(post);walkRoutes31()
 await stage45(92,'Menyiapkan pencahayaan…')
 installInstances27()
+// Landing shortcuts use the same mission and safe mounting checks as the map.
+function quickStart53(hash){
+ if(hash!=='#antar'&&hash!=='#warung')return
+ run(true)
+ if(hash==='#antar'&&foot48)mount48.onclick()
+ // Navigation is not a user gesture. Resume suspended audio on the first input.
+ const unlock=()=>{
+  if(mode&&ac?.state==='suspended')ac.resume().catch(()=>{})
+  if(mode&&mobile45&&innerHeight>innerWidth)landscape7()
+  window.removeEventListener('pointerdown',unlock)
+  window.removeEventListener('keydown',unlock)
+ }
+ window.addEventListener('pointerdown',unlock)
+ window.addEventListener('keydown',unlock)
+}
 await stage45(97,'Menggambar tampilan pertama…')
+quickStart53(window.location?.hash)
 let cityTime=0,lastPaint=0;function frame(t){if(!first45)requestAnimationFrame(frame);
 if(!first45&&!talking&&!done)pace45(t-last);if(talking||done){soundUpdate();last=t;return}let dt=clamp((t-last)/1000,0,.1);last=t;if(!first45&&!dirty&&!mode&&follow<0&&t-lastPaint<105)return;lastPaint=t;dirty=false
 if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
