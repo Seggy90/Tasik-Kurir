@@ -732,7 +732,14 @@ function pace45(ms){
  else if(fast45>=6&&level45<3){level45++;resize()}
 }
 onresize=resize;resize()
-function jump(){let i=$('sel').selectedIndex;follow=i>=5&&i<10?(i-5)*3:-1;$('tools').hidden=follow>=0;if(i===2||$('sel').value==='hz7'){
+function jump(){
+ if($('sel').value==='panca65'){
+  follow=-1;dirty=true;$('tools').hidden=false
+  ;[x,z,d,yaw,pitch]=[781.3,73.2,54,-2.04,.53]
+  $('title').textContent='Terminal & Pasar Pancasila';$('info').textContent='Jl. Ahmad Yani · peron dan los pasar'
+  return
+ }
+ let i=$('sel').selectedIndex;follow=i>=5&&i<10?(i-5)*3:-1;$('tools').hidden=follow>=0;if(i===2||$('sel').value==='hz7'){
  const station=i===2
  ;[x,z,d,yaw,pitch]=station?[347,-398,25,-.61,.15]:[-84,349,24,-.16,.127]
  dirty=true;$('title').textContent=station?'Stasiun Tasikmalaya':'Jl. HZ Mustofa'
@@ -5629,9 +5636,16 @@ function navigation(p,seg,dest){
  if(gps58){
   score+=approach58.distanceTo(apron58)
   if(Math.hypot(p.x-approach58.x,p.z-approach58.z)<12){gpsPath.length=1;score=p.distanceTo(apron58)}
+  if(active61===stops65[0])guide65(p)
   gpsPath.push([apron58.x,apron58.z])
   gpsText=Math.round(isFinite(score)?score:p.distanceTo(apron58))+' m · '+places57[active61.k]
   dest=apron58
+ }
+ if(shift63&&atPool65(shift63.k)){
+  const lane=bays64[shift63.k].lane
+  if(p.distanceTo(pool63)<22){gpsPath.length=1;score=p.distanceTo(lane)}
+  guide65(p);gpsPath.push([lane.x,lane.z]);dest=lane
+  gpsText=Math.round(isFinite(score)?score:p.distanceTo(lane))+' m · Peron 03'
  }
  if(isFinite(score))stroke(gpsPath,4.6,'#50f2c7')
  else{g.setLineDash([3,4]);stroke([[p.x,p.z],[dest.x,dest.z]],2,'#ffb456');g.setLineDash([])}
@@ -6040,6 +6054,10 @@ let foot48=false,opening48=false,angle48=0,gait48=0,oldView48=0,oldLight48=false
 function point48(x,z){return new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),coffee48.rotation.y).add(coffee48.position)}
 function safe48(p){
  if(stallHit63(p))return false
+ if(p.distanceToSquared(pool63)<3600){
+  const [x,z]=local65(p.x,p.z)
+  if(actors65.some(a=>(a.x-x)**2+(a.z-z)**2<.26))return false
+ }
  if(doorHit60(p.x,p.z))return false
  if(occupied39(p.x,p.z,1,0,.25,.25)||clearance31(walls31,p.x,p.z)<.26||inside(p.x,p.z,lake)||inside(p.x,p.z,marketArea))return false
  const dx=p.x-bike.position.x,dz=p.z-bike.position.z
@@ -6283,7 +6301,7 @@ function lot61(x,z,drive=false){
  return null
 }
 function onLot58(x,z){return !!lot61(x,z)}
-function driveIn58(x,z){return !!lot61(x,z,true)}
+function driveIn58(x,z){return !!lot61(x,z,true)||yard65(x,z,true)}
 function inside61(p){const l=lot61(p.x,p.z);return l&&l.z(p.x,p.z)<0}
 let gps58=false,active61=lots61[0],apron58=active61.apron,approach58=active61.entry
 function mountLot58(){
@@ -6329,6 +6347,7 @@ function toggle58(){
  if(speed>.2||gas)return notice('Berhenti dulu untuk memilih tujuan')
  const p=foot48?dad48.position:bike.position
  const choices=lots61.map(l=>[l.name+' · '+Math.round(p.distanceTo(l.apron))+' m\n'+l.street,()=>choose61(l)])
+ for(const place of stops65)choices.push([place.name,()=>choose61(place)])
  choices.push(['Jajan · Cihideung',()=>choose61(food63)])
  if(!foot48&&!contract)choices.push(['Narik angkot 03',shiftMenu63])
  if(gps58)choices.push(['Kembali ke rute misi',()=>choose61(null)])
@@ -6869,6 +6888,7 @@ function walk48(dt){
  $('title').textContent=opening48?'Warkop Stasiun':near?'Di dekat motor':arrow+' Motor · '+Math.ceil(distance)+' m'
  $('info').textContent=opening48?(mobile45?'Mangkal dulu, Mang!':'Tekan X untuk naik motor'):near?'Naik motor untuk melanjutkan':'Dekati motor untuk naik'
  if(gps58)$('info').textContent='Naik motor · '+active61.street
+ if(p.distanceToSquared(pool63)<3600)marketAction65(p)
  target.visible=false
 }
 
@@ -6933,6 +6953,7 @@ function walkRoutes31(){
 }
 function curb31(x,z,e=verge31(x,z).edge){
  if(onLot58(x,z))return base58.y
+ if(x>760&&x<810&&z>60&&z<110){const [a,b]=local65(x,z);if(a>14.5&&a<45.5&&b>12&&b<30)return .054}
  if(e<=0||e>2.1)return 0
  const f=clamp((e-.10)/.29,0,1)
  return .117*f*f*(3-2*f)
@@ -7065,7 +7086,7 @@ function wheelStep35(p,axis,dt){
   }
  }
  if(step){
-  const limit=truck?!roadAt(next.x,next.z):edge.edge>1.62001&&!driveIn58(next.x,next.z)
+  const limit=truck?!roadAt(next.x,next.z)&&!yard65(next.x,next.z):edge.edge>1.62001&&!driveIn58(next.x,next.z)
   const hit=contact35(p,next,dir,oldDir)
   if(hit){
    const dot=dir.x*hit.nx+dir.z*hit.nz
@@ -7126,6 +7147,9 @@ function drive(dt){
  const dest=shift63?route63[shift63.k][0]:target.position
  if(shift63)target.position.copy(bays64[shift63.k]?.lane||dest).setY(.3)
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
+ if(gps58&&stops65.includes(active61)&&p.distanceTo(active61.apron)<3.2){
+  gps58=false;lastNav=-1;notice(active61.k===4?'Terminal · Kurir → Narik angkot 03':'Pasar · parkir lalu turun',5)
+ }
  if(gps58&&active61===food63&&p.distanceTo(food63.entry)<12){gps58=false;notice('Parkir · turun dan dekati payung geulis',5)}
  if(gps58&&lot61(p.x,p.z)===active61){gps58=false;gate57.textContent='GPS';lastNav=-1;notice(active61.name+' · parkir lalu turun',3)}
  navigation(p,seg,gps58?approach58:dest)
@@ -8407,6 +8431,10 @@ function ready63(){
  const s=shift63
  if(!s||s.wait||foot48||fallen||talking||speed>=.1||gas)return false
  const {bay,dist}=current64()
+ if(atPool65(s.k)){
+  const [x,z]=local65(bike.position.x,bike.position.z)
+  return Math.abs(x-11)<1.32&&Math.abs(z)<2.6&&(!s.k||.5*Math.sin(heading)-.866025404*Math.cos(heading)>.56)
+ }
  if(!bay||dist>5.5||verge31(bike.position.x,bike.position.z).edge>-.94)return false
  if(!s.k)return true
  const x=bike.position.x-bay.lane.x,z=bike.position.z-bay.lane.z
@@ -8417,7 +8445,8 @@ function take63(){
  const s=shift63
  if(!s.k){
   const d=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
-  if(trafficBlocked({halfLength:2.32,halfWidth:.98},bike.position,d))return card54('Pancasila','Ruang angkot belum cukup. Geser motor sedikit atau tunggu kendaraan lewat.',[['Tutup',closeTalk]])
+  if(trafficBlocked({halfLength:2.32,halfWidth:.98},bike.position,bays64[0].dir))return card54('Pancasila','Ruang angkot belum cukup. Geser motor sedikit atau tunggu kendaraan lewat.',[['Tutup',closeTalk]])
+  heading=Math.PI*5/6;bike.rotation.y=heading
   rideModel=5;dress();pickup.visible=false;view=0;$('camera5').textContent='Belakang'
   next64();release();return
  }
@@ -8457,6 +8486,7 @@ function status63(){
   type==='via'?'Ikuti GPS · tanpa berhenti':ready63()?ask+act:
   near||dist<28?ask+(!headingOK?'Putar arah':s.k?'Menepi kiri & berhenti':'Berhenti di penanda'):
   clock<until?warning:'Ikuti GPS · '+act
+ if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak 03')
  $('prog').style.width=(s.k*100/(route63.length-1))+'%'
  mount48.hidden=true
  $('give').hidden=!ready63();$('give').textContent=act
@@ -8478,6 +8508,7 @@ for(const side of [-1,1]){
 south64.position.copy(bays64[terminal64].group[0]).addScaledVector(bays64[terminal64].dir,-2.8)
 south64.rotation.y=1.56
 function queueTick63(focus){
+ update65(focus)
  stop63.visible=focus.distanceToSquared(pool63)<135**2
  south64.visible=focus.distanceToSquared(south64.position)<135**2
  const s=shift63,k=s?.k||1,bay=bays64[k],[,,type,n]=route63[k]
@@ -8507,8 +8538,170 @@ function queueTick63(focus){
   pose55(a,t*home.distanceTo(door),t>0&&t<1?1:0,q**5)
  }
 }
+// Pancasila: align the shared forecourt with Ahmad Yani. Keep the street graph intact.
+const plaza65=new T.Group(),detail65=new T.Group(),actors65=[],stalls65=[]
+plaza65.name='Terminal dan Pasar Pancasila'
+plaza65.position.copy(pool63).setY(0);plaza65.rotation.y=-Math.PI/6
+scene.add(plaza65);plaza65.add(detail65)
+function pos65(x,z,y=.06){return new T.Vector3(768.52+.866025404*x-.5*z,y,54.09+.5*x+.866025404*z)}
+function local65(x,z){x-=768.52;z-=54.09;return [.866025404*x+.5*z,-.5*x+.866025404*z]}
+function yard65(x,z,motor=false){
+ if(Math.abs(x-768.52)>58||Math.abs(z-54.09)>56)return false
+ const [a,b]=local65(x,z)
+ return a>=2.8&&((a<32&&b> -14.7&&b<9.5)||(motor&&a<13.4&&b>15.7&&b<20.2))
+}
+const stops65=[
+ {k:4,name:'Terminal Pancasila',street:'Jl. Ahmad Yani',entry:pool63,apron:pos65(11,0)},
+ {k:5,name:'Pasar Pancasila',street:'Akses pasar · Jl. Ahmad Yani',entry:new T.Vector3(759.2,0,70.25),apron:pos65(10,18)}
+]
+places57.push('Cihideung','Terminal Pancasila','Pasar Pancasila')
+const atPool65=k=>k===0||k===1||k===route63.length-1
+for(const k of [0,1,route63.length-1])bays64[k]={lane:pos65(11,0),group:[-1,0,1].map(z=>pos65(13.45,z,.12)),dir:new T.Vector3(-.5,0,.866025404)}
+function guide65(p){
+ const [a,b]=local65(p.x,p.z)
+ if(a>8&&a<15&&Math.abs(b)<10)return
+ for(const x of [3,8,11]){
+  const q=pos65(x,x===11?-6:-9.5)
+  gpsPath.push([q.x,q.z])
+ }
+}
+function build65(){
+ const cream=0xffe6bb,green=0x146259,red=0xa33c28,amber=0xf2b43d,iron=0x37434a
+ const shell=new T.Group(),fine=new T.Group()
+ plaza65.add(shell);detail65.add(fine)
+ function block(x,z,w,d){
+  const v=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>pos65(x+a*w/2,z+b*d/2))
+  register39(v.map(p=>[p.x,p.z]))
+  v.forEach((p,i)=>{const q=v[(i+1)%4];store31(walls31,p.x,p.z,q.x,q.z,.02)})
+ }
+ function box(x,y,z,w,h,d,c,solid=false,parent=shell){
+  if(solid)block(x,z,w,d)
+  return obj(parent,new T.BoxGeometry(w,h,d),c,x,y,z)
+ }
+ function sign(x,y,z,a,w,h,label,bg='#11544c',fg='#fff4cf'){
+  const b=badge8(plaza65,label,w,h,y,.01,bg,fg)
+  b.position.set(x,y,z);b.rotation.y=a
+ }
+ function npc(x,z,a,id,pose){
+  const v=actor63(id)
+  v.m.position.set(x,.075,z);v.m.rotation.y=a;v.m.visible=true
+  detail65.add(v.m);actors65.push({...v,pose,x,z})
+ }
+ // The passenger island leaves a continuous drive-through lane along the road.
+ box(20.8,.004,-3,30,.038,25,0x676969)
+ for(const x of [9.3,12.7,20,23.5,27,30.5])box(x,.033,0,.093,.016,7,amber)
+ for(const z of [-3.5,3.5])box(11,.033,z,3.5,.016,.11,amber)
+ box(16,.063,0,5,.11,10,0xb8b6a9)
+ for(const z of [-4.35,4.35])for(const x of [14.35,17.7])box(x,1.62,z,.17,3.22,.17,green,true)
+ box(16,3.41,0,5,.18,11,green)
+ box(16,3.23,0,5,.17,11,amber)
+ for(const z of [-2.4,0,2.4]){
+  box(16.6,.41,z,.58,.18,2.1,0x90633b,true)
+  box(16.91,.79,z,.11,.66,2.1,0xad7649)
+  for(const d of [-.83,.83])box(16.6,.24,z+d,.41,.44,.09,iron)
+ }
+ sign(13.48,3.16,0,-Math.PI/2,9.9,.77,'TERMINAL PANCASILA')
+ sign(16,2.8,-4.49,Math.PI,3.1,.59,'03   •   KAWALU','#164681')
+ for(const [i,no] of ['04','05'].entries()){
+  const x=21.75+i*3.5,van=traffic.find(v=>v.no===no).van.clone()
+  van.rotation.y=Math.PI;van.position.set(x,.045,0);van.visible=true;plaza65.add(van)
+  block(x,0,1.97,4.35)
+  sign(x,2.86,-3.42,Math.PI,2.42,.52,no+'  •  '+(i?'INDIHIANG':'CIKADONGDONG'))
+  box(x,1.37,-3.34,.095,2.72,.095,iron,true)
+ }
+ for(const x of [19.8,27.2])for(const z of [-3.68,3.68])box(x,1.7,z,.16,3.4,.16,iron,true)
+ box(23.5,3.5,0,8.5,.27,8.3,green)
+ box(23.5,3.29,0,8.5,.14,8.3,amber)
+ box(31,1.63,-.6,4.2,3.25,6.6,cream,true)
+ box(28.87,1.66,-.6,.1,1.39,5.6,0x254651)
+ for(let i=-2;i<=2;i++)box(28.79,1.67,-.6+i,.1,1.53,.06,cream)
+ box(31,3.36,-.6,5.65,.32,7.6,red)
+ sign(28.57,2.74,-.6,-Math.PI/2,4.6,.56,'POS ANGKUTAN')
+ for(const [z,label] of [[-9.6,'MASUK'],[6.8,'KELUAR']]){
+  for(const a of [-3.1,3.1])box(7,1.85,z+a,.28,3.7,.28,green,true)
+  box(7,3.85,z,.4,.78,6.7,green)
+  sign(6.78,3.84,z,-Math.PI/2,6.35,.68,'TERMINAL  •  '+label)
+  sign(7.22,3.84,z,Math.PI/2,6.35,.68,label)
+ }
+ npc(15.35,2,Math.PI/2,5,0);npc(22,3.05,2.8,12,1);npc(27.94,-1,-1.57,3,0)
+ // Single-storey open market. Long aisles connect to the forecourt via a cross aisle.
+ box(30,.015,21,31,.075,18,0xb69f87)
+ box(10,.03,18,4.7,.032,3.8,0x747877)
+ for(const z of [16.25,19.75])box(10,.06,z,4.7,.02,.11,amber)
+ for(let x=8;x<12;x+=1.5)box(x,.06,18,.08,.02,3.55,amber)
+ for(const x of [15,23,31,39,45])for(const z of [12.38,21,29.6]){
+  box(x,2.65,z,.28,5.26,.28,cream,true)
+  box(x,.51,z,.36,1,.36,green)
+ }
+ for(const z of [16.65,25.45]){
+  for(const s of [-1,1]){
+   box(30,5.18,z+s*2.38,32,.17,5.05,red).rotation.x=s*.26
+   for(let i=0;i<=16;i++)box(14.1+i*1.99,5.3,z+s*2.38,.066,.076,5.05,0xc76036,false,fine).rotation.x=s*.26
+  }
+  box(30,5.89,z,32,.21,.27,0x803628)
+  box(30,4.47,z,31,.24,9.18,green)
+  for(const x of [18,26,34,42])box(x,4.3,z,.24,.085,1.18,0xfff2bf)
+ }
+ box(14,4.87,21,.45,1.36,18.8,green)
+ box(13.94,4.15,21,.56,.15,18.8,amber)
+ sign(13.76,4.9,21,-Math.PI/2,14.65,1.17,'PASAR PANCASILA')
+ sign(13.76,3.73,21,-Math.PI/2,8.24,.56,'WILUJENG SUMPING','#832d20')
+ const names=['SAYUR','BUAH','BERAS','BUMBU','TAHU','KOPI']
+ const colors=[0x6b9f36,0xe8a42c,0xf1d5a1,0xc82e1e,0xf7dfb5,0x844334]
+ for(let i=0;i<6;i++)for(const [row,z,s] of [[0,13.8,1],[1,21.15,-1],[2,28.5,-1]]){
+  const j=(i+row*2)%6,x=17.6+i*4.8,c=[green,red,0x28587a,0xad6332][(i+row)%4]
+  box(x,.54,z+s*.78,4.04,.92,.88,c,true)
+  box(x,1,z+s*.78,4.16,.1,.96,0xc59865)
+  box(x,1.35,z-s*1.02,4.19,2.63,.13,0xad855c,true)
+  box(x,2.79,z,4.38,.18,2.94,c).rotation.x=s*.115
+  sign(x,2.45,z+s*1.41,s===1?0:Math.PI,3.71,.49,names[j]+'  •  '+(row+1)+'0'+(i+1),['#22584b','#99452f','#294c6b'][row])
+  for(let k=-1;k<=1;k++){
+   box(x+1.28*k,1.1,z+s*.8,1.19,.16,.78,0x996237,false,fine)
+   for(let n=0;n<5;n++){
+    const o=obj(fine,new T.IcosahedronGeometry(1,0),colors[(j+(k===1?1:0))%6],x+k*1.28+(n%3-1)*.32,1.31+(n>2?.15:0),z+s*(n>2?.99:.72))
+    o.scale.set(.19,.17,.2)
+   }
+  }
+  stalls65.push({x,z:z+s*1.4,j})
+  if((i+row)%2===0)npc(x,z,s===1?Math.PI:0,i+row*7,1)
+  if((i+row)%3===1)npc(x+.38,z+s*1.98,s===1?0:Math.PI,i+row+11,2)
+ }
+ batch8(shell);batch8(fine)
+ plaza65.updateMatrixWorld(true)
+}
+build65()
+$('sel').add(new Option('Terminal & Pasar Pancasila','panca65'))
+function update65(p){
+ const d=pool63.distanceToSquared(p)
+ plaza65.visible=d<(mobile45?215:410)**2
+ detail65.visible=d<(mobile45?72:125)**2
+ if(!detail65.visible)return
+ for(const a of actors65){
+  a.m.visible=!mobile45||a.m.getWorldPosition(tmp65).distanceToSquared(p)<39**2
+  if(!a.m.visible)continue
+  a.torso.rotation.y=.13*Math.sin(clock*.94+a.x)
+  if(a.pose)a.limbs[1].arm.rotation.x=.4+.67*Math.max(0,Math.sin(clock*1.41+a.z))
+ }
+}
+const tmp65=new T.Vector3()
+function marketAction65(p){
+ const [x,z]=local65(p.x,p.z)
+ if(x<12.6||x>46||z<11||z>31)return
+ const stall=stalls65.find(t=>Math.abs(x-t.x)<2.15&&Math.abs(z-t.z)<1.55)
+ $('title').textContent='Pasar Pancasila'
+ $('info').textContent=stall?'Pilih dagangan · '+money54(account.money):'Dekati los · parkir di depan pasar'
+ if(!stall)return
+ const [name,cost,energy]=[['Sayuran',4000,18],['Buah',5000,30],['Beras',12000,45],['Bumbu',3000,12],['Tahu',3000,20],['Kopi',4000,25]][stall.j]
+ use57.hidden=false;use57.textContent='Beli '+name.toLowerCase()
+ action57=()=>card54('PASAR PANCASILA · '+name,'Mangga, Kang! '+money54(cost)+' · stamina +'+energy+'%\nSaldo '+money54(account.money),[
+  ['Beli',()=>{
+   if(!talking||!action57)return
+   if(account.money<cost||account.energy>=100)return card54(name,account.money<cost?'Saldo kurang':'Stamina masih penuh.',[['Tutup',closeTalk]])
+   account.money-=cost;account.energy=Math.min(100,account.energy+energy);action57=null;save();closeTalk()
+  }],['Batal',closeTalk]])
+}
+
 const food63={name:'Pedestrian Cihideung',street:'Parkir di HZ · jalan ke payung geulis',apron:new T.Vector3(-87.66,0,369.64),entry:new T.Vector3(-87.66,0,369.64),k:3}
-places57.push('Cihideung')
 await stage45(92,'Menyiapkan pencahayaan…')
 installInstances27()
 // Landing shortcuts use the same mission and safe mounting checks as the map.
