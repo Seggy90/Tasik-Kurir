@@ -131,7 +131,8 @@ function slice31(root){
   store31(walls31,p.x+t*(q.x-p.x),p.z+t*(q.z-p.z),p.x+s*(r.x-p.x),p.z+s*(r.z-p.z))
  }
  root.traverse(m=>{
-  if(!m.isMesh||m.material?.isShaderMaterial||m.material?.transparent||m.geometry.type==='PlaneGeometry')return
+  // An uphill road passing through y=.72 is not a wall at bumper height.
+  if(!m.isMesh||m.geometry.attributes.level73||m.material?.isShaderMaterial||m.material?.transparent||m.geometry.type==='PlaneGeometry')return
   const g=m.geometry,pos=g.attributes.position,idx=g.index?.array
   const count=m.isInstancedMesh?m.count:1
   for(let n=0;n<count;n++){
@@ -308,6 +309,29 @@ const [links,footprints,sitesOSM,outerSignals]=[[["Jalan Sutisna Senjaya",10,[[1
 const angle72=.586,cos72=Math.cos(angle72),sin72=Math.sin(angle72)
 function ind72(u,v){
  return [+(-2184+cos72*u+sin72*v).toFixed(2),+(-4348-sin72*u+cos72*v).toFixed(2)]
+}
+// Station datum 384 m ASL. Heights in the scene are relative to the flat
+// outer map. Smooth local profiles approximate the embankment and approaches,
+// not a surveyed DEM. Track x runs across the railway, z along the line.
+function ease73(t){
+ t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)
+}
+function grade73(u,v){
+ if(u<=-114||u>=89||v<=-140||v>=162)return 0
+ const ends=ease73((v+140)/99)*ease73((162-v)/121)*ease73((134+v*cos72-u*sin72)/30)
+ const west=ease73((u+114)/94)
+ const east=1-ease73((u-37)/52)
+ const shoulder=ease73((u-13.55)/2.5)
+ return ends*west*east*(1.74-.62*shoulder)
+}
+function ground73(x,z){
+ if(x< -2360||x> -2015||z< -4482||z> -4140)return 0
+ const X=x+2184,Z=z+4348
+ return grade73(X*cos72-Z*sin72,X*sin72+Z*cos72)
+}
+function incline73(x,z,dir,r){
+ if(z>-4135||x>-2010||x< -2365)return 0
+ return Math.atan2(ground73(x+dir.x*r,z+dir.z*r)-ground73(x-dir.x*r,z-dir.z*r),2*r)
 }
 const northRoads71=[
  ['Akses Stasiun Indihiang',4.4,[[-2226.7,-4316.8],ind72(-39,5),ind72(-30,6),ind72(-25,6),ind72(-18,4),ind72(-11,2)]],
@@ -2770,6 +2794,10 @@ function animateCars(dt){
   if(!v.dir)continue
   const {van,dir}=v,p=van.position
   van.rotation.y=Math.atan2(-dir.x,-dir.z)
+  const rise73=ground73(p.x,p.z)
+  if(rise73||v.raised73){
+   p.y=.02+rise73;van.rotation.order='YXZ';van.rotation.x=incline73(p.x,p.z,dir,1.2);v.raised73=rise73>0
+  }
   van.visible=!r.isWebGLRenderer||((mode||follow>=0||d<350)&&Math.hypot(p.x-focus.x,p.z-focus.z)<(v.moto?62:155))
   if(v.moto&&(!mobile45||van.visible))van.userData.spin(v.m)
   if(v.no||v.carry){
@@ -2779,7 +2807,7 @@ function animateCars(dt){
    if(dist<2)for(const hub of wheels)hub.rotation.x-=dist/.315
    last.copy(p)
   }
-  if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-12.8:-7.4);if(v.bus){cam.position.x-=dir.z*4.35;cam.position.z+=dir.x*4.35}cam.position.y=v.bus?4.1:2.68;cam.lookAt(van.position.x,1.25,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
+  if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-12.8:-7.4);if(v.bus){cam.position.x-=dir.z*4.35;cam.position.z+=dir.x*4.35}cam.position.y=rise73+(v.bus?4.1:2.68);cam.lookAt(van.position.x,1.25+rise73,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
  }
  nearby=null
  for(let w of walkers){
@@ -2928,7 +2956,7 @@ const landmarks=[
  ['Jembatan Jl. Merdeka',460,-97,'Sungai Cimulu',8,.44,.23]
 ]
 landmarks.push(['Indihiang · Sirnagalih',-2184,-4293,'Ibrahim Adjie · akses lokal perkiraan',316,1.18,0],
- ['Stasiun Indihiang',-2184,-4348,'Akses barat · Sirnagalih',37,.43,-.83],
+ ['Stasiun Indihiang',-2184,-4348,'Akses barat · +384 mdpl',37,.43,-.83],
  ['Kp. Cibeurih',...ind72(22,0),'Lapang serbaguna · RW 06',44,.54,.65])
 for(let [n] of landmarks)$('sel').add(new Option(n,n))
 await stage45(68,'Menata pusat kota…')
@@ -2950,16 +2978,81 @@ function floorPoly(poly,y,col){
   face(...pts,col)
  }
 }
+// Subdivide just the north approach. Preserve the material's original height
+// classification so a raised strip of asphalt does not become a plaster wall.
+const hill73={xyz:[],rgb:[],level:[]}
+function surface73(a,b,w,y,col){
+ const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
+ if(l<.02)return
+ if(Math.max(a[0],b[0])+w/2<-2360||Math.min(a[0],b[0])-w/2>-2015||
+    Math.max(a[1],b[1])+w/2<-4482||Math.min(a[1],b[1])-w/2>-4140){
+  ribbon(a,b,w,y,col);return
+ }
+ const soil=w===200
+ // Split flat peripheral tiles cheaply, refine only around the bank.
+ if(soil){
+  function patch(x,z,size){
+   const u=(x+size/2+2184)*cos72-(z+size/2+4348)*sin72
+   const v=(x+size/2+2184)*sin72+(z+size/2+4348)*cos72
+   const r=.71*size
+   if(u+r<=-114||u-r>=89||v+r<=-140||v-r>=162){
+    ribbon([x+size/2,z],[x+size/2,z+size],size,y,col);return
+   }
+   if(size>(u+r>=12&&u-r<=18?1.6:6.3)){
+    for(const dx of [0,size/2])for(const dz of [0,size/2])patch(x+dx,z+dz,size/2)
+    return
+   }
+   const p=(a,b)=>[a,y+ground73(a,b),b]
+   const A=p(x,z),B=p(x+size,z),C=p(x+size,z+size),D=p(x,z+size)
+   hill73.xyz.push(...B,...C,...D,...B,...D,...A)
+   for(let k=0;k<6;k++){
+    hill73.rgb.push(col>>16,(col>>8)&255,col&255);hill73.level.push(y)
+   }
+  }
+  patch(a[0]-100,a[1],200);return
+ }
+ const nx=Math.ceil(w/1.5),nz=Math.ceil(l/2)
+ const point=(i,j)=>{
+  const x=a[0]+dx*j/nz+dz/l*w*(i/nx-.5),z=a[1]+dz*j/nz-dx/l*w*(i/nx-.5)
+  return [x,y+ground73(x,z),z]
+ }
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+  const p=point(i,j),q=point(i+1,j),r=point(i+1,j+1),s=point(i,j+1)
+  hill73.xyz.push(...q,...r,...s,...q,...s,...p)
+  for(let k=0;k<6;k++){
+   hill73.rgb.push(col>>16,(col>>8)&255,col&255)
+   hill73.level.push(y)
+  }
+ }
+}
+function buildHill73(){
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(hill73.xyz,3))
+ geo.setAttribute('color',new T.Uint8BufferAttribute(hill73.rgb,3,true))
+ geo.setAttribute('level73',new T.Float32BufferAttribute(hill73.level,1))
+ geo.computeVertexNormals()
+ hill73.xyz=hill73.rgb=hill73.level=null
+ const mat=roadMaterial.clone()
+ mat.customProgramCacheKey=()=>'indihiang73'
+ mat.onBeforeCompile=(s,r)=>{
+  roadMaterial.onBeforeCompile(s,r)
+  s.vertexShader='attribute float level73;\n'+s.vertexShader.replace('vCity=position;','vCity=vec3(position.x,level73,position.z);')
+ }
+ const mesh=new T.Mesh(geo,mat)
+ mesh.receiveShadow=true;city.add(mesh)
+ return mesh
+}
 // Tile the outer ground so large near-plane triangles cannot cover the road.
 for(let u=-4600;u<=4600;u+=200)for(let v=-4650;v<5300;v+=200)
- ribbon([u,v],[u,v+200],200,-.24,0x86996e)
+ surface73([u,v],[u,v+200],200,-.24,0x86996e)
 for(let u=-950;u<=950;u+=100)for(let v=-1000;v<1000;v+=100)
  ribbon([u,v],[u,v+100],100,-.14,0x9da67d)
 for(let [name,w,p] of links)for(let j=1;j<p.length;j++){
- ribbon(p[j-1],p[j],w+2.7,-.05,0xb9b1a4)
- ribbon(p[j-1],p[j],w,0,0x505660)
- if(w>=7)ribbon(p[j-1],p[j],.12,.013,0xe3ddc3)
+ surface73(p[j-1],p[j],w+2.7,-.05,0xb9b1a4)
+ surface73(p[j-1],p[j],w,0,0x505660)
+ if(w>=7)surface73(p[j-1],p[j],.12,.013,0xe3ddc3)
 }
+const hillMesh73=buildHill73()
 roads.push(...links)
 for(let [i,p] of footprints.entries()){
  register39(p)
@@ -3148,6 +3241,12 @@ north71.rotation.y=angle72
 {
  const group=north71,cream=0xf0ebdd,blue=0x273f75,trim=0x495052,tile=0xa35736
  const box=(x,y,z,w,h,d,c)=>obj(group,new T.BoxGeometry(w,h,d),c,x,y,z)
+ // Segment long track pieces, pivot each section along the grade.
+ function along73(x,y,z,w,h,d,c){
+  const a=grade73(x,z-d/2),b=grade73(x,z+d/2)
+  const m=box(x,y+(a+b)*.5,z,w,h,Math.hypot(d,b-a)+.004,c)
+  m.rotation.x=-Math.atan2(b-a,d);m.userData.graded73=true
+ }
  function sign(x,y,z,a,w,h,s,bg,fg){
   const m=badge8(group,s,w,h,y,z,bg,fg)
   m.position.x=x;m.rotation.y=a
@@ -3187,8 +3286,10 @@ north71.rotation.y=angle72
  for(let z=-30;z<30;z+=2)box(4.88,.23,z+1,.24,.11,2,z%4?0xe3bc49:0x25282b)
  box(9.25,.02,0,1.54,.39,78,0xbebbb3)
  for(const x of [6.85,11.65]){
-  box(x,-.18,10,3.56,.22,340,0x655e55)
-  for(const k of [-1,1])box(x+.535*k,.026,10,.09,.078,340,trim)
+  for(let z=-157.5;z<180;z+=5){
+   along73(x,-.18,z,3.56,.22,5,0x655e55)
+   for(const k of [-1,1])along73(x+.535*k,.026,z,.09,.078,5,trim)
+  }
   for(let z=-160;z<180;z+=1.15)if(Math.abs(z+147)>4&&Math.abs(z-176)>9)box(x,-.062,z,2.32,.112,.21,0x4a4035)
  }
  for(let [x,z] of [[1,-151],[15,-143],[0,165],[17,184]]){
@@ -3197,8 +3298,8 @@ north71.rotation.y=angle72
  }
  // East side of the railway. Open stone drain, short slab crossings and planting.
  for(let z=-136;z<161;z+=9){
-  box(16.61,-.126,z,.89,.11,9,0x38565a)
-  for(let x of [16.1,17.12])box(x,.01,z,.16,.37,9,0x817c6d)
+  along73(16.61,-.126,z,.89,.11,9,0x38565a)
+  for(let x of [16.1,17.12])along73(x,.01,z,.16,.37,9,0x817c6d)
   if(z%27===-1||z===8)box(16.62,.19,z,1.23,.12,1.67,0xa49d8f)
  }
  function tree(x,z,h){
@@ -3229,7 +3330,9 @@ north71.rotation.y=angle72
  function house(x,z,side,shop=false){
   const [X,Z]=ind72(x,z)
   if(verge31(X,Z).edge<6.5||occupied39(X,Z,cos72,-sin72,4.3,4.48))return
+  const start73=group.children.length
   lot(x,z,7,8)
+  box(x,-.29,z,7.08,.62,8.08,0x786f62)
   const i=id++,h=shop?4.1:3.05+i%3*.19
   box(x,h/2-.13,z,7,h+.26,8,[0xaba79c,0xbccdb6,0xe5dfd3,0xcf9e76,0x9dafb4][i%5])
   roof(x,h,z,8.3,8.76,[tile,0x854936,0xad6041][i%3])
@@ -3241,6 +3344,10 @@ north71.rotation.y=angle72
   for(let k of [-1,1]){
    box(f+side*1.46,1.24,z+3.21*k,.11,2.65,.11,0x624432)
    box(f,2.69,z+1.6*k,.13,.17,1,trim)
+  }
+  // Keep walls vertical and floor plates level on the sloping lots.
+  for(let n=start73;n<group.children.length;n++){
+   const m=group.children[n];m.position.y+=grade73(x,z);m.userData.graded73=true
   }
   if(i%4===0)tree(x-side*4.9,z,4.1)
  }
@@ -3261,6 +3368,12 @@ north71.rotation.y=angle72
  sign(38.7,3.51,32,-1.5708,8,.91,'MASJID AR-ROHMAN','#16584a')
  sign(-38,2.7,0,-1.5708,5.8,.85,'STASIUN INDIHIANG','#175448')
  box(-38,1.18,0,.1,2.51,.1,trim)
+ // Low retaining edge below ballast, alongside the drainage ditch.
+ for(let z=-127.5;z<158;z+=5)along73(13.63,-.48,z,.21,.91,5,0x857f70)
+ for(const m of group.children)if(!m.userData.graded73){
+  const {x,z}=m.position
+  m.position.y+=x>=37&&x<=51&&z>=26&&z<=38?grade73(44,32):grade73(x,z)
+ }
  batch8(group)
 }
 const station70=new T.Group()
@@ -7206,6 +7319,10 @@ function walkRoutes31(){
  }
 }
 function curb31(x,z,e=verge31(x,z).edge){
+ return ground73(x,z)+lip73(x,z,e)
+}
+function lip73(x,z,e){
+ if(z< -4140&&ground73(x,z)>0)return 0
  if(onLot58(x,z))return base58.y
  if(x>760&&x<810&&z>60&&z<110){const [a,b]=local65(x,z);if(a>14.5&&a<45.5&&b>12&&b<30)return .054}
  if(e<=0||e>2.1)return 0
@@ -7267,7 +7384,7 @@ let pitch31=0,lift31=0
 // Damaged patches are fixed to the asphalt, independent of speed and time.
 function wheelSurface42(x,z){
  const e=verge31(x,z).edge
- if(e>0)return curb31(x,z,e)
+ if(e>0)return lip73(x,z,e)
  const i=Math.floor(x*.27),j=Math.floor(z*.39),u=i%29,v=j%29
  if((13*u+7*v+u*v+3)%29!==0)return 0
  const dx=(x-(i+.5)/.27)/.55,dz=(z-(j+.5)/.39)/.4
@@ -7281,14 +7398,15 @@ function ride31(p,dir,dt){
  const dive=clamp(decel35*.005,-.018,.046)
  // Damped chassis springs. Wheels stay in contact while the frame settles.
  const height=(front+rear)*.5-dive*.42
- const pitch=Math.atan2(front-rear,2*half)-dive
+ const slope=incline73(p.x,p.z,dir,half)
+ const pitch=Math.atan2(front-rear,2*half)-dive+slope
  heave35+=dt*((height-lift31)*490-35*heave35)
  nod35+=dt*((pitch-pitch31)*340-29*nod35)
  lift31+=heave35*dt;pitch31+=nod35*dt
  bike.rotation.order='YXZ'
- bike.rotation.x=fallen||rideModel===5?0:pitch31
- for(const m of wheels31)m.position.y=.273+(m.position.z<0?front:rear)-lift31+pitch31*m.position.z*bike.scale.z
- shade7.position.y=.045+curb31(p.x,p.z)-lift31
+ bike.rotation.x=fallen?0:rideModel===5?incline73(p.x,p.z,dir,1.3):pitch31
+ for(const m of wheels31)m.position.y=.273+(m.position.z<0?front:rear)-lift31+(pitch31-slope)*m.position.z*bike.scale.z
+ shade7.position.y=.045+lip73(p.x,p.z,verge31(p.x,p.z).edge)-lift31
 }
 const next54=new T.Vector3(),ahead54=new T.Vector3(),prior54=new T.Vector3()
 function wheelStep35(p,axis,dt){
@@ -7398,7 +7516,8 @@ function drive(dt){
  for(let k=0;k<steps;k++)wheelStep35(p,axis,dt/steps)
  const dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading)),side=new T.Vector3(-dir.z,0,dir.x)
  const [lamp,L]=lightAt(p,dir),seg=roadAt(p.x,p.z)||verge31(p.x,p.z).seg
- bike.userData.spin(odometer);bike.position.set(p.x,rideModel===5?0:lift31,p.z);bike.rotation.y=heading
+ const groundY73=ground73(p.x,p.z)
+ bike.userData.spin(odometer);bike.position.set(p.x,groundY73+(rideModel===5?0:lift31),p.z);bike.rotation.y=heading
  const dest=shift63?route63[shift63.k][0]:target.position
  if(shift63)target.position.copy(bays64[shift63.k]?.lane||dest).setY(.3)
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
@@ -7412,8 +7531,8 @@ function drive(dt){
  bike.visible=view!==1||fallen
  let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
- cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31
- cam.lookAt(p.x+dir.x*3.6,look,p.z+dir.z*3.6);cam.near=.05;cam.far=1700
+ cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31+groundY73
+ cam.lookAt(p.x+dir.x*3.6,look+ground73(p.x+dir.x*3.6,p.z+dir.z*3.6),p.z+dir.z*3.6);cam.near=.05;cam.far=1700
  $('cap').textContent='DADANG · '+(stage+1)+'/3 · '+gpsText
  $('prog').style.width=clamp(100*(1-remaining/total),0,100)+'%'
  let ready=remaining<4&&speed<.25&&!fallen
@@ -7442,7 +7561,7 @@ function paintRear(){
  r.setScissorTest(true)
  for(let k of [-1,1]){
   let x=k<0?w*.18:w*.82-sw
-  backCam.position.copy(bike.position);backCam.position.y=1.37
+  backCam.position.copy(bike.position);backCam.position.y=1.37+ground73(bike.position.x,bike.position.z)
   backCam.rotation.order='YXZ';backCam.rotation.set(-.08,heading+Math.PI+k*.19,0)
   backCam.updateProjectionMatrix();backCam.projectionMatrix.elements[0]*=-1
   r.setScissor(x,h*.51,sw,sh);r.setViewport(x,h*.51,sw,sh);r.render(scene,backCam)
@@ -9221,7 +9340,7 @@ function normals70(){
  scene.traverse(o=>{
   if(!o.isMesh||!o.geometry.attributes.normal)return
   for(const m of Array.isArray(o.material)?o.material:[o.material]){
-   if(seen.has(m)||m===roadMaterial||m.transparent||m.normalMap||m.bumpMap||
+   if(seen.has(m)||m===roadMaterial||m===hillMesh73.material||m.transparent||m.normalMap||m.bumpMap||
       !(m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial))continue
    seen.add(m)
    const prior=m.onBeforeCompile,tag=m.customProgramCacheKey()
@@ -9280,7 +9399,7 @@ if(!first45&&!talking&&!done)pace45(t-last);if(talking||done){
   if(waitingPhone54)tickPhone54(clamp((t-last)/1000,0,.1))
   soundUpdate();last=t;return
  }let dt=clamp((t-last)/1000,0,.1);last=t;if(!first45&&!dirty&&!mode&&follow<0&&t-lastPaint<105)return;lastPaint=t;dirty=false
-if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,Math.min(10,d*.12),z)}
+if(!mode&&follow<0){cam.near=Math.max(.08,d*.015);cam.far=Math.max(3000,d+2400);scene.fog.near=d+180;scene.fog.far=d+1600;cam.position.set(x+d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch)+ground73(x,z),z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(x,ground73(x,z)+Math.min(10,d*.12),z)}
 else if(mode)drive(dt)
 citizens.forEach((person,i)=>{person.rotation.z=.016*Math.sin(t*.002+i);person.scale.y=1+.006*Math.sin(t*.003+i)})
 north71.visible=cam.position.distanceToSquared(north71.position)<(mode?850*850:12000*12000)
