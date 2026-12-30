@@ -700,7 +700,7 @@ let skyBall=new T.Mesh(new T.SphereGeometry(1350,44,22),new T.ShaderMaterial({
 scene.add(skyBall)
 
 scene.background=new T.Color(.83,.814,.75);scene.fog=new T.Fog(scene.background,330,1290)
-updateLight=()=>{let pos=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?(mobile45&&mode?Math.min(375,[210,375,152,260,180][period]):375):Math.max(450,d*1.91);
+updateLight=()=>{let pos=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?(mobile45&&mode?Math.min(375,weighted55([210,375,152,260,180])):375):Math.max(450,d*1.91);
 for(const [mesh,a,b] of waterside)mesh.visible=Math.hypot(pos.x-a,pos.z-b)<radius+195;
 for(let item of chunks){let bound=item.geometry.boundingSphere;item.visible=Math.hypot(pos.x-bound.center.x,pos.z-bound.center.z)<radius+bound.radius}
 lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScalar(Math.min(cam.far*.92,Math.max(1150,mode||follow>=0?1280:d+1650))/1350);scene.fog.near=mode||follow>=0?25:d*.6;scene.fog.far=mode||follow>=0?420:d+410}
@@ -2411,6 +2411,102 @@ function gap36(v,delta,exit){
  if(mode&&conflict(bike.position,{x:-Math.sin(heading),z:-Math.cos(heading)},rideModel===5?2.3:1,rideModel===5?.96:.42,backing?-speed:speed))return false
  return !traffic.some(o=>o!==v&&o.dir&&conflict(o.van.position,o.dir,o.halfLength,o.halfWidth,o.velocity||0))
 }
+// Use the pedestrian rigs in world space. The waiting passenger must not slide
+// with the van, and an alighting passenger stays on the pavement after departure.
+const passengers55=[]
+function newPassenger55(){
+ const src=walkers[(passengers55.length*5)%walkers.length]
+ const m=src.m.clone(),torso=m.children[src.m.children.indexOf(src.torso)]
+ const limbs=src.limbs.map(l=>{
+  const leg=m.children[src.m.children.indexOf(l.leg)]
+  return {leg,s:l.s,knee:leg.children[l.leg.children.indexOf(l.knee)],arm:torso.children[src.torso.children.indexOf(l.arm)]}
+ })
+ m.visible=false;m.name='Penumpang angkot';scene.add(m)
+ passengers55.push({m,torso,limbs,owner:null,exit:null})
+}
+function sidewalk55(x,z){
+ const edge=verge31(x,z).edge
+ return edge>.28&&edge<2.1&&clearance31(walls31,x,z)>.36&&!occupied39(x,z,1,0,.29,.29)
+}
+function free55(p,who){
+ if(mode&&(p.distanceToSquared(bike.position)<1.4||foot48&&p.distanceToSquared(dad48.position)<.36))return false
+ for(const w of walkers)if(w.m.visible&&p.distanceToSquared(w.m.position)<.32)return false
+ for(const r of passengers55)if(r!==who&&(r.owner||r.exit)&&p.distanceToSquared(r.m.position)<.34)return false
+ return true
+}
+function reserve55(v,stop,x,z,axis){
+ const pos=new T.Vector3(x,curb31(x,z),z)
+ if(!sidewalk55(x,z)||!free55(pos,null))return false
+ const r=passengers55.find(w=>!w.owner&&!w.exit)
+ if(!r)return false
+ r.exit=null;r.owner=v;r.inside=!!v.onboard55;r.m.position.copy(pos)
+ stop.rider=r;stop.curb=pos;stop.out=!!v.onboard55
+ r.m.rotation.y=Math.atan2(axis.z,-axis.x)
+ return true
+}
+function release55(v,stop){
+ const r=stop?.rider
+ if(!r)return
+ r.m.visible=false;r.owner=null;r.exit=null;stop.rider=null
+}
+function pose55(r,metres,weight,bend){
+ const t=metres*5.36
+ r.torso.position.y=.023*weight*Math.abs(Math.sin(t))
+ r.torso.rotation.y=.08*weight*Math.cos(t)
+ r.torso.rotation.x=-.14*bend
+ r.m.scale.y=1-.116*bend
+ for(const {s,leg,arm,knee} of r.limbs){
+  const swing=s*Math.sin(t)*weight,lift=Math.max(0,s*Math.cos(t))*weight
+  knee.rotation.x=-.57*lift-.27*bend
+  leg.rotation.x=.36*swing+.29*lift+.13*bend
+  arm.rotation.x=-.31*swing+.07+(s<0?.77:.16)*bend
+  leg.position.y=.826-.044*swing*swing
+ }
+}
+function passenger55(v,f){
+ const stop=v.stop34,r=stop?.rider
+ if(!r)return
+ if(stop.phase==='enter'){pose55(r,0,0,0);return}
+ const p=v.van.position,d=v.dir,a=stop.curb
+ const t=ease34((f-.18)/.61),across=stop.out?1-t:t
+ const bend=T.MathUtils.smoothstep(across,.21,.63)
+ const b=r.m.position
+ b.set(a.x+(p.x+d.z*.27+d.x*.06-a.x)*across,
+  a.y+(.42-a.y)*T.MathUtils.smoothstep(across,.26,.68),
+  a.z+(p.z-d.x*.27+d.z*.06-a.z)*across)
+ r.m.rotation.y=Math.atan2(d.z,-d.x)+(stop.out?Math.PI:0)
+ pose55(r,t*1.58,Math.sin(t*Math.PI),bend)
+ r.inside=across>.94
+ if(f>=.82){
+  v.onboard55=!stop.out
+  if(stop.out){
+   b.copy(a);r.owner=null;r.exit={x:d.x,z:d.z,walk:0,start:clock};stop.rider=null
+   pose55(r,0,0,0)
+  }else release55(v,stop)
+ }
+}
+function pedestrians55(dt,focus){
+ for(const r of passengers55){
+  const m=r.m,p=m.position,e=r.exit
+  if(!r.owner&&!e){m.visible=false;continue}
+  const dist=(p.x-focus.x)**2+(p.z-focus.z)**2
+  if(e&&clock-e.start>5&&dist>72*72){r.exit=null;m.visible=false;continue}
+  m.visible=!r.inside&&dist<72*72&&(mode||follow>=0||d<250)
+  if(!e)continue
+  const a=Math.atan2(-e.x,-e.z)-m.rotation.y
+  m.rotation.y+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-5*dt,5*dt)
+  const ds=clock-e.start>.36&&e.walk<7?dt*1.16:0
+  if(ds){
+   const q=p.clone();q.x+=ds*e.x;q.z+=ds*e.z
+   if(sidewalk55(q.x,q.z)&&free55(q,r)){
+    q.y=curb31(q.x,q.z);p.copy(q);e.walk+=ds
+    pose55(r,e.walk,Math.min(1,e.walk*3),0);continue
+   }
+  }
+  pose55(r,0,0,0)
+ }
+}
+
 function plan34(v,i){
  const yieldOnly=clock<v.yieldUntil&&clock<v.nextStop
  if(v.stop34||clock<v.retry34||(!yieldOnly&&clock<v.nextStop)||v.velocity<1)return
@@ -2450,7 +2546,9 @@ function plan34(v,i){
  }
  const x=mid.x+axis.z*(lane+1.85),z=mid.z-axis.x*(lane+1.85)
  if(!yieldOnly&&(occupied39(x,z)||verge31(x,z).edge<.32||clearance31(walls31,x,z)<.44))return
- v.stop34={start:v.m,at,run,delta,yieldOnly,phase:'enter',duration:yieldOnly?1.2:v.freight?6:3.65}
+ const stop={start:v.m,at,run,delta,yieldOnly,phase:'enter',duration:yieldOnly?1.2:v.freight?6:3.65}
+ if(!yieldOnly&&!v.freight&&!reserve55(v,stop,x,z,axis))return
+ v.stop34=stop
 }
 function service34(v){
  const stop=v.stop34
@@ -2462,14 +2560,10 @@ function service34(v){
  v.loading=!!(wait&&!stop.yieldOnly&&clock<stop.until)
  if(v.helper){
   const f=v.loading?1-(stop.until-clock)/stop.duration:0
-  v.helper.visible=v.loading&&f>.09&&f<.88
   if(!v.freight){
-   const t=ease34((f-.18)/.64)
-   v.helper.position.set(-1.85+1.53*t,.098+.33*ease34((t-.49)/.4)+.034*Math.sin(t*19),-.069)
-   v.helper.rotation.y=-Math.PI/2
-   v.helper.scale.y=1-.17*ease34((t-.38)/.35)
-   for(const leg of v.legs34)leg.rotation.x=leg.position.x*4.4*Math.sin(t*16)*Math.sin(t*Math.PI)
+   if(!stop?.yieldOnly)passenger55(v,f)
   }else{
+   v.helper.visible=v.loading&&f>.09&&f<.88
    const t=ease34((f-.26)/.36)
    v.helper.position.set(-1.18-.48*t,.045,.43);v.helper.rotation.y=-1.571
    v.bundle.visible=!v.loading||f<.96
@@ -2592,7 +2686,7 @@ function move34(v,i,dt,focus){
  if(blocked){
   v.velocity=0;v.blocked=(v.blocked||0)+dt
   if(v.blocked>10&&!van.visible&&i!==follow&&Math.hypot(p.x-focus.x,p.z-focus.z)>190){
-   v.dir=null;v.m=(v.m+18)%len;v.blocked=0;v.stop34=null
+   release55(v,v.stop34);v.dir=null;v.m=(v.m+18)%len;v.blocked=0;v.stop34=null
   }
  }else{
   v.velocity=budget<velocity*dt&&ds===budget?0:velocity;v.blocked=0
@@ -2680,6 +2774,7 @@ function animateCars(dt){
   }
   if(mode&&!foot48&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
  }
+ pedestrians55(dt,focus)
  $('greet').hidden=!nearby
  if(nearby)$('greet').textContent='Sapa '+walkerNames[nearby.idx]
 }
@@ -4549,6 +4644,73 @@ function inside(x,z,poly){
 const weather=['Pagi','Siang','Hujan','Maghrib','Malam']
 let period=0,wet=false,night=false,lit=true,filmFrame=0,view=0,blink=0
 const wetValue={value:0},afterDark={value:0},mirrorPass={value:0},waterRT=new T.WebGLRenderTarget(mobile45?192:320,mobile45?108:180),reflection41={value:waterRT.texture},waterMat={value:new T.Matrix4()},waterCam=new T.PerspectiveCamera(),backCam=new T.PerspectiveCamera(70,2.7,.12,155)
+// One minute in town per active second. Paused dialogs and the map do not advance time.
+let time55=420,manual55=-1,day55=0,rain55=0,lamps55=0,phase55=0
+const weights55=[1,0,0,0,0],mixColor55=new T.Color()
+const sun55=[0xffdfbc,0xfff6e3,0xc3d7ef,0xffaf74,0x98b5ed].map(c=>new T.Color(c))
+const fog55=[0xded8cd,0xc5d4e3,0x8a9bad,0x996963,0x192435].map(c=>new T.Color(c).convertLinearToSRGB())
+const sky55=[[1,.95,.88],[1,1,1],[.52,.61,.68],[1,.74,.58],[.07,.11,.22]]
+const rays55=[[1,.81,.56],[1,.96,.85],[.64,.78,1],[1,.53,.21],[.43,.63,1]]
+const onset55=[845,785,930,880],duration55=[92,65,86,75]
+function clock55(){
+ const stamp=Math.floor(time55)
+ return String(Math.floor(stamp/60)).padStart(2,'0')+':'+String(stamp%60).padStart(2,'0')
+}
+function weighted55(values){
+ let total=0
+ for(let i=0;i<5;i++)total+=values[i]*weights55[i]
+ return total
+}
+function tint55(color,colors){
+ color.setRGB(0,0,0)
+ for(let i=0;i<5;i++)if(weights55[i])color.add(mixColor55.copy(colors[i]).multiplyScalar(weights55[i]))
+}
+function vector55(out,rows){
+ out.set(0,0,0)
+ for(let i=0;i<5;i++){
+  const a=rows[i],k=weights55[i]
+  out.x+=a[0]*k;out.y+=a[1]*k;out.z+=a[2]*k
+ }
+ return out
+}
+function forecast55(dt){
+ const auto=manual55<0
+ if(mode&&auto&&!document.hidden){
+  time55+=dt
+  if(time55>=1440){time55%=1440;day55++}
+ }
+ const t=time55,day=day55%4,nightJob=auto&&contract?.index===5
+ let a=4,b=4,f=0
+ if(!auto)a=b=manual55
+ else if(!nightJob){
+  if(t>=290&&t<390){a=4;b=0;f=(t-290)/100}
+  else if(t>=390&&t<540)a=b=0
+  else if(t>=540&&t<675){a=0;b=1;f=(t-540)/135}
+  else if(t>=675&&t<990)a=b=1
+  else if(t>=990&&t<1080){a=1;b=3;f=(t-990)/90}
+  else if(t>=1080&&t<1155){a=3;b=4;f=(t-1080)/75}
+ }
+ f=f*f*(3-2*f)
+ const shower=auto&&!nightJob?T.MathUtils.smoothstep(t,onset55[day]-18,onset55[day])*
+  (1-T.MathUtils.smoothstep(t,onset55[day]+duration55[day]-25,onset55[day]+duration55[day])):0
+ const blend=1-Math.exp(-dt*(auto?.55:2.5))
+ for(let i=0;i<5;i++){
+  const w=((i===a?1-f:0)+(i===b?f:0))*(1-shower)+(i===2?shower:0)
+  weights55[i]+=(w-weights55[i])*blend
+ }
+ period=shower>.5?2:f<.5?a:b
+ rain55=weights55[2]
+ wetValue.value+=(rain55-wetValue.value)*(1-Math.exp(-dt*(rain55>wetValue.value?.85:.16)))
+ wet=wetValue.value>.17
+ afterDark.value=weights55[3]+weights55[4]
+ night=afterDark.value>.45
+ lamps55=clamp(afterDark.value+rain55,0,1)
+ const label=auto&&!nightJob?clock55():weather[period]
+ if($('season').textContent!==label)$('season').textContent=label
+ const desc='Cuaca · '+weather[period]+(auto?' · Auto':'')
+ if($('weather').textContent!==desc)$('weather').textContent=desc
+}
+
 const flakes=new Float32Array(900*6)
 for(let j=0;j<flakes.length;j+=6){
  let x=Math.random()*38-19,y=Math.random()*15,z=Math.random()*38-19
@@ -4652,22 +4814,27 @@ function atmosphere(dt){
  const nearLake=Math.hypot(cam.position.x+3741,cam.position.z-982)<2200
  surface.visible=shore.visible=nearLake||d>1900&&!mode
 
- wet=period===2;night=period>=3
- let tint=[0xffdfbc,0xfff6e3,0xc3d7ef,0xffaf74,0x98b5ed][period]
- sunLight.color.setHex(tint);sunLight.intensity=[2.1,2.75,.56,2.05,.23][period]
- hemi.intensity=[2,2.2,1.77,1.16,.64][period]
- skyTint.value.set(...[[1,.95,.88],[1,1,1],[.52,.61,.68],[1,.74,.58],[.07,.11,.22]][period])
- wetValue.value=+wet;afterDark.value=+night
- nightLamps.visible=night||wet;beam.intensity=lit&&mode?(wet||night?92:16):0
+ forecast55(dt)
+ tint55(sunLight.color,sun55)
+ sunLight.intensity=weighted55([2.1,2.75,.56,2.05,.23])
+ hemi.intensity=weighted55([2,2.2,1.77,1.16,.64])
+ vector55(skyTint.value,sky55)
+ nightLamps.visible=lamps55>.025
+ for(const o of nightLamps.children){
+  if(o.isPointLight)o.intensity=520*lamps55
+  if(o.material?.transparent)o.material.opacity=(o.userData.max55??=o.material.opacity)*lamps55
+ }
+ beam.intensity=lit&&mode?16+76*lamps55:0
  lens8.material.color.setHex(lit?0xfff5c4:0x8394a1)
  flashes.forEach((m,j)=>{
   m.visible=blink===(j?1:-1)&&flash35<.39
   popSignals[j].material.emissive.setHex(m.visible?0xff8700:0x351600)
  })
- scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);scene.fog.color.setHex([0xded8cd,0xc5d4e3,0x8a9bad,0x996963,0x192435][period]).convertLinearToSRGB()
- if(mode||follow>=0||d<230){scene.fog.near=mode?14:d*.58;scene.fog.far=(mode?0:d)+[197,440,128,246,157][period]}
- rain.visible=wet
- if(wet){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
+ scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);tint55(scene.fog.color,fog55)
+ if(mode||follow>=0||d<230){scene.fog.near=mode?14:d*.58;scene.fog.far=(mode?0:d)+weighted55([197,440,128,246,157])}
+ rain.visible=rain55>.025
+ rain.material.opacity=.43*rain55
+ if(rain.visible){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
  particles31()
  vapor.visible=engine&&mode&&!fallen&&rideModel!==5&&gas&&!brake&&!reverseHeld
  vapor.material.opacity=.083
@@ -4684,16 +4851,16 @@ function atmosphere(dt){
   }
   dust7.geometry.attributes.position.needsUpdate=true
  }
- let phase=clock*.008+period*.7,center=mode?(foot48?dad48.position:bike.position):cam.position
+ let phase=clock*.008+weighted55([0,.7,.7,2.1,2.8]),center=mode?(foot48?dad48.position:bike.position):cam.position
  if(mode||follow>=0||d<240){
   let xx=mode?center.x:follow>=0?traffic[follow].van.position.x:x,zz=mode?center.z:follow>=0?traffic[follow].van.position.z:z
-  sunLight.position.set(xx+168*Math.cos(phase),period===3?58:period===0?107:155,zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
+  sunLight.position.set(xx+168*Math.cos(phase),weighted55([107,155,155,58,155]),zz-112+35*Math.sin(phase));sunLight.target.position.set(xx,0,zz)
   // The player and chase camera move every frame. Reusing a shadow map
   // here leaves a silhouette at the previous world position, even at low speed.
   r.shadowMap.needsUpdate=mode||follow>=0||r.shadowMap.needsUpdate||filmFrame%5===0||dirty
  }
  // Refresh once before the main pass, also on braking and camera changes.
- if(wet&&(!waterRT.userDataReady||filmFrame%4===0||((mode||follow>=0)&&
+ if((wetValue.value>.095)&&(!waterRT.userDataReady||filmFrame%4===0||((mode||follow>=0)&&
   (!mobile45||(level45>1&&filmFrame%2===0)||waterCam.userData.view45!==view||waterCam.userData.mode45!==mode)))){
   waterCam.userData.view45=view;waterCam.userData.mode45=mode
   waterRT.userDataReady=true;waterCam.copy(cam);waterCam.position.y*=-1
@@ -4702,7 +4869,7 @@ function atmosphere(dt){
   // Unbind the sampler while the same reflection texture is attached for writing.
   reflection41.value=null;mirrorPass.value=1;rain.visible=false
   r.setRenderTarget(waterRT);r.render(scene,waterCam);r.setRenderTarget(null)
-  reflection41.value=waterRT.texture;rain.visible=true;mirrorPass.value=0
+  reflection41.value=waterRT.texture;rain.visible=rain55>.025;mirrorPass.value=0
  }
  filmFrame++
 }
@@ -4782,6 +4949,8 @@ for(let ix of coaches)$('sel').add(new Option('Bus '+traffic[ix].road))
 for(let v of traffic)if(v.freight||v.carry||v.no){
  v.legs34=[]
  if(!v.freight){
+  newPassenger55()
+  v.onboard55=passengers55.length%2===0
   // Each clone must brake independently of the other vans on its route.
   v.brake34=v.van.children.filter(m=>m.name==='Rem Carry')
   for(const m of v.brake34)m.material=m.material.clone()
@@ -4790,6 +4959,8 @@ for(let v of traffic)if(v.freight||v.carry||v.no){
    const lens=lamp9(v.van,0xffac19,side*(back?.715:.749),back?.823:.695,back?2.112:-2.132,back?.055:.033,.044)
    lens.userData.side=side;lens.visible=false;v.blink34.push(lens)
   }
+  v.helper=true
+  continue
  }
  const person=new T.Group()
  contact9(person,.87,.62,.012);v.van.add(person);person.visible=false
@@ -4809,6 +4980,7 @@ for(let v of traffic)if(v.freight||v.carry||v.no){
  v.helper=person
  if(v.freight)v.bundle=ball(v.van,0xe2c89e,.207,.192,.285,-.13,1.128,.47)
 }
+const roadUsers55=walkers.concat(passengers55)
 let parade=routeCurve(specs[3][3])
 for(let j=0;j<6;j++){
  const van=skutik(T,true,true);scene.add(van)
@@ -5137,10 +5309,15 @@ function soundUpdate(){
  if(!ac)return
  rev.frequency.setTargetAtTime((rideModel===5?32:48)+exhaust*13+(manual35?speed*15/Math.max(gear,1):speed*3.4+throttle35*31)+(gas?18:0),ac.currentTime,.075)
  volume.gain.setTargetAtTime(sound&&mode&&!talking&&engine&&!done?(gas?.078:.032):0,ac.currentTime,.055)
- noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(period===2?.046:speed*.00085):0,ac.currentTime,.09)
+ noiseVolume.gain.setTargetAtTime(sound&&mode&&!talking?(rain55*.046+(1-rain55)*speed*.00085):0,ac.currentTime,.09)
 }
 function notice(msg,sec=2){warning=msg;until=clock+sec}
-function cycle(){period=(period+1)%weather.length;$('season').textContent=weather[period];$('weather').textContent='Cuaca · '+weather[period];dirty=true;if(period===3)for(let n of [0,400,850])setTimeout(()=>beep(80,.62,.24),n)}
+function cycle(){
+ manual55=manual55===4?-1:(period+1)%weather.length
+ forecast55(0);dirty=true
+ if(manual55<0)notice('Waktu otomatis · '+clock55())
+ if(manual55===3)for(let n of [0,400,850])setTimeout(()=>beep(80,.62,.24),n)
+}
 $('weather').onclick=$('season').onclick=cycle
 $('camera5').onclick=()=>{view=(view+1)%4;$('camera5').textContent=['Belakang','Helm','Roda','Bonceng'][view]}
 $('sound5').onclick=()=>{sound=!sound;$('sound5').textContent=sound?'Suara ✓':'Senyap';voice.muted=!sound;soundUpdate()}
@@ -5410,7 +5587,7 @@ function accept(o){
  contract=o;damage=0;started=timer;codOK=false;remaining=Infinity
  target.position.set(o.goal[0],.3,o.goal[1]);lastNav=-1
  for(let npc of citizens)npc.visible=false
- if(o.index===5){period=4;$('season').textContent='Malam'}
+ if(o.index===5){manual55=-1;forecast55(0)}
  closeTalk();badge54();if(seated49)showJob49();beep(880,.35)
 }
 function ledger(){
@@ -5702,7 +5879,8 @@ function safe48(p){
   const x=p.x-v.van.position.x,z=p.z-v.van.position.z
   if(Math.abs(x*v.dir.x+z*v.dir.z)<v.halfLength+.27&&Math.abs(x*v.dir.z-z*v.dir.x)<v.halfWidth+.27)return false
  }
- return !walkers.some(w=>w.m.visible&&w.m.position.distanceToSquared(p)<.23)
+ return !walkers.some(w=>w.m.visible&&w.m.position.distanceToSquared(p)<.23)&&
+  !passengers55.some(r=>r.m.visible&&r.m.position.distanceToSquared(p)<.26)
 }
 function setFoot48(on){
  stand49(true);sit49.hidden=true
@@ -6063,7 +6241,7 @@ function contact35(p,q,dir,oldDir){
    record((h.x*f+h.z*b)/d,(h.z*f-h.x*b)/d,(v.velocity||0)*f/d)
   }
  }
- for(const w of walkers){
+ for(const w of roadUsers55){
   if(!w.m.visible||w.noPath)continue
   const a=w.m.position,arm=(backing?-1:1)*(truck?1.7:.62)
   const x=q.x-a.x+dir.x*arm,z=q.z-a.z+dir.z*arm
@@ -6676,6 +6854,7 @@ const present29=(()=>{
   }`)
  // RGB gain, shadow lift, contrast, saturation, bloom. The game uses an
  // existing display-referred palette; avoid a second sRGB conversion.
+ const grade55=new Float32Array(7)
  const grades=[
   [1.035,1.012,.985,.012,1.055,1.035,.46],
   [1.004,1.008,1.015,.003,1.045,1.015,.34],
@@ -6788,8 +6967,8 @@ const present29=(()=>{
   const u=solar.uniforms
   u.shade.value=sunLight.shadow.map?.texture||null
   u.sunDir.value.subVectors(sunLight.position,sunLight.target.position).normalize()
-  u.radiance.value.set(...[[1,.81,.56],[1,.96,.85],[.64,.78,1],[1,.53,.21],[.43,.63,1]][period])
-   .multiplyScalar(u.shade.value?strength*[.008,.003,.004,.011,.0019][period]:0)
+  vector55(u.radiance.value,rays55)
+   .multiplyScalar(u.shade.value?strength*weighted55([.008,.003,.004,.011,.0019]):0)
   quad.material=solar;r.setRenderTarget(air);r.render(screen,eye)
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   let n=0
@@ -6842,7 +7021,7 @@ const present29=(()=>{
    }
    if(nightLamps.visible){
     direction41.set(0,-1,0)
-    for(const [p,len,width,power] of fixtures)if(p.distanceToSquared(cam.position)<3969)emit(p,direction41,len,width,yellow,power)
+    for(const [p,len,width,power] of fixtures)if(p.distanceToSquared(cam.position)<3969)emit(p,direction41,len,width,yellow,power*lamps55)
    }
   }
   geometry.instanceCount=n
@@ -6892,13 +7071,15 @@ const present29=(()=>{
   grade.uniforms.glow.value=mobile45&&level45===0?empty47:pong.texture
   if(!mobile45||level45>0){
   quad.material=blur
-  const u=blur.uniforms,spread=Math.max(.9,Math.min(w,h)/470)*(night?1.58:1.)
+  const u=blur.uniforms,spread=Math.max(.9,Math.min(w,h)/470)*(1+.58*afterDark.value)
   u.source.value=frame.texture;u.axis.value.set(spread/dw,0);u.extract.value=true
   r.setRenderTarget(ping);r.render(screen,eye)
   u.source.value=ping.texture;u.axis.value.set(0,spread/dh);u.extract.value=false
   r.setRenderTarget(pong);r.render(screen,eye)
   }
-  const values=grades[period]
+  const values=grade55
+  values.fill(0)
+  for(let i=0;i<5;i++)for(let j=0;j<7;j++)values[j]+=grades[i][j]*weights55[i]
   grade.uniforms.gain.value.fromArray(values);grade.uniforms.look.value.fromArray(values,3)
   quad.material=grade;r.setRenderTarget(null);r.render(screen,eye)
  }
