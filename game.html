@@ -101,8 +101,21 @@ window.startup45=(()=>{
   progress(100,'Siap berangkat!');clearTimeout(timer)
   requestAnimationFrame(()=>{if(!failed){root.style.opacity='0';hideTimer=setTimeout(()=>{if(!failed)root.remove()},360)}})
  }
+ // Wallet extensions and other injected scripts can fail independently of the
+ // game. Only errors from our own entry page or engine scripts are fatal.
+ const gameSources=[location.href,...['three.js','scooter.js','game.js'].map(name=>new URL(name,location.href).href)]
+ function isGameSource(source){
+  if(!source)return false
+  try{
+   const url=new URL(source,location.href)
+   return gameSources.some(value=>{
+    const own=new URL(value)
+    return url.protocol===own.protocol&&url.origin===own.origin&&url.pathname===own.pathname
+   })
+  }catch{return false}
+ }
  window.addEventListener('error',e=>{
-  if(root.isConnected&&(e.target?.tagName==='SCRIPT'||e.message))error('Permainan belum bisa dimuat. Coba lagi.')
+  if(root.isConnected&&isGameSource(e.target?.tagName==='SCRIPT'?e.target.src:e.filename))error('Permainan belum bisa dimuat. Coba lagi.')
  },true)
  progress(4,'Memuat mesin permainan…')
  active=true;play()
