@@ -6053,7 +6053,7 @@ const saved48=new Map()
 let foot48=false,opening48=false,angle48=0,gait48=0,oldView48=0,oldLight48=false
 function point48(x,z){return new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),coffee48.rotation.y).add(coffee48.position)}
 function safe48(p){
- if(stallHit63(p))return false
+ if(stallHit63(p)||blocked66(p,.28))return false
  if(p.distanceToSquared(pool63)<3600){
   const [x,z]=local65(p.x,p.z)
   if(actors65.some(a=>(a.x-x)**2+(a.z-z)**2<.26))return false
@@ -7087,7 +7087,8 @@ function wheelStep35(p,axis,dt){
  }
  if(step){
   const limit=truck?!roadAt(next.x,next.z)&&!yard65(next.x,next.z):edge.edge>1.62001&&!driveIn58(next.x,next.z)
-  const hit=contact35(p,next,dir,oldDir)
+  const hit=blocked66(next,truck?1.1:.86)&&!blocked66(p,truck?1.1:.86)
+   ?{nx:dir.x,nz:dir.z,force:0}:contact35(p,next,dir,oldDir)
   if(hit){
    const dot=dir.x*hit.nx+dir.z*hit.nz
    const slide=next.copy(p).addScaledVector(dir,step)
@@ -8433,6 +8434,7 @@ function ready63(){
  const {bay,dist}=current64()
  if(atPool65(s.k)){
   const [x,z]=local65(bike.position.x,bike.position.z)
+  if(!s.k)return Math.abs(x-11)<2.24&&z>=-5.5&&z<=2.6
   return Math.abs(x-11)<1.32&&Math.abs(z)<2.6&&(!s.k||.5*Math.sin(heading)-.866025404*Math.cos(heading)>.56)
  }
  if(!bay||dist>5.5||verge31(bike.position.x,bike.position.z).edge>-.94)return false
@@ -8444,8 +8446,9 @@ function take63(){
  if(!ready63())return
  const s=shift63
  if(!s.k){
-  const d=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
-  if(trafficBlocked({halfLength:2.32,halfWidth:.98},bike.position,bays64[0].dir))return card54('Pancasila','Ruang angkot belum cukup. Geser motor sedikit atau tunggu kendaraan lewat.',[['Tutup',closeTalk]])
+  const start=pos65(11,1.35,bike.position.y)
+  if(trafficBlocked({halfLength:2.32,halfWidth:.98},start,bays64[0].dir))return card54('Pancasila','Ruang angkot belum cukup. Geser motor sedikit atau tunggu kendaraan lewat.',[['Tutup',closeTalk]])
+  standby66.visible=false;bike.position.copy(start)
   heading=Math.PI*5/6;bike.rotation.y=heading
   rideModel=5;dress();pickup.visible=false;view=0;$('camera5').textContent='Belakang'
   next64();release();return
@@ -8486,7 +8489,7 @@ function status63(){
   type==='via'?'Ikuti GPS · tanpa berhenti':ready63()?ask+act:
   near||dist<28?ask+(!headingOK?'Putar arah':s.k?'Menepi kiri & berhenti':'Berhenti di penanda'):
   clock<until?warning:'Ikuti GPS · '+act
- if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak 03')
+ if(atPool65(s.k)&&!ready63()&&!s.wait&&dist<55)$('info').textContent=ask+(!s.k?'Berhenti di belakang angkot 03':dist<4&&!headingOK?'Hadapkan angkot ke pintu keluar':'Masuk terminal · berhenti di petak 03')
  $('prog').style.width=(s.k*100/(route63.length-1))+'%'
  mount48.hidden=true
  $('give').hidden=!ready63();$('give').textContent=act
@@ -8585,7 +8588,7 @@ function build65(){
  function npc(x,z,a,id,pose){
   const v=actor63(id)
   v.m.position.set(x,.075,z);v.m.rotation.y=a;v.m.visible=true
-  detail65.add(v.m);actors65.push({...v,pose,x,z})
+  detail65.add(v.m);actors65.push({...v,pose,x,z});return actors65.at(-1)
  }
  // The passenger island leaves a continuous drive-through lane along the road.
  box(20.8,.004,-3,30,.038,25,0x676969)
@@ -8624,7 +8627,7 @@ function build65(){
   sign(7.22,3.84,z,Math.PI/2,6.35,.68,label)
  }
  npc(15.35,2,Math.PI/2,5,0);npc(22,3.05,2.8,12,1);npc(27.94,-1,-1.57,3,0)
- // Single-storey open market. Long aisles connect to the forecourt via a cross aisle.
+ // Market hall. Long aisles connect to the forecourt via a cross aisle.
  box(30,.015,21,31,.075,18,0xb69f87)
  box(10,.03,18,4.7,.032,3.8,0x747877)
  for(const z of [16.25,19.75])box(10,.06,z,4.7,.02,.11,amber)
@@ -8633,19 +8636,65 @@ function build65(){
   box(x,2.65,z,.28,5.26,.28,cream,true)
   box(x,.51,z,.36,1,.36,green)
  }
- for(const z of [16.65,25.45]){
-  for(const s of [-1,1]){
-   box(30,5.18,z+s*2.38,32,.17,5.05,red).rotation.x=s*.26
-   for(let i=0;i<=16;i++)box(14.1+i*1.99,5.3,z+s*2.38,.066,.076,5.05,0xc76036,false,fine).rotation.x=s*.26
+ // Pancasila v66. Open upper arcade, brick spandrels, vent blocks and folded roof.
+ const post=0x886c68,beam=0x374b42,wall=0xe4dccd,tile=0xb86647
+ box(30,3.71,21,31.6,.29,18.45,beam)
+ box(30,3.9,21,31.55,.1,18.4,wall)
+ box(30,5.39,21,26.6,2.89,12.7,0x504846)
+ for(const side of [-1,1]){
+  const z=21+side*9
+  box(30,4.48,z,31.4,1.13,.22,tile)
+  box(30,5.08,z,31.5,.11,.28,post)
+  box(30,7.15,z,31.8,.28,.25,beam)
+  for(let i=0;i<6;i++){
+   const x=17+i*5.2
+   box(x,5.37,21+side*6.5,4.97,2.85,.26,wall)
+   box(x,5.21,21+side*6.66,4.25,2.49,.11,0x292728)
+   box(x,6.32,21+side*6.76,4.34,.47,.12,[red,green,amber][i%3])
+   box(x,1.74,z,4.91,3.52,.23,wall,true)
+   box(x,2.21,z+side*.13,4.52,.96,.06,0x853e30)
+   for(let k=-10;k<=10;k++)box(x+k*.21,2.21,z+side*.17,.036,.98,.05,tile,false,fine)
+   for(let k=-3;k<=3;k++)box(x,2.21+k*.15,z+side*.17,4.55,.028,.05,tile,false,fine)
   }
-  box(30,5.89,z,32,.21,.27,0x803628)
-  box(30,4.47,z,31,.24,9.18,green)
-  for(const x of [18,26,34,42])box(x,4.3,z,.24,.085,1.18,0xfff2bf)
+  for(let i=0;i<=6;i++)box(14.4+i*5.2,3.82,z+side*.19,.33,7.65,.51,post)
+  for(let k=0;k<10;k++)box(30,4.02+k*.11,z+side*.12,31.4,.015,.02,0x89432f,false,fine)
+  const slope=Math.atan(.33)
+  box(30,8.83,21+side*4.85,33,.21,10.3,beam).rotation.x=side*slope
+  box(30,8.95,21+side*4.85,33,.07,10.3,0x717a78).rotation.x=side*slope
+  for(let i=0;i<=40;i++)box(13.65+i*.82,9,21+side*4.85,.053,.077,10.3,0x89918f,false,fine).rotation.x=side*slope
  }
- box(14,4.87,21,.45,1.36,18.8,green)
- box(13.94,4.15,21,.56,.15,18.8,amber)
- sign(13.76,4.9,21,-Math.PI/2,14.65,1.17,'PASAR PANCASILA')
- sign(13.76,3.73,21,-Math.PI/2,8.24,.56,'WILUJENG SUMPING','#832d20')
+ box(30,10.54,21,33,.18,.33,beam)
+ for(const x of [14.55,45.4]){
+  for(let k=-18;k<=18;k++){
+   const h=3.17-Math.abs(k)*.162
+   box(x,7.19+h/2,21+k*.49,.26,h,.495,Math.abs(k)%9<3?0xbfc2b9:wall)
+  }
+  box(x,7.13,21,.64,.33,18.6,beam)
+  box(x,4.49,21,.24,1.15,18.3,tile)
+  for(let i=0;i<10;i++)box(x-.13,4.01+i*.11,21,.022,.019,18.25,0x914734,false,fine)
+  for(const z of [12.35,15,20.1,23,27.3,29.68])box(x,3.83,z,.64,7.65,.32,post,true)
+ }
+ for(const [i,label] of ['KAIN','BUSANA','KIOS 12','BATIK'].entries()){
+  const z=14.4+i*4.4
+  box(16.52,5.43,z,.33,2.92,4.29,wall)
+  box(16.32,5.25,z,.12,2.51,3.76,0x252827)
+  sign(16.21,6.26,z,-Math.PI/2,3.65,.6,label,['#824235','#305967'][i%2])
+ }
+ for(const z of [17.4,25])for(const x of [18,26,34,42])box(x,3.53,z,.24,.085,1.18,0xfff2bf)
+ // Layered yellow cap and louvered name board above the first passage.
+ for(const z of [15,20.1])for(let i=0;i<3;i++)box(13.78+i*.23,4.14,z,.22,8.28,.57,i===1?0x503c3a:0x694f4d)
+ box(13.98,5.56,17.55,.26,4.44,4.76,0x202328)
+ for(let j=0;j<28;j++)box(13.8,3.43+j*.157,17.55,.13,.074,4.77,0x44464a)
+ for(const y of [7.97,8.59])box(13.98,y,17.55,1.44,.31,6.1,0xe6ab29)
+ for(const z of [15,16.7,18.4,20.1])box(13.98,8.28,z,.13,.47,.13,iron)
+ const board=document.createElement('canvas');board.width=512;board.height=384
+ const ctx=board.getContext('2d');ctx.textAlign='center';ctx.fillStyle='#fffef3'
+ ctx.shadowColor='#101414';ctx.shadowOffsetY=5
+ for(const [label,size,y] of [['PASAR',88,113],['PANCASILA',84,210],['JABAR JUARA',48,282]]){
+  ctx.font='bold '+size+'px Arial';ctx.fillText(label,256,y,477)
+ }
+ const plate=new T.Mesh(new T.PlaneGeometry(4.57,3.43),new T.MeshBasicMaterial({map:new T.CanvasTexture(board),alphaTest:.4}))
+ plate.position.set(13.68,5.59,17.55);plate.rotation.y=-Math.PI/2;plaza65.add(plate)
  const names=['SAYUR','BUAH','BERAS','BUMBU','TAHU','KOPI']
  const colors=[0x6b9f36,0xe8a42c,0xf1d5a1,0xc82e1e,0xf7dfb5,0x844334]
  for(let i=0;i<6;i++)for(const [row,z,s] of [[0,13.8,1],[1,21.15,-1],[2,28.5,-1]]){
@@ -8663,20 +8712,82 @@ function build65(){
    }
   }
   stalls65.push({x,z:z+s*1.4,j})
-  if((i+row)%2===0)npc(x,z,s===1?Math.PI:0,i+row*7,1)
+  npc(x,z,s===1?Math.PI:0,i+row*7,1)
   if((i+row)%3===1)npc(x+.38,z+s*1.98,s===1?0:Math.PI,i+row+11,2)
+ }
+ // Reserve the through lane for the player's 03. Other drivers lay over at the back.
+ for(const [i,no] of ['04','03','05'].entries()){
+  const x=17.4+i*4.3,van=traffic.find(v=>v.no===no).van.clone()
+  van.position.set(x,.046,-12);van.rotation.y=Math.PI;van.visible=true
+  plaza65.add(van);block(x,-12,2,4.45)
+  box(x-1.67,.036,-12,.08,.012,5.9,0xddd6b6)
+  npc(x+1.45,-12.2,1.57,16+i,2)
+  npc(x+.46,-9.12,0,24+i,0)
+ }
+ for(const [i,x,z] of [[0,32,-12],[1,10.5,24],[2,10.5,28.1]]){
+  const c=[0x245695,0x22766d,0x264481][i]
+  for(const s of [-1,1]){
+   box(x,2.65,z+s*.96,3.52,.09,2.1,c).rotation.x=s*.38
+   box(x,2.21,z+s*1.92,3.54,.19,.054,c)
+   for(const t of [-1,1])box(x+t*1.55,1.14,z+s*1.72,.065,2.28,.065,iron,true)
+  }
+  box(x-.59,.52,z,1.02,.93,3.08,0x956b48,true)
+  for(let k=0;k<6;k++){
+   box(x-.59,1,z-1.25+k*.5,.93,.19,.45,0x674331)
+   for(let n=0;n<4;n++)obj(fine,new T.IcosahedronGeometry(.16,1),colors[(k+i)%4],x-.91+n*.22,1.16,z-1.25+k*.5)
+  }
+  npc(x+.34,z,1.57,22+i,1);npc(x-1.8,z+.55,-1.57,28+i,2)
+ }
+ for(let i=0;i<4;i++){
+  const m=parked29[3+i%3].clone()
+  m.rotation.set(0,1.17+.08*i,.12);m.position.set(10,.07,10.95+i*1.18)
+  m.visible=true;detail65.add(m);block(10,m.position.z,2.04,1.03)
+ }
+ for(const [i,z] of [17.18,17.99,24.29,25.56].entries()){
+  const x=19+i*5.6,a=npc(x,z,-1.57,31+i,0)
+  a.walk={dir:1,dist:0,wait:i*.55,goal:x+4.8}
+  obj(a.limbs[0].arm,fillet31(.19,.26,.22),[amber,red,green,cream][i],0,-.68,0)
  }
  batch8(shell);batch8(fine)
  plaza65.updateMatrixWorld(true)
 }
 build65()
+const standby66=coach63.clone()
+standby66.position.set(11,.045,1.35);standby66.rotation.y=Math.PI
+standby66.visible=true;plaza65.add(standby66)
+function blocked66(p,margin){
+ if(!standby66.visible||Math.abs(p.x-778)>12||Math.abs(p.z-61)>12)return false
+ const [x,z]=local65(p.x,p.z)
+ return Math.abs(x-11)<.99+margin&&Math.abs(z-1.35)<2.2+margin
+}
 $('sel').add(new Option('Terminal & Pasar Pancasila','panca65'))
 function update65(p){
+ if(!standby66.visible&&!shift63?.k&&bike.position.distanceToSquared(bays64[0].lane)>100&&p.distanceToSquared(bays64[0].lane)>144)standby66.visible=true
  const d=pool63.distanceToSquared(p)
  plaza65.visible=d<(mobile45?215:410)**2
  detail65.visible=d<(mobile45?72:125)**2
  if(!detail65.visible)return
+ const dt=clamp(clock-last66,0,.08);last66=clock
  for(const a of actors65){
+  const w=a.walk
+  if(w){
+   const dx=w.dir*Math.min(dt*1.06,Math.abs(w.goal-a.x))
+   const free=!foot48||dad48.position.distanceToSquared(pos65(a.x+dx,a.z))>.76
+   if(w.wait>0){
+    w.wait-=dt
+    if(w.wait<=0){
+     if(w.goal>=38||w.goal<=19)w.dir*=-1
+     w.goal+=4.8*w.dir
+    }
+   }else if(free){
+    a.x+=dx;a.m.position.x=a.x;w.dist+=Math.abs(dx)
+    if(Math.abs(a.x-w.goal)<.001)w.wait=1.9+a.z%1.3
+   }
+   const angle=w.wait>0?(a.z<17.5||a.z===24.29?0:Math.PI):-w.dir*Math.PI/2
+   const diff=angle-a.m.rotation.y
+   a.m.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*8)
+   pose55(a,w.dist,w.wait>0||!free?0:1,0)
+  }
   a.m.visible=!mobile45||a.m.getWorldPosition(tmp65).distanceToSquared(p)<39**2
   if(!a.m.visible)continue
   a.torso.rotation.y=.13*Math.sin(clock*.94+a.x)
@@ -8684,6 +8795,7 @@ function update65(p){
  }
 }
 const tmp65=new T.Vector3()
+let last66=0
 function marketAction65(p){
  const [x,z]=local65(p.x,p.z)
  if(x<12.6||x>46||z<11||z>31)return
