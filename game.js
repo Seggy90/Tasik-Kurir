@@ -316,32 +316,42 @@ function ind72(u,v){
 function ease73(t){
  t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)
 }
+// The high road and the rail bed run alongside each other north of the station.
+// Keep the south turnout level where the line crosses Bojong Jengkol.
 function grade73(u,v){
- if(u<=-114||u>=89||v<=-140||v>=162)return 0
- const ends=ease73((v+140)/99)*ease73((162-v)/121)*ease73((134+v*cos72-u*sin72)/30)
- const west=ease73((u+114)/94)
- const east=1-ease73((u-37)/52)
- const shoulder=ease73((u-13.55)/2.5)
- return ends*west*east*(1.74-.62*shoulder)
+ if(u<=-114||u>=89||v<=-156||v>=222)return 0
+ const north=ease73((v+156)/111)*ease73((134+v*cos72-u*sin72)/27)
+ const west=ease73((u+114)/94),east=1-ease73((u-37)/52)
+ const main=ease73((-u-14)/16)*ease73((v+143)/48)*(1-ease73((v+76)/62))
+ const rail=1.74-1.12*ease73((v-42)/112)
+ const drop=.62-.37*ease73((-v-31)/58)
+ const bank=drop*ease73((u-13.55)/2.1)*(1-ease73((v-87)/65))
+ return north*west*east*(rail-bank+.54*main)*(1-ease73((v-190)/32))*ease73((215-v*cos72+u*sin72)/25)
 }
 function ground73(x,z){
- if(x< -2360||x> -2015||z< -4482||z> -4140)return 0
+ if(x< -2360||x> -2015||z< -4482||z> -4133)return 0
  const X=x+2184,Z=z+4348
  return grade73(X*cos72-Z*sin72,X*sin72+Z*cos72)
 }
 function incline73(x,z,dir,r){
- if(z>-4135||x>-2010||x< -2365)return 0
+ if(z>-4130||x>-2010||x< -2365)return 0
  return Math.atan2(ground73(x+dir.x*r,z+dir.z*r)-ground73(x-dir.x*r,z-dir.z*r),2*r)
 }
 const northRoads71=[
+ // Ciropoh bends west of the national road. Local lane widths are approximate.
+ ['Jalan Ciropoh',4.6,[[-2264.7,-4424.4],[-2282,-4424],[-2309,-4420],[-2338,-4416],[-2359,-4418],[-2373,-4418],[-2379,-4414],[-2381,-4390],[-2386,-4346],[-2389,-4311],[-2395,-4267],[-2400,-4228],[-2405,-4186]]],
+ ['Gang Ciropoh',3.2,[[-2389,-4311],[-2353,-4307],[-2318,-4305]]],
+ ['Gang Indihiang',3.6,[[-2226.5,-4309.1],[-2252,-4309],[-2290,-4308],[-2318,-4305]]],
  ['Akses Stasiun Indihiang',4.4,[[-2226.7,-4316.8],ind72(-39,5),ind72(-30,6),ind72(-25,6),ind72(-18,4),ind72(-11,2)]],
  ['Gang Stasiun',3,[ind72(-30,6),ind72(-29,-5),ind72(-28,-12)]],
  ['Gang Stasiun',3.4,[ind72(-25,6),ind72(-24,26),ind72(-22,48),ind72(-22,62)]],
- ['Jalan Cibeurih',3.35,[[-2277.3,-4463.4],ind72(12,-147),ind72(17,-145),ind72(19,-140),ind72(19,-85),ind72(19,-42),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,76),ind72(19,115),ind72(19,149),ind72(18,169),[-2071.1,-4207.8]]],
- ['Gang Cibeurih',3.1,[ind72(19,10),ind72(36,10),ind72(46,13),ind72(57,22),ind72(74,35),ind72(98,57),ind72(111,73),[-2026,-4290.1]]],
+ // No motor shortcut across the northern tracks. Use the guarded south crossing.
+ ['Jalan Cibeurih',2.65,[ind72(16.7,-142),ind72(16.65,-126),ind72(16.85,-105),ind72(17.2,-84),ind72(18.2,-58),ind72(19,-42)]],
+ ['Jalan Cibeurih',3.05,[ind72(19,-42),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,76),ind72(19.4,115),ind72(19.1,149),ind72(18,169),[-2071.1,-4207.8]]],
+ ['Gang Cibeurih',3.1,[ind72(19,10),ind72(36,10),ind72(46,13),ind72(57,22),ind72(74,35),ind72(84,42),ind72(88,50),ind72(87,62)]],
  ['Gang Sirnagalih',2.85,[ind72(46,13),ind72(50,5),ind72(56,-5),ind72(56,-13),ind72(50,-23),ind72(49,-38)]]
 ]
-for(const row of links)if(!row[0]&&row[2][0][0]===-2228.5&&row[2][0][1]===-4210.3)row[0]='Jalan Bojong Jengkol'
+for(const row of links)if(!row[0]&&[-2228.5,-2006.3,-1999.5].includes(row[2][0][0])&&row[2][0][1]<=-4210.3)row[0]='Jalan Bojong Jengkol'
 links.push(...northRoads71)
 
 
@@ -788,7 +798,7 @@ function jump(){
  dirty=true;$('title').textContent=station?'Stasiun Tasikmalaya':'Jl. HZ Mustofa'
  $('info').textContent=station?'Pelataran · Jalan Stasion':'Dari Cihideung ke arah utara'
  return
-}if(i>=13+landmarks.length){let ix=i-13-landmarks.length;follow=coaches[ix]??traffic.length-4;$('tools').hidden=true;$('title').textContent=$('sel').value;$('info').textContent='Lintasan simulasi';dirty=true;return}if(i>=13){let item=landmarks[i-13];x=item[1];z=item[2];pitch=item[5]??.84;d=item[4]??(i===19?1350:330);yaw=item[6]??.28;dirty=true;$('title').textContent=item[0];$('info').textContent=item[3]+(i>=13+landmarks.length-3?'':' · koridor OSM');return}if(i===3){x=-109;z=363;d=26;yaw=1.26;pitch=.125;dirty=true;$('title').textContent="Pedestrian Cihideung";$('info').textContent="Arah Pasar Wetan · Detail jalan perkiraan";return}if(i===11){x=28.17;z=-9.25;d=58;yaw=.71;pitch=.56;dirty=true;$('title').textContent='Simpang Taman Kota';$('info').textContent='Dr. Sukarjo · Otista · HZ Mustofa · Mesjid Agung';return}if(i===12){x=458.27;z=95.96;d=58;yaw=.64;pitch=.48;dirty=true;$('title').textContent='Simpang Alun-Alun';$('info').textContent='Otista · Tentara Pelajar · Wiratanuningrat · Sutisna Senjaya';return}if(i===10){x=-6;z=22;yaw=-.52;pitch=.23;d=16;dirty=true;$('title').textContent='Pos Polisi Taman Kota';$('info').textContent='Jl. HZ Mustofa · Letak perkiraan';return}if(follow>=0){$('title').textContent=$('sel').value;$('info').textContent='Jl. '+traffic[follow].road+' · Kamera angkot';dirty=true;return}[x,z]=sites[i];yaw=i===4?0:i===0?.86:.84;pitch=i===4?1.5707:i===0?.32:.48;d=i===4?2200/Math.min(1,cam.aspect):i===0?Math.max(95,74/cam.aspect):125;dirty=true;$('title').textContent=$('sel').value;$('info').textContent='Seret untuk geser · ↻ untuk putar · Cubit untuk zoom'}
+}if(i>=13+landmarks.length){let ix=i-13-landmarks.length;follow=coaches[ix]??traffic.length-4;$('tools').hidden=true;$('title').textContent=$('sel').value;$('info').textContent='Lintasan simulasi';dirty=true;return}if(i>=13){let item=landmarks[i-13];x=item[1];z=item[2];pitch=item[5]??.84;d=item[4]??(i===19?1350:330);yaw=item[6]??.28;dirty=true;$('title').textContent=item[0];$('info').textContent=item[3]+(i>=13+landmarks.length-5?'':' · koridor OSM');return}if(i===3){x=-109;z=363;d=26;yaw=1.26;pitch=.125;dirty=true;$('title').textContent="Pedestrian Cihideung";$('info').textContent="Arah Pasar Wetan · Detail jalan perkiraan";return}if(i===11){x=28.17;z=-9.25;d=58;yaw=.71;pitch=.56;dirty=true;$('title').textContent='Simpang Taman Kota';$('info').textContent='Dr. Sukarjo · Otista · HZ Mustofa · Mesjid Agung';return}if(i===12){x=458.27;z=95.96;d=58;yaw=.64;pitch=.48;dirty=true;$('title').textContent='Simpang Alun-Alun';$('info').textContent='Otista · Tentara Pelajar · Wiratanuningrat · Sutisna Senjaya';return}if(i===10){x=-6;z=22;yaw=-.52;pitch=.23;d=16;dirty=true;$('title').textContent='Pos Polisi Taman Kota';$('info').textContent='Jl. HZ Mustofa · Letak perkiraan';return}if(follow>=0){$('title').textContent=$('sel').value;$('info').textContent='Jl. '+traffic[follow].road+' · Kamera angkot';dirty=true;return}[x,z]=sites[i];yaw=i===4?0:i===0?.86:.84;pitch=i===4?1.5707:i===0?.32:.48;d=i===4?2200/Math.min(1,cam.aspect):i===0?Math.max(95,74/cam.aspect):125;dirty=true;$('title').textContent=$('sel').value;$('info').textContent='Seret untuk geser · ↻ untuk putar · Cubit untuk zoom'}
 $('sel').onchange=jump;
 function zoom(f){d=clamp(d*f,8,6500);dirty=true}
 $('plus').onclick=()=>zoom(.75);$('minus').onclick=()=>zoom(1.33);$('north').onclick=()=>{yaw=0;pitch=1.5707;dirty=true}
@@ -2957,7 +2967,9 @@ const landmarks=[
 ]
 landmarks.push(['Indihiang · Sirnagalih',-2184,-4293,'Ibrahim Adjie · akses lokal perkiraan',316,1.18,0],
  ['Stasiun Indihiang',-2184,-4348,'Akses barat · +384 mdpl',37,.43,-.83],
- ['Kp. Cibeurih',...ind72(22,0),'Lapang serbaguna · RW 06',44,.54,.65])
+ ['Kp. Cibeurih',...ind72(22,0),'Lapang serbaguna · RW 06',44,.54,.65],
+ ['Perlintasan Bojong Jengkol',-2083.4,-4207.1,'Sisi selatan stasiun',39,.41,1.13],
+ ['Jalan Ciropoh',-2386,-4346,'Barat Jl. Ibrahim Adjie · akses perkiraan',85,.58,.1])
 for(let [n] of landmarks)$('sel').add(new Option(n,n))
 await stage45(68,'Menata pusat kota…')
 const city=new T.Group;scene.add(city)
@@ -2985,7 +2997,7 @@ function surface73(a,b,w,y,col){
  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
  if(l<.02)return
  if(Math.max(a[0],b[0])+w/2<-2360||Math.min(a[0],b[0])-w/2>-2015||
-    Math.max(a[1],b[1])+w/2<-4482||Math.min(a[1],b[1])-w/2>-4140){
+    Math.max(a[1],b[1])+w/2<-4482||Math.min(a[1],b[1])-w/2>-4133){
   ribbon(a,b,w,y,col);return
  }
  const soil=w===200
@@ -2995,7 +3007,7 @@ function surface73(a,b,w,y,col){
    const u=(x+size/2+2184)*cos72-(z+size/2+4348)*sin72
    const v=(x+size/2+2184)*sin72+(z+size/2+4348)*cos72
    const r=.71*size
-   if(u+r<=-114||u-r>=89||v+r<=-140||v-r>=162){
+   if(u+r<=-114||u-r>=89||v+r<=-156||v-r>=222){
     ribbon([x+size/2,z],[x+size/2,z+size],size,y,col);return
    }
    if(size>(u+r>=12&&u-r<=18?1.6:6.3)){
@@ -3051,6 +3063,16 @@ for(let [name,w,p] of links)for(let j=1;j<p.length;j++){
  surface73(p[j-1],p[j],w+2.7,-.05,0xb9b1a4)
  surface73(p[j-1],p[j],w,0,0x505660)
  if(w>=7)surface73(p[j-1],p[j],.12,.013,0xe3ddc3)
+ if(name.includes('Ibrahim Adjie')&&p[j][1]<-4030){
+  const a=p[j-1],b=p[j],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+  if(len>.1){
+   surface73(a,b,.145,.024,0xf1bc45)
+   for(const side of [-1,1]){
+    const edge=q=>[q[0]+side*dz*5.6/len,q[1]-side*dx*5.6/len]
+    if(!northRoads71.some(row=>row[2].some(q=>q[0]===a[0]&&q[1]===a[1]||q[0]===b[0]&&q[1]===b[1])))surface73(edge(a),edge(b),.14,.024,0xf6eee3)
+   }
+  }
+ }
 }
 const hillMesh73=buildHill73()
 roads.push(...links)
@@ -3285,19 +3307,56 @@ north71.rotation.y=angle72
  for(let x of [-13,-9])box(x,.029,2,.13,.035,4,0xf4c750)
  for(let z=-30;z<30;z+=2)box(4.88,.23,z+1,.24,.11,2,z%4?0xe3bc49:0x25282b)
  box(9.25,.02,0,1.54,.39,78,0xbebbb3)
- for(const x of [6.85,11.65]){
-  for(let z=-157.5;z<180;z+=5){
-   along73(x,-.18,z,3.56,.22,5,0x655e55)
-   for(const k of [-1,1])along73(x+.535*k,.026,z,.09,.078,5,trim)
-  }
-  for(let z=-160;z<180;z+=1.15)if(Math.abs(z+147)>4&&Math.abs(z-176)>9)box(x,-.062,z,2.32,.112,.21,0x4a4035)
+ // Turnout into one track before the guarded level crossing.
+ function switch74(side,v){
+  return 6.85+side*4.8*ease73((v+155)/63)*(1-ease73((v-92)/61))
  }
- for(let [x,z] of [[1,-151],[15,-143],[0,165],[17,184]]){
-  box(x,1.18,z,.15,2.7,.15,trim)
-  for(let j of [-1,1])box(x,2.47,z,.11,.14,1.46,0xefad26).rotation.x=j*.57
+ for(const side of [0,1]){
+  for(let v=-160;v<225;v+=5){
+   const a=switch74(side,v),b=switch74(side,v+5),x=(a+b)/2
+   if(side&&x<6.88)continue
+   const track=(u,y,w,h,c)=>{
+    const before=group.children.length
+    along73(u,y,v+2.5,w,h,5,c)
+    const m=group.children[before]
+    m.rotation.order='YXZ';m.rotation.y=Math.atan2(b-a,5);m.scale.z=Math.hypot(1,(b-a)/5)
+   }
+   if(!side||x>9)track(x,-.18,3.68,.22,0x655e55)
+   for(const k of [-1,1])track(x+.535*k,v>=165&&v<180?.002:.026,.09,.075,0x4c4540)
+  }
+  for(let v=-159;v<224;v+=1.14){
+   const x=switch74(side,v)
+   if((side&&x<9)||Math.abs(v-173.6)<5.1)continue
+   box(x,-.062,v,2.32,.112,.21,0x4a4035).rotation.y=Math.atan2(switch74(side,v+.5)-switch74(side,v-.5),1)
+  }
+ }
+ // Raised booms remain open. Posts, beacons and gatehouse stay off the lane.
+ for(const [u,v,side] of [[-2,161,1],[16,186,-1]]){
+  lot(u,v,.7,.7)
+  for(let i=0;i<5;i++)box(u,.17+.33*i,v,.46,.33,.48,i%2?0xf5b52c:0x262725)
+  for(let i=0;i<12;i++){
+   const arm=box(u+.044*i*side,1.56+i*.42,v,.13,.43,.12,i%2?cream:0xd13829)
+   arm.rotation.z=-side*.105
+  }
+  rod(group,[u-1,0,v],[u-1,3.36,v],.063,trim)
+  for(let k of [-1,1]){
+   box(u-1,3.07,v,.12,.15,1.51,0xf8bc3b).rotation.x=k*.51
+   obj(group,new T.CylinderGeometry(.19,.19,.26,12),0x242628,u-1,2.25,v+k*.23).rotation.z=1.571
+  }
+ }
+ box(-4.8,1.58,151,5.8,3.4,7.3,cream);lot(-4.8,151,5.8,7.3)
+ roof(-4.8,3.27,151,7,8.3,0x8e513b)
+ box(-4.8,1.35,154.71,1.26,2.7,.12,0x684335)
+ box(-1.85,1.81,151,.1,1.19,3.1,0x415761)
+ for(let u of [-5,-1])box(u,1.65,156,.12,3.52,.13,cream)
+ sign(-3,3.05,156,0,5.55,.98,'INDIHIANG  +384 M','#f1f0e6','#29395e')
+ for(let i=0;i<9;i++){
+  const z=-122+i*8.5
+  if(i%3===0)tree(20.35,z,3.7)
+  box(20.8,.24,z,.25,.77,8.52,0x978778)
  }
  // East side of the railway. Open stone drain, short slab crossings and planting.
- for(let z=-136;z<161;z+=9){
+ for(let z=-46;z<161;z+=9){
   along73(16.61,-.126,z,.89,.11,9,0x38565a)
   for(let x of [16.1,17.12])along73(x,.01,z,.16,.37,9,0x817c6d)
   if(z%27===-1||z===8)box(16.62,.19,z,1.23,.12,1.67,0xa49d8f)
@@ -3306,7 +3365,7 @@ north71.rotation.y=angle72
   rod(group,[x,-.24,z],[x,h,z],.15,0x644e37)
   for(let j=-1;j<=1;j++)obj(group,new T.IcosahedronGeometry(h*.43,1),j?0x52743a:0x395e35,x+.64*j,h+.56-Math.abs(j)*.6,z+j*.68)
  }
- for(let z=-117;z<150;z+=17)tree(14.69,z,3.4+.65*Math.sin(z))
+ for(let z=-32;z<150;z+=17)tree(14.69,z,3.4+.65*Math.sin(z))
  // Street-level reference: March 2024. Painted multi-use court opposite the station.
  box(28.47,-.09,-3,15.3,.2,21,0xb9b09f)
  for(let x of [22,35])box(x,.025,-3,.07,.018,19,cream)
@@ -3349,17 +3408,48 @@ north71.rotation.y=angle72
   for(let n=start73;n<group.children.length;n++){
    const m=group.children[n];m.position.y+=grade73(x,z);m.userData.graded73=true
   }
-  if(i%4===0)tree(x-side*4.9,z,4.1)
+  if(i%4===0&&x!==-12)tree(x-side*4.9,z,4.1)
  }
  for(let i=0;i<3;i++)house(40.8,-12+i*9,-1)
  for(let i=0;i<12;i++){
   house(28.5+.93*Math.sin(i),19+i*10,-1,i%5===2)
-  house(28+i%2,-22-i*9.5,-1,i%4===1)
+  house((i<5?28:25.3)+i%2*.52,-22-i*9.5,-1,i%4===1)
  }
  for(let i=0;i<10;i++)house(-12,36+i*10,-1,true)
  for(let i=0;i<7;i++)house(-12,-37-i*10,-1)
  for(let i=0;i<6;i++)house(68,-45+i*10,-1)
  for(let i=0;i<5;i++)house(-35,18+i*10,1)
+ // West of the main road: stagger shopfronts and houses along the Ciropoh bend.
+ function terrace74(x,z,angle,i){
+  const start=group.children.length
+  const vx=Math.cos(angle),vz=-Math.sin(angle)
+  if(verge31(x,z).edge<7||occupied39(x,z,vx,vz,4.6,5.2))return
+  const poly=[[-4,-4],[4,-4],[4,4],[-4,4]].map(([a,b])=>[x+vx*a-vz*b,z+vz*a+vx*b])
+  register39(poly);poly.forEach((a,j)=>store31(walls31,...a,...poly[(j+1)%4],.02))
+  const h=i%5?3.35:5.7
+  box(0,h/2-.15,0,8,h+.3,8,[0xe4cbaf,0xcde2dd,0xa4b8bb,0xe9e4d5][i%4])
+  roof(0,h,0,9,9.2,i%2?tile:0x854e38)
+  box(0,.11,4.6,8,.4,1.62,0x998f81)
+  box(0,2.96,4.69,8,.13,1.81,0x455b58).rotation.x=.12
+  for(let k of [-1,1]){
+   box(1.77*k,1.53,4.04,2.78,2.43,.14,k===1?0x445960:0x705039)
+   box(3.61*k,1.4,5.21,.13,2.86,.13,cream)
+   if(h>5)box(k*1.99,4.43,4.04,2.53,1.4,.16,0x33484c)
+  }
+  const X=x+2184,Z=z+4348,a=angle-angle72
+  for(let n=start;n<group.children.length;n++){
+   const m=group.children[n]
+   m.position.applyAxisAngle(new T.Vector3(0,1,0),a)
+   m.position.x+=X*cos72-Z*sin72;m.position.z+=X*sin72+Z*cos72
+   m.position.y+=ground73(x,z);m.rotation.order='YXZ';m.rotation.y+=a;m.userData.graded73=true
+  }
+ }
+ for(let i=0;i<9;i++){
+  terrace74(-2371+i*10.3,-4406+i%2,Math.PI,i)
+  terrace74(-2394-i*1.19,-4377+i*11,1.45,i+2)
+  terrace74(-2244,-4318+i*11,1.57,i+1)
+ }
+ for(let i=0;i<10;i++)terrace74(-2376+i*12,-4295,3.15,i)
  // RW 06 mosque is illustrative. Retain the landmark clear of the junction.
  box(44,2,32,10,4.35,12,cream);lot(44,32,10,12)
  roof(44,4,32,12,14,0x367365)
@@ -6713,7 +6803,7 @@ function toggle58(){
  const p=foot48?dad48.position:bike.position
  const choices=lots61.map(l=>[l.name+' · '+Math.round(p.distanceTo(l.apron))+' m\n'+l.street,()=>choose61(l)])
  for(const place of stops65)choices.push([place.name,()=>choose61(place)])
- choices.push(['Indihiang · Stasiun & Cibeurih',()=>card54('GPS  /  INDIHIANG','Sirnagalih · gang dan bangunan perkiraan',[...northStops71.map(l=>[l.name,()=>choose61(l)]),['Tutup',closeTalk]])])
+ choices.push(['Indihiang · Stasiun, Cibeurih & sekitar',()=>card54('GPS  /  INDIHIANG','Sirnagalih · gang dan bangunan perkiraan',[...northStops71.map(l=>[l.name,()=>choose61(l)]),['Tutup',closeTalk]])])
  choices.push(['Jajan · Cihideung',()=>choose61(food63)])
  if(!foot48&&!contract)rides67(choices)
  if(gps58)choices.push(['Kembali ke rute misi',()=>choose61(null)])
@@ -9055,7 +9145,7 @@ const stops65=[
  {k:5,name:'Pasar Pancasila',street:'Akses pasar · Jl. Ahmad Yani',entry:new T.Vector3(759.2,0,70.25),apron:pos65(10,18)}
 ]
 places57.push('Cihideung','Terminal Pancasila','Pasar Pancasila')
-const northStops71=[['Stasiun Indihiang','Akses stasiun · Sirnagalih',...ind72(-11,2)],['Kp. Cibeurih','Jl. Cibeurih · Lapang RW 06',...ind72(19,0)]].map(([name,street,x,z])=>{
+const northStops71=[['Stasiun Indihiang','Akses stasiun · Sirnagalih',...ind72(-11,2)],['Kp. Cibeurih','Jl. Cibeurih · Lapang RW 06',...ind72(19,0)],['Perlintasan Bojong Jengkol','Berhenti sebelum rel',-2116.5,-4207],['Jalan Ciropoh','Barat Jl. Ibrahim Adjie',-2386,-4346]].map(([name,street,x,z])=>{
  const entry=new T.Vector3(x,0,z)
  return {name,street,k:places57.push(name)-1,entry,apron:entry}
 })
