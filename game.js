@@ -316,25 +316,37 @@ function ind72(u,v){
 function ease73(t){
  t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)
 }
-// The high road and the rail bed run alongside each other north of the station.
-// Keep the south turnout level where the line crosses Bojong Jengkol.
+// v75. Surface samples via MapElevation, GLO-30, rounded ft (lat,lon).
+// Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and
+// © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS
+// by the European Union and ESA. Differences only. Roofs/trees bias DSM.
+// -7.28680,108.20082 1263 station    -7.28669,108.20096 1261 court
+// -7.28591,108.20038 1265 N lane     -7.28560,108.19993 1261 highway
+// -7.28757,108.20154 1261 S lane     -7.28793,108.20168 1263 crossing
+// -7.28708,108.20043 1270 W entry    -7.28804,108.20042 1275 SW
+// -7.28667,108.20123 1261 E fork     -7.28683,108.20179 1250 E end
+// Attenuate large off-track differences. Keep the platform and court flat.
+// X,Z are east/south offsets. Blend only at the outer map seams.
 function grade73(u,v){
- if(u<=-114||u>=89||v<=-156||v>=222)return 0
- const north=ease73((v+156)/111)*ease73((134+v*cos72-u*sin72)/27)
- const west=ease73((u+114)/94),east=1-ease73((u-37)/52)
- const main=ease73((-u-14)/16)*ease73((v+143)/48)*(1-ease73((v+76)/62))
- const rail=1.74-1.12*ease73((v-42)/112)
- const drop=.62-.37*ease73((-v-31)/58)
- const bank=drop*ease73((u-13.55)/2.1)*(1-ease73((v-87)/65))
- return north*west*east*(rail-bank+.54*main)*(1-ease73((v-190)/32))*ease73((215-v*cos72+u*sin72)/25)
+ const X=u*cos72+v*sin72,Z=v*cos72-u*sin72
+ if(X<=-176||X>=169||Z<=-202||Z>=258)return 0
+ const rim=ease73((X+176)/99)*ease73((169-X)/60)*
+           ease73((Z+202)/73)*ease73((258-Z)/104)
+ const north=ease73((-v-42)/67)
+ const rail=2.35+(.61+.25)*north
+ const bank=(.61-.25*north)*ease73((u-13.55)/2.1)*(1-ease73((v-115)/39))
+ const west=ease73((-u-17)/37)*(1.36+.86*ease73((Z-34)/100))
+ const highway=ease73((-Z-28)/99)*ease73((-u-8)/16)
+ const east=1.53*ease73((u-48)/43)*ease73((v+83)/91)
+ return rim*((rail-bank+west)*(1-highway)+1.74*highway-east)
 }
 function ground73(x,z){
- if(x< -2360||x> -2015||z< -4482||z> -4133)return 0
+ if(x< -2360||x> -2015||z< -4550||z> -4090)return 0
  const X=x+2184,Z=z+4348
  return grade73(X*cos72-Z*sin72,X*sin72+Z*cos72)
 }
 function incline73(x,z,dir,r){
- if(z>-4130||x>-2010||x< -2365)return 0
+ if(z>-4087||x>-2010||x< -2365)return 0
  return Math.atan2(ground73(x+dir.x*r,z+dir.z*r)-ground73(x-dir.x*r,z-dir.z*r),2*r)
 }
 const northRoads71=[
@@ -2997,7 +3009,7 @@ function surface73(a,b,w,y,col){
  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
  if(l<.02)return
  if(Math.max(a[0],b[0])+w/2<-2360||Math.min(a[0],b[0])-w/2>-2015||
-    Math.max(a[1],b[1])+w/2<-4482||Math.min(a[1],b[1])-w/2>-4133){
+    Math.max(a[1],b[1])+w/2<-4550||Math.min(a[1],b[1])-w/2>-4090){
   ribbon(a,b,w,y,col);return
  }
  const soil=w===200
@@ -3005,9 +3017,8 @@ function surface73(a,b,w,y,col){
  if(soil){
   function patch(x,z,size){
    const u=(x+size/2+2184)*cos72-(z+size/2+4348)*sin72
-   const v=(x+size/2+2184)*sin72+(z+size/2+4348)*cos72
    const r=.71*size
-   if(u+r<=-114||u-r>=89||v+r<=-156||v-r>=222){
+   if(x+size<=-2360||x>=-2015||z+size<=-4550||z>=-4090){
     ribbon([x+size/2,z],[x+size/2,z+size],size,y,col);return
    }
    if(size>(u+r>=12&&u-r<=18?1.6:6.3)){
@@ -3023,7 +3034,7 @@ function surface73(a,b,w,y,col){
   }
   patch(a[0]-100,a[1],200);return
  }
- const nx=Math.ceil(w/1.5),nz=Math.ceil(l/2)
+ const nx=w<.2?1:2*Math.ceil(w/3),nz=Math.ceil(l/1.35)
  const point=(i,j)=>{
   const x=a[0]+dx*j/nz+dz/l*w*(i/nx-.5),z=a[1]+dz*j/nz-dx/l*w*(i/nx-.5)
   return [x,y+ground73(x,z),z]
@@ -3353,7 +3364,7 @@ north71.rotation.y=angle72
  for(let i=0;i<9;i++){
   const z=-122+i*8.5
   if(i%3===0)tree(20.35,z,3.7)
-  box(20.8,.24,z,.25,.77,8.52,0x978778)
+  along73(20.8,.24,z,.25,.77,8.52,0x978778)
  }
  // East side of the railway. Open stone drain, short slab crossings and planting.
  for(let z=-46;z<161;z+=9){
@@ -7412,7 +7423,7 @@ function curb31(x,z,e=verge31(x,z).edge){
  return ground73(x,z)+lip73(x,z,e)
 }
 function lip73(x,z,e){
- if(z< -4140&&ground73(x,z)>0)return 0
+ if(z< -4090&&ground73(x,z)>0)return 0
  if(onLot58(x,z))return base58.y
  if(x>760&&x<810&&z>60&&z<110){const [a,b]=local65(x,z);if(a>14.5&&a<45.5&&b>12&&b<30)return .054}
  if(e<=0||e>2.1)return 0
