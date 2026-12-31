@@ -337,12 +337,16 @@ function grade73(u,v){
            ease73((Z+202)/73)*ease73((258-Z)/104)
  const north=ease73((-v-42)/67)
  const rail=2.35+(.61+.25)*north
- const bank=(.61-.25*north)*ease73((u-13.55)/2.1)*(1-ease73((v-115)/39))
+ const bank=(.61-.25*north)*ease73((u-13.55)/1.75)*(1-ease73((v-115)/39))
  const west=ease73((-u-21)/33)*(1.36+.86*ease73((Z-34)/100))
  const highway=ease73((-Z-28)/99)*ease73((-u-8)/16)
  const bend=ease73((v-13)/49)
  const east=1.53*ease73((u-46+9*bend)/50)*ease73((v+83)/91)
- return rim*((rail-bank+west)*(1-highway)+1.74*highway-east)
+ // Relative ramp profile from the visible retaining wall. No survey
+ // elevation is implied. Fade before the existing court and the rail bed.
+ const terrace77=.81*ease73((u-20)/17)*(1-ease73((u-43)/24))*
+  ease73((v+84)/24)*(1-ease73((v+36)/23))
+ return rim*((rail-bank+west)*(1-highway)+1.74*highway-east+terrace77)
 }
 function ground73(x,z){
  if(x< -2360||x> -2015||z< -4550||z> -4090)return 0
@@ -363,8 +367,12 @@ const northRoads71=[
  ['Gang Stasiun',3.4,[ind72(-25,6),ind72(-24,26),ind72(-22,48),ind72(-22,62)]],
  // No motor shortcut across the northern tracks. Use the guarded south crossing.
  ['Jalan Cibeurih',2.65,[ind72(16.7,-142),ind72(16.65,-126),ind72(16.85,-105),ind72(17.2,-84),ind72(18.2,-58),ind72(19,-42)]],
- ['Jalan Cibeurih',3.05,[ind72(19,-42),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,76),ind72(19.4,115),ind72(19.1,149),ind72(18,169),[-2071.1,-4207.8]]],
+ ['Jalan Cibeurih',3.05,[ind72(19,-42),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,61),ind72(19,76),ind72(19.4,115),ind72(19.1,149),ind72(18,169),[-2071.1,-4207.8]]],
  ['Gang Cibeurih',3.1,[ind72(19,10),ind72(36,10),ind72(46,13),ind72(57,22),ind72(74,35),ind72(84,42),ind72(88,50),ind72(87,62)]],
+ // The two branches flank the raised yellow building. Approximate centerlines.
+ ['Gang Cibeurih',2.54,[ind72(18.2,-58),ind72(26,-58),ind72(36,-58),ind72(43,-50),ind72(49,-38)]],
+ ['Gang Cibeurih',2.54,[ind72(19,-42),ind72(27,-42),ind72(36,-42),ind72(49,-38)]],
+ ['Gang Cibeurih',2.72,[ind72(19,61),ind72(25,61),ind72(34,61),ind72(41,61)]],
  ['Gang Sirnagalih',2.85,[ind72(46,13),ind72(50,5),ind72(56,-5),ind72(56,-13),ind72(50,-23),ind72(49,-38)]]
 ]
 for(const row of links)if(!row[0]&&[-2228.5,-2006.3,-1999.5].includes(row[2][0][0])&&row[2][0][1]<=-4210.3)row[0]='Jalan Bojong Jengkol'
@@ -3009,6 +3017,36 @@ function floorPoly(poly,y,col){
 // Subdivide just the north approach. Preserve the material's original height
 // classification so a raised strip of asphalt does not become a plaster wall.
 const hill73={xyz:[],rgb:[],level:[]}
+// All north soil tiles use dyadic subdivisions of 200 m, including at
+// tile boundaries. Stitch every short edge to the adjacent long edge.
+const soil77=[],corners77=new Set()
+function key77(x,z){return Math.round((x+2600)*1.28)*4096+Math.round((z+4800)*1.28)}
+function stitch77(){
+ for(const [A,B,C,D,y,col] of soil77){
+  const ring=[]
+  function edge(a,b){
+   // Even when an adjacent flat tile was culled its neighbours can
+   // contribute a quarter-edge vertex with no midpoint.
+   ring.push(a)
+   const dx=b[0]-a[0],dz=b[2]-a[2],steps=Math.round((Math.abs(dx)+Math.abs(dz))*1.28)
+   for(let i=1;i<steps;i++){
+    const x=a[0]+dx*i/steps,z=a[2]+dz*i/steps
+    if(corners77.has(key77(x,z)))ring.push([x,y+ground73(x,z),z])
+   }
+  }
+  edge(A,B);edge(B,C);edge(C,D);edge(D,A)
+  const count=ring.length===4?6:ring.length*3
+  if(count===6)hill73.xyz.push(...B,...C,...D,...B,...D,...A)
+  else{
+   const x=(A[0]+C[0])/2,z=(A[2]+C[2])/2,m=[x,y+ground73(x,z),z]
+   for(let i=0;i<ring.length;i++)hill73.xyz.push(...m,...ring[i],...ring[(i+1)%ring.length])
+  }
+  for(let j=0;j<count;j++){
+   hill73.rgb.push(col>>16,(col>>8)&255,col&255);hill73.level.push(y)
+  }
+ }
+ soil77.length=0;corners77.clear()
+}
 function surface73(a,b,w,y,col){
  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
  if(l<.02)return
@@ -3025,20 +3063,22 @@ function surface73(a,b,w,y,col){
    if(x+size<=-2360||x>=-2015||z+size<=-4550||z>=-4090){
     ribbon([x+size/2,z],[x+size/2,z+size],size,y,col);return
    }
-   if(size>(u+r>=12&&u-r<=18?1.6:6.3)){
+   const v=(x+size/2+2184)*sin72+(z+size/2+4348)*cos72
+   if(size>(u+r>=12&&u-r<=18&&v+r>=-165&&v-r<=155?.8:6.3)){
     for(const dx of [0,size/2])for(const dz of [0,size/2])patch(x+dx,z+dz,size/2)
     return
    }
    const p=(a,b)=>[a,y+ground73(a,b),b]
    const A=p(x,z),B=p(x+size,z),C=p(x+size,z+size),D=p(x,z+size)
-   hill73.xyz.push(...B,...C,...D,...B,...D,...A)
-   for(let k=0;k<6;k++){
-    hill73.rgb.push(col>>16,(col>>8)&255,col&255);hill73.level.push(y)
-   }
+   soil77.push([A,B,C,D,y,col])
+   for(const q of [A,B,C,D])corners77.add(key77(q[0],q[2]))
   }
   patch(a[0]-100,a[1],200);return
  }
- const nx=w<.2?1:2*Math.ceil(w/2.5),nz=Math.ceil(l/(w<6?.88:1.35))
+ // Refine the narrow lane beside the steep shoulder without increasing
+ // subdivision on the surrounding arterial roads.
+ const lane77=w>=2.5&&w<=4.6&&y===0
+ const nx=w<.2?1:2*Math.ceil(w/(lane77?1.45:2.5)),nz=Math.ceil(l/(lane77?.65:w<6?.88:1.35))
  const point=(i,j)=>{
   const x=a[0]+dx*j/nz+dz/l*w*(i/nx-.5),z=a[1]+dz*j/nz-dx/l*w*(i/nx-.5)
   return [x,y+ground73(x,z),z]
@@ -3053,6 +3093,7 @@ function surface73(a,b,w,y,col){
  }
 }
 function buildHill73(){
+ stitch77()
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(hill73.xyz,3))
  geo.setAttribute('color',new T.Uint8BufferAttribute(hill73.rgb,3,true))
@@ -3276,9 +3317,9 @@ for(let [x,z,angle,len] of [[340,-378,-.836,22],[-103,358.9,-.312,26],[-113,355.
 // district in one opaque draw, with a per-face surface index from batch8.
 function northMaterial76(){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.84})
- mat.customProgramCacheKey=()=>'north76'
+ mat.customProgramCacheKey=()=>'north77'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{plaster76:{value:stucco26},clay76:{value:roof26},
+  Object.assign(s.uniforms,{pave77:{value:stone26},paveN77:{value:concrete29},plaster76:{value:stucco26},clay76:{value:roof26},
    wallN76:{value:plaster29},tileN76:{value:clay29},glass76:{value:streetEnv8},
    wet76:wetValue,dusk76:afterDark})
   const vary='varying vec3 local76,world76; varying float kind76;\n'
@@ -3286,7 +3327,7 @@ function northMaterial76(){
    #include <begin_vertex>
    local76=position;world76=(modelMatrix*vec4(position,1.)).xyz;kind76=finish37;
   `)
-  s.fragmentShader=vary+`uniform sampler2D plaster76,clay76,wallN76,tileN76;
+  s.fragmentShader=vary+`uniform sampler2D plaster76,clay76,wallN76,tileN76,pave77,paveN77;
    uniform samplerCube glass76;uniform float wet76,dusk76;
   `+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
@@ -3297,7 +3338,36 @@ function northMaterial76(){
    vec4 sample29=vec4(.5,.5,.82,1.);
    float depth29=.65*(1.-smoothstep(10.,55.,dist76));
    vec3 lamp76=vec3(0.);
-   if(kind76>2.5){
+   if(kind76>7.5){
+    vec3 eye77=normalize(world76-cameraPosition);
+    vec3 reflected77=reflect(eye77,vec3(0.,1.,0.));
+    reflected77.xz+=.022*sin(local76.xz*23.+vec2(local76.z,local76.x)*6.);
+    vec3 pool77=textureCube(glass76,reflected77).rgb;
+    diffuseColor.rgb=mix(diffuseColor.rgb*.51,pool77*(1.-.8*dusk76),.17+.36*pow(1.-abs(eye77.y),3.));
+    sample29.b=.13;
+   }else if(kind76>6.5){
+    // Cool highlights on the rail head, brown oxide on the web.
+    diffuseColor.rgb*=mix(vec3(1.05,.69,.47),vec3(1.68),axis29.y);
+    sample29.b=mix(.69,.24,axis29.y);
+   }else if(kind76>5.5){
+    float grain77=texture2D(plaster76,local76.xz*vec2(.37,4.2)).r;
+    diffuseColor.rgb*=.69+.45*grain77-.18*wet76;
+    sample29.b=.73-.23*wet76;
+   }else if(kind76>4.5){
+    at29=local76.xz*1.31;
+    sample29=texture2D(paveN77,at29);
+    diffuseColor.rgb*=clamp(.42+texture2D(pave77,at29).rgb-.22*wet76,.46,1.31);
+    sample29.b-=wet76*.24;
+   }else if(kind76>3.5){
+    at29=local76.xz*.54;
+    sample29=texture2D(paveN77,at29);
+    vec2 brick77=local76.xz*vec2(1.8,3.6);
+    brick77.x+=mod(floor(brick77.y),2.)*.5;
+    vec2 joint77=abs(fract(brick77)-.5);
+    float line77=smoothstep(.452,.493,max(joint77.x,joint77.y));
+    diffuseColor.rgb*=clamp(.29+texture2D(pave77,at29).rgb-.26*line77*near76-.16*wet76,.36,1.4);
+    sample29.b-=.32*wet76;
+   }else if(kind76>2.5){
     vec3 eye76=normalize(world76-cameraPosition);
     vec3 n76=normalize(cross(dFdx(world76),dFdy(world76)));
     vec3 ray76=reflect(eye76,n76);
@@ -3365,27 +3435,76 @@ north71.rotation.y=angle72
   }
   box(x,y+w*.16,z,.23,.25,d+.12,c)
  }
- // West of the railway. Shaded hall, platform coping and a small access court.
- box(-1,.03,0,12,.45,61,0xb6afa2)
- box(0,1.91,0,7.1,3.35,22,cream);lot(0,0,7.1,22)
- roof(0,3.78,0,10.4,24,tile)
+ // Street-facing gable and barred gate. Local -X faces the approach.
+ const grey77=0x888d91,white77=0xf0f1ea
+ box(-1,.03,0,12,.45,61,0x57534f)
+ box(0,1.91,0,7.1,3.35,22,white77);lot(0,0,7.1,22)
+ roof(0,3.78,0,10.4,24,0x814637)
  for(const k of [-1,1]){
-  box(k*3.56,.49,0,.15,.5,22,trim)
+  box(k*3.56,.86,0,.15,1.26,22,grey77)
+  box(k*5.18,3.69,0,.13,.16,24,0x586367)
+  for(const z of [-10.5,10.5])box(k*3.81,1.9,z,.09,3.51,.09,0xbcc0bd)
   for(let i=-2;i<=2;i++){
+   if(!i)continue
    const z=i*4.36
-   box(k*3.6,i?2:1.6,z,.15,i?1.78:2.7,1.85,trim)
-   for(let j of [-1,1])box(k*3.69,2,z+j*.42,.06,1.41,.76,0x799699)
+   box(k*3.66,1.98,z,.13,1.86,1.91,0x52585b)
+   for(const j of [-1,1])box(k*3.74,2,z+j*.43,.07,1.57,.77,0x799699)
+   for(let j=-3;j<=3;j++)box(k*3.79,2,z+j*.23,.05,1.66,.033,trim)
+   for(const y of [1.17,1.89,2.49,2.81])box(k*3.8,y,z,.06,.054,1.88,trim)
+   for(let j=0;j<3;j++)box(k*3.59,3.04+j*.096,z,.1,.043,1.58,trim)
   }
-  sign(k*4.64,3.26,0,k*1.5708,7.2,.92,'INDIHIANG','#f9f8ee','#132c53')
-  for(let z of [-16,16]){
+  for(const z of [-16,16]){
    box(k*3,.76,z,.66,.11,3.7,0x875032)
    for(let j of [-1,1])box(k*3,.49,z+j*1.52,.48,.52,.16,trim)
+   for(let h of [.98,1.16,1.34])box(k*2.72,h,z,.075,.14,3.69,0x875032)
   }
+  box(k*3.69,1.59,0,.17,2.68,2.5,0x202327)
+ }
+ box(-5.43,.12,0,3.82,.31,4.92,0xcac4b8)
+ box(-7.49,.027,0,.33,.17,4.94,grey77)
+ for(const k of [-1,1]){
+  const z=k*1.94
+  box(-6.94,1.84,z,.24,3.2,.24,white77)
+  box(-6.94,.63,z,.49,.77,.49,0x6d7275)
+  box(-6.94,1.04,z,.55,.09,.55,grey77)
+  for(let y=1.48;y<3.29;y+=.58)box(-6.94,y,z,.26,.04,.26,trim)
+  box(-5.69,4.03,k*1.28,4.65,.18,3.02,0x814637).rotation.x=k*.53
+  box(-8.02,4.01,k*1.28,.13,.22,3.04,0xc7cdcc).rotation.x=k*.53
+  box(-5.65,3.28,k*2.57,4.63,.14,.13,trim)
+  box(-5.68,3.17,k*1.94,4.57,.24,.22,white77)
+  box(-3.84,1.56,k*1.49,.36,2.65,.24,white77)
+ }
+ for(let j=0;j<14;j++)box(-7.77,3.36+j*.097,0,.14,.102,4.52-.313*j,j<4?white77:trim)
+ for(let i=-7;i<=7;i++)box(-3.91,.99,i*.175,.056,1.44,.038,grey77)
+ for(let y of [.35,1.,1.7])box(-3.91,y,0,.056,.043,2.54,grey77)
+ sign(-8.07,3.36,0,-Math.PI/2,2.86,.64,'INDIHIANG','#f6f6ed','#273853')
+ for(const k of [-1,1]){
+  box(3.74,1.54,k*2.22,.18,2.54,1.26,0x64696c)
+  for(let j of [-1,1])box(3.84,1.35,k*2.22+j*.27,.054,1.74,.42,0x70777a)
+  sign(3.94,3.03,k*2.23,Math.PI/2,1.42,.42,k===1?'PPKA':'KEPALA STASIUN','#172947')
+ }
+ // The black monument is across both tracks, facing the main platform.
+ for(let j=0;j<32;j++){
+  const z=-4.65+.3*j,top=2.07+.19*Math.cos(z*.63)
+  box(14.16,top/2-.17,z,.37,top+.34,.303,0x28282a)
+  box(14.16,top,z,.4,.09,.31,white77)
+ }
+ for(let z of [-4.93,4.93])box(14.16,.87,z,.56,2.62,.55,0x313234)
+ sign(13.955,1.08,0,-Math.PI/2,8.85,1.01,'INDIHIANG','#28282a','#efc48d')
+ sign(13.952,.37,3,-Math.PI/2,2.39,.42,'+384 M','#28282a','#efc48d')
+ for(let j=-5;j<=5;j++){
+  const z=7+j*.89
+  box(14.76,.12,z,.63,.56,.73,0x394132)
+  obj(group,new T.IcosahedronGeometry(.48,1),j%3?0x467139:0x8c453b,14.76,.52,z)
  }
  box(-14,-.087,6,15,.13,35,0xbab19d)
  for(let z of [0,4])box(-11,.029,z,4,.035,.13,0xf4c750)
  for(let x of [-13,-9])box(x,.029,2,.13,.035,4,0xf4c750)
- for(let z=-30;z<30;z+=2)box(4.88,.23,z+1,.24,.11,2,z%4?0xe3bc49:0x25282b)
+ for(let j=0;j<100;j++){
+  const z=-29.7+j*.6,c=j%2?0xecc53e:0x292a29
+  box(4.976,.09,z,.127,.35,.6,c)
+  for(let k of [-1,1])box(9.25+k*.756,.066,z,.097,.31,.6,c)
+ }
  box(9.25,.02,0,1.54,.39,78,0xbebbb3)
  // Turnout into one track before the guarded level crossing.
  function switch74(side,v){
@@ -3432,14 +3551,17 @@ north71.rotation.y=angle72
  sign(-3,3.05,156,0,5.55,.98,'INDIHIANG  +384 M','#f1f0e6','#29395e')
  for(let i=0;i<9;i++){
   const z=-122+i*8.5
-  if(i%3===0)tree(20.35,z,3.7)
+  if(i%3===0&&z< -64)tree(20.35,z,3.7)
+  if(z> -63)continue
   along73(20.8,.24,z,.25,.77,8.52,0x978778)
  }
  // East side of the railway. Open stone drain, short slab crossings and planting.
  for(let z=-46;z<161;z+=9){
   along73(16.61,-.126,z,.89,.11,9,0x38565a)
+  // Cap the gutter and place grate slats only above the channel.
+  for(let j=-3;j<=3;j++)box(16.61,.18,z+j*.132,.94,.045,.05,0x464748)
   for(let x of [16.1,17.12])along73(x,.01,z,.16,.37,9,0x817c6d)
-  if(z%27===-1||z===8)box(16.62,.19,z,1.23,.12,1.67,0xa49d8f)
+  if((z+46)%27===0)box(16.62,.22,z,1.23,.12,1.67,0xa49d8f)
  }
  function tree(x,z,h){
   rod(group,[x,-.24,z],[x,h,z],.15,0x644e37)
@@ -3464,6 +3586,94 @@ north71.rotation.y=angle72
   lot(23,z,.6,.6)
  }
  for(let k of [-1,1])box(23,3.4,10+k*1.2,.52,.33,2.52,cream).rotation.x=k*.19
+ // Cibeurih street reference, Mar 2024. Relative heights inferred from
+ // the retaining walls. Keep buildings level on the sloped side streets.
+ function pad77(x,z,w,d,build){
+  const first=group.children.length
+  lot(x,z,w,d)
+  build()
+  for(let j=first;j<group.children.length;j++){
+   const m=group.children[j];m.position.y+=grade73(x,z);m.userData.graded73=true
+  }
+ }
+ pad77(30,-50,10,8,()=>{
+  box(30,-.34,-50,10.2,1.1,8.2,0x797871)
+  box(30,1.94,-50,10,3.7,8,0xe6ca89)
+  roof(30,3.74,-50,12,9.8,0x337361)
+  roof(30,4.59,-50,8,7.5,0x367365)
+  for(let z of [-52,-48]){
+   obj(group,new T.SphereGeometry(.34,10,8),0xa5b5af,30,6.18,z)
+   box(30,6.63,z,.046,.51,.046,trim)
+   box(24.94,2.16,z,.15,1.84,1.46,0x745536)
+   for(let k of [-1,1])box(24.84,2.16,z+k*.34,.07,1.58,.57,0x33484c)
+   for(let k=0;k<4;k++)box(24.92,3.3,z+.22*k,.1,.14,.12,0x604930)
+  }
+  sign(24.82,2.76,-50,-Math.PI/2,1.7,.53,'AL-IKHLAS','#e8e4d4','#385047')
+ })
+ pad77(28.5,-65,11,8,()=>{
+  box(28.5,1.46,-65,11,4.02,8,0xe2cda9)
+  roof(28.5,3.44,-65,12.26,9.2,0x935232)
+  box(23.01,1.33,-65,.19,2.77,3.6,0x282529)
+  for(let i=-8;i<=8;i++)box(22.88,2.18,-65+i*.202,.07,1.12,.052,trim)
+  box(22.44,2.88,-65,1.66,.1,4.24,0x6b6258).rotation.z=.13
+  for(let x of [25,27.8,31,33.5]){
+   box(x,1.96,-60.96,1.22,1.92,.14,0x33484c)
+   box(x,.57,-60.06,.23,1.78,.24,0xe5d8c2)
+  }
+  box(29.25,.26,-60.06,8.6,.75,.18,0xd5bc97)
+  for(let j=0;j<34;j++)box(25.11+j*.25,.92,-60.06,.081,.59,.09,0x593933)
+  box(29.25,1.23,-60.06,8.58,.094,.16,0x57382e)
+ })
+ pad77(29,-34,9,7,()=>{
+  box(29,1.34,-34,9,4.03,7,0x66c5bc)
+  roof(29,3.32,-34,10,8,0x854936)
+  for(let k of [-1,1])box(24.43,1.87,-34+k*1.74,.16,1.65,1.79,0x284250)
+  for(let j=0;j<=17;j++)box(23.1,.62,-37.4+j*.4,.15,1.42,.15,0x6ebaae)
+  box(23.1,1.32,-34,.32,.12,7.1,cream)
+ })
+ for(const [u,v] of [[21.8,-46],[22.5,-73],[22,45],[22,69]]){
+  const h=grade73(u,v)
+  box(u,2.38,v,.1,5.3,.1,0x574739)
+  box(u-.52,4.86,v,1.23,.11,.25,grey77).rotation.z=-.2
+  const [a,b]=ind72(u-.86,v)
+  lights76.push(a,h+4.86,b)
+ }
+ sign(21.69,3.12,-46,-Math.PI/2,1.63,1.04,'SEBLAK','#a03934','#fff1cf')
+ for(const [start,end] of [[-73,-46],[45,69]]){
+  function anchor(t){
+   const x=start<0?22.5-.7*t:22,z=start+(end-start)*t
+   return [x,grade73(x,z)+4.57-1.8*t*(1-t),z]
+  }
+  for(let j=0;j<6;j++){
+   rod(group,anchor(j/6),anchor((j+1)/6),.016,0x33302e)
+   group.children.at(-1).userData.graded73=true
+  }
+ }
+ // Fish pond, split bamboo screen and a narrow raised access slab.
+ pad77(27.5,52,10.2,9.4,()=>{
+  box(27.5,-.14,52,10.2,.23,9.4,0x38565a)
+  for(let k of [-1,1]){
+   box(27.5,.03,52+k*4.7,10.5,.34,.22,0x817c6d)
+   box(27.5+k*5.1,.03,52,.21,.34,9.43,0x817c6d)
+  }
+  for(let j=0;j<27;j++)box(22.26,.44,47.41+j*.345,.064,1.27+.1*Math.sin(j),.07,0xb39a69)
+  for(let y of [.31,.89])box(22.26,y,52,.09,.064,9.36,0x987750)
+  for(let j=0;j<12;j++){
+   const x=23.1+j*.78
+   box(x,.24,47.31,.44,.41,.43,0x343635)
+   obj(group,new T.IcosahedronGeometry(.43,1),j%3?0x577739:0x877632,x,.67,47.31)
+  }
+ })
+ pad77(37.5,52,7,9,()=>{
+  box(37.5,2.83,52,7,6.23,9,0xa05043)
+  roof(37.5,5.91,52,8.35,10,0x935232)
+  for(let z of [50,54])box(33.96,4.61,z,.14,1.62,1.08,0x284250)
+  box(37.48,3.29,57,6.89,.19,1.45,0xd2bf92)
+  box(37.41,5.65,57,7.18,.14,1.82,0x675746).rotation.x=.14
+  box(37.5,1.3,56.55,4.9,2.66,.15,0x40342c)
+  for(let x of [34.32,40.58])box(x,4.48,57.51,.06,2.24,.06,trim)
+  for(let j=0;j<6;j++)box(35+j*.91,4.48,57.6,.77,1.18-.16*(j%3),.06,[0xd3d2be,0x794458,0x244f64,0xbda662,0x628b88,0xaa6664][j])
+ })
  // Staggered terraces face the lane, with short setbacks and uneven roof lines.
  let id=0
  function house(x,z,side,shop=false){
@@ -3477,11 +3687,18 @@ north71.rotation.y=angle72
   roof(x,h,z,8.3,8.76,[tile,0x854936,0xad6041][i%3])
   const f=x+side*3.54
   // Ground the shop photo and light on the level foundation, not the verge.
-  if(shop)front76(x+side*3.66,z,side*Math.PI/2,6.72,i%4,grade73(x,z)+.13)
+  if(shop)front76(x+side*3.77,z,side*Math.PI/2,6.72,i%4,grade73(x,z)+.13)
   if(shop||i%4===1){
    const [a,b]=ind72(f+side*.72,z)
    lights76.push(a,grade73(x,z)+2.65,b)
    box(f+side*.72,2.71,z,.28,.1,.36,trim)
+  }
+  // Fascia and rain gutter terminate inside the lot.
+  box(f+side*1.59,2.61,z,.12,.17,7.1,shop?0x244640:0x56473d)
+  box(f+side*1.45,1.28,z+3.32,.083,2.7,.09,0x686865)
+  if(!shop){
+   box(f+side*.11,1.07,z-1.24,.09,.11,.052,0xbd9355)
+   for(let j=0;j<3;j++)box(f+side*.1,2.52+j*.072,z-1.75,.09,.036,1.28,trim)
   }
   for(const k of [-1,1])box(f+side*.1,1.69,z+1.24+k*1.23,.1,1.48,.086,cream)
   box(f+side*.11,.99,z+1.24,.2,.1,2.68,trim)
@@ -3502,8 +3719,8 @@ north71.rotation.y=angle72
  }
  for(let i=0;i<3;i++)house(40.8,-12+i*9,-1)
  for(let i=0;i<12;i++){
-  house(28.5+.93*Math.sin(i),19+i*10,-1,i%5===2)
-  house((i<5?28:25.3)+i%2*.52,-22-i*9.5,-1,i%4===1)
+  if(i!==3&&i!==4)house(28.5+.93*Math.sin(i),19+i*10,-1,i%5===2)
+  if(i===0||i>=6)house((i<5?28:25.3)+i%2*.52,-22-i*9.5,-1,i%4===1)
  }
  for(let i=0;i<10;i++)house(-12,36+i*10,-1,true)
  for(let i=0;i<7;i++)house(-12,-37-i*10,-1)
@@ -3560,13 +3777,17 @@ north71.rotation.y=angle72
  // Mount luminaires on existing eaves, away from the road and track.
  for(const [x,z,side] of [[-4.4,-9,-1],[-4.4,9,-1],[4.4,-9,1],[4.4,9,1],[23,8,-1],[23,12,-1]]){
   const [X,Z]=ind72(x,z)
-  box(x,2.95,z,.48,.11,.32,trim)
+  const y=grade73(x,z)
+  box(x,y+2.95,z,.48,.11,.32,trim)
+  box(x,y+2.88,z,.32,.045,.21,0xffdf9b)
+  if(x!==23)box(x,y+3.29,z,.058,.63,.058,trim)
   lights76.push(X,grade73(x,z)+2.86,Z)
  }
  for(let j=0;j<lights76.length;j+=3)posts9.push(lights76[j],lights76[j+1],lights76[j+2])
  const glass=new Set([0x799699,0x284250,0x33484c,0x445960,0x415761])
- const tiles=new Set([tile,0x854936,0xad6041,0x854e38])
- batch8(group,(c,m)=>glass.has(c)?3:tiles.has(c)?2:m.geometry.type==='BoxGeometry'&&m.geometry.parameters.height>.35?1:0)
+ const tiles=new Set([tile,0x854936,0xad6041,0x854e38,0x814637,0x935232,0x337361,0x367365])
+ const paving77=new Set([0x57534f,0xbab19d,0xbebbb3,0x998f81,0xa49d8f])
+ batch8(group,(c,m)=>c===0x38565a?8:c===0x4c4540?7:c===0x4a4035?6:c===0x655e55?5:paving77.has(c)?4:glass.has(c)?3:tiles.has(c)?2:m.geometry.type==='BoxGeometry'&&m.geometry.parameters.height>.35?1:0)
  const shell=group.children[group.children.length-1]
  shell.material=northMaterial76();shell.receiveShadow=true;shell.name='Indihiang surfaces'
  const facade=new T.BufferGeometry()
