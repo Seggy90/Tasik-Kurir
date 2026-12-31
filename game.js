@@ -345,7 +345,7 @@ function grade73(u,v){
  // Relative ramp profile from the visible retaining wall. No survey
  // elevation is implied. Fade before the existing court and the rail bed.
  const terrace77=.81*ease73((u-20)/17)*(1-ease73((u-43)/24))*
-  ease73((v+84)/24)*(1-ease73((v+36)/23))
+  ease73((v+114)/24)*(1-ease73((v+66)/23))
  return rim*((rail-bank+west)*(1-highway)+1.74*highway-east+terrace77)
 }
 function ground73(x,z){
@@ -366,14 +366,15 @@ const northRoads71=[
  ['Gang Stasiun',3,[ind72(-30,6),ind72(-29,-5),ind72(-28,-12)]],
  ['Gang Stasiun',3.4,[ind72(-25,6),ind72(-24,26),ind72(-22,48),ind72(-22,62)]],
  // No motor shortcut across the northern tracks. Use the guarded south crossing.
- ['Jalan Cibeurih',2.65,[ind72(16.7,-142),ind72(16.65,-126),ind72(16.85,-105),ind72(17.2,-84),ind72(18.2,-58),ind72(19,-42)]],
- ['Jalan Cibeurih',3.05,[ind72(19,-42),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,61),ind72(19,76),ind72(19.4,115),ind72(19.1,149),ind72(18,169),[-2071.1,-4207.8]]],
+ ['Jalan Cibeurih',2.65,[ind72(16.7,-142),ind72(16.65,-126),ind72(16.85,-105),ind72(17.1,-88),ind72(17.65,-72),ind72(18.2,-58),ind72(19,-42)]],
+ ['Jalan Cibeurih',3.05,[ind72(19,-42),ind72(19,-21),ind72(19,-12),ind72(19,0),ind72(19,10),ind72(19,30),ind72(19,76),ind72(19.4,115),ind72(19.1,149),ind72(18,169),[-2071.1,-4207.8]]],
  ['Gang Cibeurih',3.1,[ind72(19,10),ind72(36,10),ind72(46,13),ind72(57,22),ind72(74,35),ind72(84,42),ind72(88,50),ind72(87,62)]],
  // The two branches flank the raised yellow building. Approximate centerlines.
- ['Gang Cibeurih',2.54,[ind72(18.2,-58),ind72(26,-58),ind72(36,-58),ind72(43,-50),ind72(49,-38)]],
- ['Gang Cibeurih',2.54,[ind72(19,-42),ind72(27,-42),ind72(36,-42),ind72(49,-38)]],
- ['Gang Cibeurih',2.72,[ind72(19,61),ind72(25,61),ind72(34,61),ind72(41,61)]],
- ['Gang Sirnagalih',2.85,[ind72(46,13),ind72(50,5),ind72(56,-5),ind72(56,-13),ind72(50,-23),ind72(49,-38)]]
+ ['Gang Cibeurih',2.54,[ind72(17.1,-88),ind72(26,-88),ind72(36,-88),ind72(43,-80),ind72(49,-68)]],
+ ['Gang Cibeurih',2.54,[ind72(17.65,-72),ind72(27,-72),ind72(36,-72),ind72(49,-68)]],
+ ['Gang Cibeurih',2.72,[ind72(19,-21),ind72(25,-21),ind72(34,-21),ind72(41,-21)]],
+ ['Gang Cibeurih',2.42,[ind72(18.2,-58),ind72(34,-58),ind72(49,-61)]],
+ ['Gang Sirnagalih',2.85,[ind72(46,13),ind72(50,5),ind72(56,-5),ind72(56,-13),ind72(50,-23),ind72(49,-38),ind72(49,-61),ind72(49,-68)]]
 ]
 for(const row of links)if(!row[0]&&[-2228.5,-2006.3,-1999.5].includes(row[2][0][0])&&row[2][0][1]<=-4210.3)row[0]='Jalan Bojong Jengkol'
 links.push(...northRoads71)
@@ -2777,7 +2778,7 @@ function move34(v,i,dt,focus){
  // Longest pair of bounding radii is under 16 m. Include every
  // vehicle when the path wraps or the new pose is outside that margin.
  const candidates=m<v.m||q.distanceToSquared(p)>4?traffic:close54
- let blocked=ds>0&&(underPlayer||trafficBlocked(v,q,heading,candidates))
+ let blocked=ds>0&&(gateBlocks78(p,q,v.halfLength)||underPlayer||trafficBlocked(v,q,heading,candidates))
  if(!blocked&&ds>0&&m>=v.m){
   const mid=p.clone().lerp(q,.5),axis=dir.clone().add(heading).normalize()
   blocked=trafficBlocked(v,mid,axis,candidates)||(!player36(v,p,dir)&&player36(v,mid,axis))
@@ -2821,6 +2822,7 @@ function trafficStep36(dt,focus){
 }
 function animateCars(dt){
  const focus=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:new T.Vector3(x,0,z)
+ tick78(dt,focus)
  // Recheck clearance at least every 1/30 s, even after a slow frame.
  const steps=Math.max(1,Math.ceil(dt*30))
  for(let j=0;j<steps;j++)trafficStep36(dt/steps,focus)
@@ -3117,7 +3119,8 @@ for(let u=-4600;u<=4600;u+=200)for(let v=-4650;v<5300;v+=200)
 for(let u=-950;u<=950;u+=100)for(let v=-1000;v<1000;v+=100)
  ribbon([u,v],[u,v+100],100,-.14,0x9da67d)
 for(let [name,w,p] of links)for(let j=1;j<p.length;j++){
- surface73(p[j-1],p[j],w+2.7,-.05,0xb9b1a4)
+ const kampung78=name.includes("Cibeurih")&&p[j][1]<-4100
+ surface73(p[j-1],p[j],w+(kampung78?.68:2.7),-.05,kampung78?0x907e65:0xb9b1a4)
  surface73(p[j-1],p[j],w,0,0x505660)
  if(w>=7)surface73(p[j-1],p[j],.12,.013,0xe3ddc3)
  if(name.includes('Ibrahim Adjie')&&p[j][1]<-4030){
@@ -3511,7 +3514,7 @@ north71.rotation.y=angle72
   return 6.85+side*4.8*ease73((v+155)/63)*(1-ease73((v-92)/61))
  }
  for(const side of [0,1]){
-  for(let v=-160;v<225;v+=5){
+  for(let v=-160;v<290;v+=5){
    const a=switch74(side,v),b=switch74(side,v+5),x=(a+b)/2
    if(side&&x<6.88)continue
    const track=(u,y,w,h,c)=>{
@@ -3523,36 +3526,36 @@ north71.rotation.y=angle72
    if(!side||x>9)track(x,-.18,3.68,.22,0x655e55)
    for(const k of [-1,1])track(x+.535*k,v>=165&&v<180?.002:.026,.09,.075,0x4c4540)
   }
-  for(let v=-159;v<224;v+=1.14){
+  for(let v=-159;v<289;v+=1.14){
    const x=switch74(side,v)
    if((side&&x<9)||Math.abs(v-173.6)<5.1)continue
    box(x,-.062,v,2.32,.112,.21,0x4a4035).rotation.y=Math.atan2(switch74(side,v+.5)-switch74(side,v-.5),1)
   }
  }
- // Raised booms remain open. Posts, beacons and gatehouse stay off the lane.
- for(const [u,v,side] of [[-2,161,1],[16,186,-1]]){
-  lot(u,v,.7,.7)
-  for(let i=0;i<5;i++)box(u,.17+.33*i,v,.46,.33,.48,i%2?0xf5b52c:0x262725)
-  for(let i=0;i<12;i++){
-   const arm=box(u+.044*i*side,1.56+i*.42,v,.13,.43,.12,i%2?cream:0xd13829)
-   arm.rotation.z=-side*.105
+ // Bojong Jengkol. Roadside guard post southeast of the single track.
+ pad77(13.6,187.7,4.2,4.6,()=>{
+  box(13.6,1.46,187.7,4.2,3.15,4.6,cream)
+  box(13.6,.41,187.7,4.26,1,4.66,trim)
+  box(13.6,3.12,187.7,5.3,.23,5.7,0x98968f)
+  for(let i=-1;i<=1;i++){
+   box(13.6+1.23*i,1.89,185.37,1.13,1.34,.09,0x284250)
+   box(11.47,1.89,187.7+i*1.32,.09,1.34,1.22,0x284250)
   }
-  rod(group,[u-1,0,v],[u-1,3.36,v],.063,trim)
-  for(let k of [-1,1]){
-   box(u-1,3.07,v,.12,.15,1.51,0xf8bc3b).rotation.x=k*.51
-   obj(group,new T.CylinderGeometry(.19,.19,.26,12),0x242628,u-1,2.25,v+k*.23).rotation.z=1.571
+ })
+ for(let z of [162,166])box(2.4,1.15,z,.11,2.54,.11,cream)
+ sign(2.5,2.22,164,Math.PI/2,5.35,.94,'INDIHIANG  +384 M','#f1f0e6','#29395e')
+ for(const side of [-1,1]){
+  for(const t of [5.4,6.9,8.5,10.2]){
+   const u=6.85+side*(.864*t-.505*4.28),v=173.55+side*(.505*t+.864*4.28)
+   lot(u,v,.49,.49)
+   if(t===8.5)continue
+   for(let j=0;j<4;j++)box(u,.1+j*.22,v,.17,.22,.17,j%2?0xf5b52c:0x242628)
   }
  }
- box(-4.8,1.58,151,5.8,3.4,7.3,cream);lot(-4.8,151,5.8,7.3)
- roof(-4.8,3.27,151,7,8.3,0x8e513b)
- box(-4.8,1.35,154.71,1.26,2.7,.12,0x684335)
- box(-1.85,1.81,151,.1,1.19,3.1,0x415761)
- for(let u of [-5,-1])box(u,1.65,156,.12,3.52,.13,cream)
- sign(-3,3.05,156,0,5.55,.98,'INDIHIANG  +384 M','#f1f0e6','#29395e')
  for(let i=0;i<9;i++){
   const z=-122+i*8.5
   if(i%3===0&&z< -64)tree(20.35,z,3.7)
-  if(z> -63)continue
+  if(z> -103)continue
   along73(20.8,.24,z,.25,.77,8.52,0x978778)
  }
  // East side of the railway. Open stone drain, short slab crossings and planting.
@@ -3596,50 +3599,50 @@ north71.rotation.y=angle72
    const m=group.children[j];m.position.y+=grade73(x,z);m.userData.graded73=true
   }
  }
- pad77(30,-50,10,8,()=>{
-  box(30,-.34,-50,10.2,1.1,8.2,0x797871)
-  box(30,1.94,-50,10,3.7,8,0xe6ca89)
-  roof(30,3.74,-50,12,9.8,0x337361)
-  roof(30,4.59,-50,8,7.5,0x367365)
-  for(let z of [-52,-48]){
+ pad77(30,-80,10,8,()=>{
+  box(30,-.34,-80,10.2,1.1,8.2,0x797871)
+  box(30,1.94,-80,10,3.7,8,0xe6ca89)
+  roof(30,3.74,-80,12,9.8,0x337361)
+  roof(30,4.59,-80,8,7.5,0x367365)
+  for(let z of [-82,-78]){
    obj(group,new T.SphereGeometry(.34,10,8),0xa5b5af,30,6.18,z)
    box(30,6.63,z,.046,.51,.046,trim)
    box(24.94,2.16,z,.15,1.84,1.46,0x745536)
    for(let k of [-1,1])box(24.84,2.16,z+k*.34,.07,1.58,.57,0x33484c)
    for(let k=0;k<4;k++)box(24.92,3.3,z+.22*k,.1,.14,.12,0x604930)
   }
-  sign(24.82,2.76,-50,-Math.PI/2,1.7,.53,'AL-IKHLAS','#e8e4d4','#385047')
+  sign(24.82,2.76,-80,-Math.PI/2,1.7,.53,'AL-IKHLAS','#e8e4d4','#385047')
  })
- pad77(28.5,-65,11,8,()=>{
-  box(28.5,1.46,-65,11,4.02,8,0xe2cda9)
-  roof(28.5,3.44,-65,12.26,9.2,0x935232)
-  box(23.01,1.33,-65,.19,2.77,3.6,0x282529)
-  for(let i=-8;i<=8;i++)box(22.88,2.18,-65+i*.202,.07,1.12,.052,trim)
-  box(22.44,2.88,-65,1.66,.1,4.24,0x6b6258).rotation.z=.13
+ pad77(28.5,-95,11,8,()=>{
+  box(28.5,1.46,-95,11,4.02,8,0xe2cda9)
+  roof(28.5,3.44,-95,12.26,9.2,0x935232)
+  box(23.01,1.33,-95,.19,2.77,3.6,0x282529)
+  for(let i=-8;i<=8;i++)box(22.88,2.18,-95+i*.202,.07,1.12,.052,trim)
+  box(22.44,2.88,-95,1.66,.1,4.24,0x6b6258).rotation.z=.13
   for(let x of [25,27.8,31,33.5]){
-   box(x,1.96,-60.96,1.22,1.92,.14,0x33484c)
-   box(x,.57,-60.06,.23,1.78,.24,0xe5d8c2)
+   box(x,1.96,-90.96,1.22,1.92,.14,0x33484c)
+   box(x,.57,-90.06,.23,1.78,.24,0xe5d8c2)
   }
-  box(29.25,.26,-60.06,8.6,.75,.18,0xd5bc97)
-  for(let j=0;j<34;j++)box(25.11+j*.25,.92,-60.06,.081,.59,.09,0x593933)
-  box(29.25,1.23,-60.06,8.58,.094,.16,0x57382e)
+  box(29.25,.26,-90.06,8.6,.75,.18,0xd5bc97)
+  for(let j=0;j<34;j++)box(25.11+j*.25,.92,-90.06,.081,.59,.09,0x593933)
+  box(29.25,1.23,-90.06,8.58,.094,.16,0x57382e)
  })
- pad77(29,-34,9,7,()=>{
-  box(29,1.34,-34,9,4.03,7,0x66c5bc)
-  roof(29,3.32,-34,10,8,0x854936)
-  for(let k of [-1,1])box(24.43,1.87,-34+k*1.74,.16,1.65,1.79,0x284250)
-  for(let j=0;j<=17;j++)box(23.1,.62,-37.4+j*.4,.15,1.42,.15,0x6ebaae)
-  box(23.1,1.32,-34,.32,.12,7.1,cream)
+ pad77(29,-64,9,7,()=>{
+  box(29,1.34,-64,9,4.03,7,0x66c5bc)
+  roof(29,3.32,-64,10,8,0x854936)
+  for(let k of [-1,1])box(24.43,1.87,-64+k*1.74,.16,1.65,1.79,0x284250)
+  for(let j=0;j<=17;j++)box(23.1,.62,-67.4+j*.4,.15,1.42,.15,0x6ebaae)
+  box(23.1,1.32,-64,.32,.12,7.1,cream)
  })
- for(const [u,v] of [[21.8,-46],[22.5,-73],[22,45],[22,69]]){
+ for(const [u,v] of [[21.8,-76],[22.5,-103],[22,45],[22,69]]){
   const h=grade73(u,v)
   box(u,2.38,v,.1,5.3,.1,0x574739)
   box(u-.52,4.86,v,1.23,.11,.25,grey77).rotation.z=-.2
   const [a,b]=ind72(u-.86,v)
   lights76.push(a,h+4.86,b)
  }
- sign(21.69,3.12,-46,-Math.PI/2,1.63,1.04,'SEBLAK','#a03934','#fff1cf')
- for(const [start,end] of [[-73,-46],[45,69]]){
+ sign(21.69,3.12,-76,-Math.PI/2,1.63,1.04,'SEBLAK','#a03934','#fff1cf')
+ for(const [start,end] of [[-103,-76],[45,69]]){
   function anchor(t){
    const x=start<0?22.5-.7*t:22,z=start+(end-start)*t
    return [x,grade73(x,z)+4.57-1.8*t*(1-t),z]
@@ -3650,29 +3653,52 @@ north71.rotation.y=angle72
   }
  }
  // Fish pond, split bamboo screen and a narrow raised access slab.
- pad77(27.5,52,10.2,9.4,()=>{
-  box(27.5,-.14,52,10.2,.23,9.4,0x38565a)
+ pad77(27.5,-30,10.2,9.4,()=>{
+  box(27.5,-.062,-30,10.2,.23,9.4,0x38565a)
   for(let k of [-1,1]){
-   box(27.5,.03,52+k*4.7,10.5,.34,.22,0x817c6d)
-   box(27.5+k*5.1,.03,52,.21,.34,9.43,0x817c6d)
+   box(27.5,.03,-30+k*4.7,10.5,.34,.22,0x817c6d)
+   box(27.5+k*5.1,.03,-30,.21,.34,9.43,0x817c6d)
   }
-  for(let j=0;j<27;j++)box(22.26,.44,47.41+j*.345,.064,1.27+.1*Math.sin(j),.07,0xb39a69)
-  for(let y of [.31,.89])box(22.26,y,52,.09,.064,9.36,0x987750)
+  for(let j=0;j<27;j++)box(22.26,.44,-34.59+j*.345,.064,1.27+.1*Math.sin(j),.07,0xb39a69)
+  for(let y of [.31,.89])box(22.26,y,-30,.09,.064,9.36,0x987750)
   for(let j=0;j<12;j++){
    const x=23.1+j*.78
-   box(x,.24,47.31,.44,.41,.43,0x343635)
-   obj(group,new T.IcosahedronGeometry(.43,1),j%3?0x577739:0x877632,x,.67,47.31)
+   box(x,.24,-34.69,.44,.41,.43,0x343635)
+   obj(group,new T.IcosahedronGeometry(.43,1),j%3?0x577739:0x877632,x,.67,-34.69)
   }
  })
- pad77(37.5,52,7,9,()=>{
-  box(37.5,2.83,52,7,6.23,9,0xa05043)
-  roof(37.5,5.91,52,8.35,10,0x935232)
-  for(let z of [50,54])box(33.96,4.61,z,.14,1.62,1.08,0x284250)
-  box(37.48,3.29,57,6.89,.19,1.45,0xd2bf92)
-  box(37.41,5.65,57,7.18,.14,1.82,0x675746).rotation.x=.14
-  box(37.5,1.3,56.55,4.9,2.66,.15,0x40342c)
-  for(let x of [34.32,40.58])box(x,4.48,57.51,.06,2.24,.06,trim)
-  for(let j=0;j<6;j++)box(35+j*.91,4.48,57.6,.77,1.18-.16*(j%3),.06,[0xd3d2be,0x794458,0x244f64,0xbda662,0x628b88,0xaa6664][j])
+ pad77(37.5,-30,7,9,()=>{
+  box(37.5,2.83,-30,7,6.23,9,0xa05043)
+  roof(37.5,5.91,-30,8.35,10,0x935232)
+  for(let z of [-32,-28])box(33.96,4.61,z,.14,1.62,1.08,0x284250)
+  box(37.48,3.29,-25,6.89,.19,1.45,0xd2bf92)
+  box(37.41,5.65,-25,7.18,.14,1.82,0x675746).rotation.x=.14
+  box(37.5,1.3,-25.45,4.9,2.66,.15,0x40342c)
+  for(let x of [34.32,40.58])box(x,4.48,-24.49,.06,2.24,.06,trim)
+  for(let j=0;j<6;j++)box(35+j*.91,4.48,-24.4,.77,1.18-.16*(j%3),.06,[0xd3d2be,0x794458,0x244f64,0xbda662,0x628b88,0xaa6664][j])
+ })
+
+ // North of the court, the lane passes between the laundry and the fish pond.
+ lot(28.5,-13.44,15,.24)
+ tree(23,-16.4,4.8)
+ for(const x of [25,30,35])box(x,.65,-15,.38,1.62,.38,cream)
+ for(let i=0;i<29;i++)box(25+i*.35,.62,-15,.063,1.22,.063,trim)
+ lot(30,-15,10,.14)
+ box(29,1.79,-17,7,.04,.05,trim)
+ for(let i=0;i<6;i++)box(26+i*1.12,1.33,-17,.91,.93,.05,[0xcb7985,0xdbbe69,0xa1bada][i%3])
+ for(let x of [25.5,32.5])box(x,.87,-17,.065,1.86,.07,trim)
+ pad77(27.5,-46,10.2,15,()=>{
+  box(27.5,-.06,-46,10.2,.25,15,0x465e53)
+  for(let k of [-1,1]){
+   box(27.5,.08,-46+k*7.5,10.5,.39,.22,0x817c6d)
+   box(27.5+k*5.1,.08,-46,.21,.39,15,0x817c6d)
+  }
+  for(let j=0;j<14;j++)obj(group,new T.IcosahedronGeometry(.52,1),0x627d38,22.46,.34,-52.9+j*1.05)
+ })
+ pad77(38,-49,8,10,()=>{
+  box(38,1.39,-49,8,4,10,0xb7c86a)
+  roof(38,3.38,-49,9,11,0x935232)
+  for(let z of [-46,-49,-52])box(34,1.68,z,.1,1.5,1.52,0x33484c)
  })
  // Staggered terraces face the lane, with short setbacks and uneven roof lines.
  let id=0
@@ -3719,8 +3745,8 @@ north71.rotation.y=angle72
  }
  for(let i=0;i<3;i++)house(40.8,-12+i*9,-1)
  for(let i=0;i<12;i++){
-  if(i!==3&&i!==4)house(28.5+.93*Math.sin(i),19+i*10,-1,i%5===2)
-  if(i===0||i>=6)house((i<5?28:25.3)+i%2*.52,-22-i*9.5,-1,i%4===1)
+  house(28.5+.93*Math.sin(i),19+i*10,-1,i%5===2)
+  if(i>=9)house(25.3+i%2*.52,-108-(i-9)*10,-1,i%4===1)
  }
  for(let i=0;i<10;i++)house(-12,36+i*10,-1,true)
  for(let i=0;i<7;i++)house(-12,-37-i*10,-1)
@@ -3807,6 +3833,88 @@ north71.rotation.y=angle72
  })
  canopy.name='Indihiang trees';canopy.castShadow=true;canopy.computeBoundingSphere();group.add(canopy)
 }
+// Simulated local service. Road x points east, local z points south.
+const gate78=new T.Group(),arms78=[],lamps78=[],train78=[]
+const [gx78,gz78]=ind72(6.85,173.55),ga78=Math.atan2(.3,5.3),gc78=Math.cos(ga78),gs78=Math.sin(ga78)
+gate78.position.set(gx78,ground73(gx78,gz78),gz78)
+gate78.rotation.y=ga78
+scene.add(gate78)
+for(const side of [-1,1]){
+ const base=new T.Group(),arm=new T.Group()
+ gate78.add(base);base.position.set(side*8.5,0,side*4.28)
+ const b=(x,y,z,w,h,d,c)=>obj(base,new T.BoxGeometry(w,h,d),c,x,y,z)
+ for(let i=0;i<5;i++)b(0,.12+i*.25,0,.56,.25,.56,i%2?0x262725:0xffbe29)
+ b(0,1.65,side*.43,.094,3.4,.094,0x272829)
+ for(let k of [-1,1]){
+  b(0,3.14,side*.43,.11,.16,1.72,0xffbf38).rotation.x=k*.53
+  const z=side*.43+k*.225
+  obj(base,new T.CylinderGeometry(.21,.21,.23,14),0x202022,0,2.36,z).rotation.z=Math.PI/2
+  const light=new T.Mesh(new T.CircleGeometry(.154,14),new T.MeshBasicMaterial())
+  base.add(light);light.position.set(.122*side,2.36,z);light.rotation.y=side*Math.PI/2
+  lamps78.push({light,k})
+ }
+ batch8(base)
+ base.add(arm);arm.position.set(-side*.18,1.18,0)
+ for(let j=0;j<16;j++)obj(arm,new T.BoxGeometry(.108,.51,.15),j%2?0xd73127:0xfff4db,0,.255+.51*j,0)
+ batch8(arm);arms78.push({arm,side})
+}
+gate78.traverse(m=>m.userData.crossing78=true)
+for(let i=0;i<4;i++){
+ const car=new T.Group(),len=14,white=0xe6e5da
+ const b=(x,y,z,w,h,d,c)=>obj(car,new T.BoxGeometry(w,h,d),c,x,y,z)
+ b(0,.8,0,2.55,.61,len-.25,0x303337)
+ b(0,2.22,0,2.78,2.52,len-.34,white)
+ b(0,3.55,0,2.59,.21,len-.38,0x8c8d89)
+ for(const side of [-1,1]){
+  b(1.4*side,1.45,0,.043,i?.23:.82,len-.38,0xe96921)
+  for(let j=0;j<10;j++)b(1.4*side,2.54,j*1.31-5.9,.048,i?.87:1.12,i?1.09:1.23,i||j===9?0x233440:0x676964)
+  for(let z of [-5,-3.5,3.5,5])obj(car,new T.CylinderGeometry(.43,.43,.39,12),0x24282a,.64*side,.48,z).rotation.z=Math.PI/2
+  b(0,3.79,4*side,1.82,.32,2,0x787973)
+  if(!i){
+   b(side*.64,2.68,6.84,1.16,.88,.09,0x20313a)
+   b(side*.91,1.57,6.88,.36,.22,.16,0xffeb99)
+  }
+ }
+ if(!i)b(0,.67,6.83,2.75,.79,.22,0xa22219)
+ batch8(car);car.visible=false;car.rotation.y=angle72;car.traverse(m=>m.userData.crossing78=true)
+ scene.add(car);train78.push(car)
+}
+let time78=0,closed78=false
+function nearRail78(p,r){
+ const x=p.x-gx78,z=p.z-gz78
+ return Math.abs(x*gc78-z*gs78)<8.6+r&&Math.abs(x*gs78+z*gc78)<4+r
+}
+function gateBlocks78(p,q,r){
+ return closed78&&nearRail78(q,r)&&!nearRail78(p,r)
+}
+function tick78(dt,focus){
+ const dist=Math.hypot(focus.x-gx78,focus.z-gz78)
+ if(dist>350&&!time78)return
+ const prev=time78
+ time78=dist>350?0:(time78+Math.max(0,dt))%53
+ // Hold the approach until the crossing clears. Allow traffic inside to leave.
+ if(time78>=12&&time78<15&&((mode&&nearRail78(bike.position,rideModel===5?2.8:1.15))||
+  (mode&&foot48&&nearRail78(dad48.position,.3))||
+  traffic.some(v=>nearRail78(v.van.position,v.halfLength||2.8))))time78=12
+ const warn=time78>=9&&time78<29
+ closed78=warn
+ const drop=ease73(Math.max(0,Math.min(1,(time78-12)/3,(29-time78)/3)))
+ for(const {arm,side} of arms78)arm.rotation.x=-side*drop*Math.PI/2
+ const beat=Math.floor(time78*2)
+ for(const {light,k} of lamps78)light.material.color.setHex(warn&&k===(beat%2?1:-1)?0xff2211:0x471417)
+ if(warn&&dist<85&&beat!==Math.floor(prev*2))beep(beat%2?730:580,.35,.025*(1-dist/85))
+ for(let i=0;i<train78.length;i++){
+  const car=train78[i],v=173.55+(time78-20)*16-i*14.24
+  car.visible=v>=-152&&v<282
+  if(!car.visible)continue
+  const [x,z]=ind72(6.85,v)
+  car.position.set(x,grade73(6.85,v),z)
+  car.rotation.order='YXZ'
+  car.rotation.x=-Math.atan2(grade73(6.85,v+7)-grade73(6.85,v-7),14)
+ }
+}
+tick78(0,gate78.position)
+
 const station70=new T.Group()
 station70.position.set(347.5,0,-399.7)
 station70.rotation.y=-.878
@@ -7656,13 +7764,13 @@ function walk48(dt){
   const step=dt*(move>0?1.68:-1.09)
   const q=p.clone()
   q.x+=dx*step;q.z+=dz*step
-  if(safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
+  if(!gateBlocks78(p,q,.3)&&safe48(q)){p.copy(q);moved=step;gait48+=step*5.38}
   else if(onLot58(p.x,p.z)){
    const {c:c58,s:s58}=lot61(p.x,p.z)
    const across=dx*c58-dz*s58,along=dx*s58+dz*c58
    for(const axis of [new T.Vector3(c58,0,-s58).multiplyScalar(across),new T.Vector3(s58,0,c58).multiplyScalar(along)]){
     q.copy(p).addScaledVector(axis,step)
-    if(safe48(q)){moved=step*axis.length();p.copy(q);gait48+=moved*5.38;break}
+    if(!gateBlocks78(p,q,.3)&&safe48(q)){moved=step*axis.length();p.copy(q);gait48+=moved*5.38;break}
    }
   }
  }
@@ -7930,6 +8038,7 @@ function wheelStep35(p,axis,dt){
    if(clock>until)notice('Batas area kurir',.85)
   }
  }
+ if(step&&gateBlocks78(p,next,truck?2.8:1.15)){speed=step=0;if(clock>until)notice("Tunggu kereta lewat",1)}
  if(step){
   const [lamp,L]=lightAt(p,dir)
   if(step>0&&lamp===0&&L>12&&L-step<=12){account.streak=0;notice('Menerobos lampu merah · streak putus');damage++}
@@ -8838,7 +8947,7 @@ function installInstances27(){
  scene.matrixAutoUpdate=false
  for(const group of [city,nightLamps])group.traverse(o=>{o.matrixAutoUpdate=false})
  scene.traverse(m=>{
-  if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.layers.mask!==1||
+  if(m.userData.crossing78||!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.layers.mask!==1||
      m.morphTargetInfluences||movingLights.has(m)||m.matrixWorld.determinant()<=0)return
   const mat=m.material,g=m.geometry
   if(!(mat?.isMeshBasicMaterial||mat?.isMeshLambertMaterial||mat?.isMeshPhongMaterial||mat?.isMeshStandardMaterial)||
