@@ -3935,7 +3935,7 @@ for(let i=0;i<4;i++){
 }
 let time78=0,closed78=false
 // v79. Approximate the missing section between the north and city rail data.
-const line79=[],origin79=ind72(6.85,290)
+const railGroups80=[],line79=[],origin79=ind72(6.85,290)
 let end79=290,station79=0
 {
  let [x,z]=origin79
@@ -3948,7 +3948,7 @@ let end79=290,station79=0
    g.position.set(x+dx*(i+d/2),0,z+dz*(i+d/2));g.rotation.y=yaw
    obj(g,new T.BoxGeometry(3.5,.11,d),0x655e55,0,-.052,0)
    for(const side of [-1,1])obj(g,new T.BoxGeometry(.09,.075,d+.015),0x4c4540,.535*side,.026,0)
-   batch8(g);scene.add(g)
+   batch8(g);scene.add(g);railGroups80.push(g)
   }
   end79+=len;x=X;z=Z
  }
@@ -3962,7 +3962,20 @@ function nearRail78(p,r){
 function gateBlocks78(p,q,r){
  return closed78&&nearRail78(q,r)&&!nearRail78(p,r)
 }
+// v80. Sample both bogies across segment boundaries without per-frame allocations.
+const front80=new T.Vector3(),rear80=new T.Vector3()
+function railPoint80(v,out){
+ if(v<=290)return out.set(origin79[0]+sin72*(v-290),grade73(6.85,v),origin79[1]+cos72*(v-290))
+ let i=0
+ while(i<line79.length-1&&v>line79[i].end)i++
+ const seg=line79[i],d=v-seg.start
+ return out.set(seg.x+d*seg.dx,0,seg.z+d*seg.dz)
+}
 function tick78(dt,focus){
+ if(mobile45)for(const g of railGroups80){
+  const dx=g.position.x-focus.x,dz=g.position.z-focus.z
+  g.visible=(!mode&&follow<0)||dx*dx+dz*dz<520*520
+ }
  const dist=Math.hypot(focus.x-gx78,focus.z-gz78)
  const prev=time78
  time78=(time78+Math.max(0,dt))%cycle79
@@ -3983,16 +3996,13 @@ function tick78(dt,focus){
   const car=train78[i],v=173.55+(time78-20)*16-i*14.24
   car.visible=v>=-152&&v<=end79
   if(!car.visible)continue
-  if(v<=290){
-   const [x,z]=ind72(6.85,v)
-   car.position.set(x,grade73(6.85,v),z)
-   car.rotation.set(-Math.atan2(grade73(6.85,v+7)-grade73(6.85,v-7),14),angle72,0,'YXZ')
-  }else{
-   const s=line79.find(segment=>v<=segment.end),d=v-s.start
-   car.position.set(s.x+d*s.dx,0,s.z+d*s.dz)
-   car.rotation.set(0,s.yaw,0,'YXZ')
-  }
+  railPoint80(v,car.position)
   car.visible=car.position.distanceToSquared(focus)<400*400
+  if(!car.visible)continue
+  railPoint80(v+5,front80)
+  railPoint80(v-5,rear80)
+  const dx=front80.x-rear80.x,dz=front80.z-rear80.z
+  car.rotation.set(-Math.atan2(front80.y-rear80.y,Math.hypot(dx,dz)),Math.atan2(dx,dz),0,'YXZ')
  }
 }
 tick78(0,gate78.position)
