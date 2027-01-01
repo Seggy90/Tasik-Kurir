@@ -780,7 +780,7 @@ scene.add(skyBall)
 scene.background=new T.Color(.83,.814,.75);scene.fog=new T.Fog(scene.background,330,1290)
 updateLight=()=>{let pos=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:{x,z};let radius=mode||follow>=0?(mobile45&&mode?Math.min(375,weighted55([210,375,152,260,180])):375):Math.max(450,d*1.91);
 for(const [mesh,a,b] of waterside)mesh.visible=Math.hypot(pos.x-a,pos.z-b)<radius+195;
-for(let item of chunks){let bound=item.geometry.boundingSphere;item.visible=Math.hypot(pos.x-bound.center.x,pos.z-bound.center.z)<radius+bound.radius}
+for(let item of chunks){let bound=item.geometry.boundingSphere;item.visible=(pos.x-bound.center.x)**2+(pos.z-bound.center.z)**2<(radius+bound.radius)**2}
 lighting(pos.x,pos.z);skyBall.position.copy(cam.position);skyBall.scale.setScalar(Math.min(cam.far*.92,Math.max(1150,mode||follow>=0?1280:d+1650))/1350);scene.fog.near=mode||follow>=0?25:d*.6;scene.fog.far=mode||follow>=0?420:d+410}
 
  }else{
@@ -2703,6 +2703,13 @@ function move34(v,i,dt,focus){
  if(waiting){v.velocity=0;v.blocked=0;brakes54(v,true);return}
  const [lamp,L]=lightAt(p,dir)
  let limit=lamp===2?Infinity:L-(v.bus?19:15)
+ if(closed78&&Math.abs(p.x-gx78)<50&&Math.abs(p.z-gz78)<50){
+  const u=(gx78-p.x)*gc78-(gz78-p.z)*gs78,du=dir.x*gc78-dir.z*gs78
+  const ahead=u/du
+  if(ahead>0&&ahead<45&&Math.abs(u)>8.6+v.halfLength&&
+     Math.abs((p.x-gx78)*gs78+(p.z-gz78)*gc78+ahead*(dir.x*gs78+dir.z*gc78))<5)
+   limit=Math.min(limit,Math.max(0,ahead-(9+v.halfLength)/Math.abs(du)))
+ }
  if(stop?.phase==='enter')limit=Math.min(limit,stop.at-v.m)
  if(mode){
   const dx=bike.position.x-p.x,dz=bike.position.z-p.z,ahead=dx*dir.x+dz*dir.z
@@ -3833,6 +3840,53 @@ north71.rotation.y=angle72
  })
  canopy.name='Indihiang trees';canopy.castShadow=true;canopy.computeBoundingSphere();group.add(canopy)
 }
+// Fictional roadside services on the east side of Jalan Ciropoh.
+for(const pump of [false,true]){
+ const g=new T.Group(),z=pump?-4338:-4362
+ g.position.set(-2375,0,z)
+ const box=(x,y,u,w,h,d,c)=>obj(g,new T.BoxGeometry(w,h,d),c,x,y,u)
+ const solid=(x,u,w,d)=>{
+  const poly=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[-2375+x+a*w/2,z+u+b*d/2])
+  register39(poly)
+  poly.forEach((p,i)=>store31(walls31,...p,...poly[(i+1)%4],.02))
+ }
+ const color=pump?0xb82d26:0x00675c
+ box(1,-.03,0,12,.08,12,0x96988e)
+ if(pump){
+  for(const u of [-2.5,2.5]){
+   box(0,2,u,.44,4,.44,0xddddcf)
+   box(-.62,.83,u,.86,1.66,1.15,color)
+   box(-1.06,1.23,u,.05,.44,.82,0x162827)
+   solid(-.42,u,1.32,1.15)
+  }
+ }else{
+  box(3.5,1.9,0,7,3.8,9,0xe8dfcb);solid(3.5,0,7,9)
+  for(let i=-2;i<=2;i++){
+   box(-.05,1.47,i*1.68,.12,2.67,1.59,i?0x49757c:0x203c43)
+   box(-.13,1.15,i*1.68,.04,.12,1.6,0xffb43d)
+  }
+ }
+ const x=pump?-4:-1.5
+ box((x+7)/2,3.94,0,7-x,.65,10,color)
+ box((x+7)/2,3.56,0,7-x,.11,10,0xffbb43)
+ const sign=badge8(g,pump?'POM INDIHIANG':'Deltamart',5,1,3.95,0,pump?'#ae271b':'#005549','#fff5cd')
+ sign.position.x=x-.03;sign.rotation.y=-Math.PI/2
+ batch8(g);scene.add(g)
+}
+function shop79(p){
+ const pump=Math.hypot(p.x+2376,Math.abs(p.z+4338)-2.5)<3.2
+ if(!pump&&Math.hypot(p.x+2375,p.z+4362)>3.4)return
+ const name=pump?'Pom Indihiang':'Deltamart',cost=pump?8000:3000,key=pump?'fuel':'energy'
+ use57.hidden=false;use57.textContent=name
+ action57=()=>card54(name,(pump?'Isi penuh BBM':'Minuman · stamina +15')+' · '+money54(cost),[
+  ['Beli',()=>{
+   if(!action57||!talking)return
+   const error=pump&&bike.position.distanceTo(p)>7?'Dekatkan motor ke pom.':account[key]>=100?'Masih penuh.':account.money<cost?'Saldo kurang.':''
+   if(error)return card54(name,error,[['Tutup',closeTalk]])
+   account.money-=cost;account[key]=pump?100:Math.min(100,account.energy+15)
+   action57=null;save();closeTalk()
+  }],['Batal',closeTalk]])
+}
 // Simulated local service. Road x points east, local z points south.
 const gate78=new T.Group(),arms78=[],lamps78=[],train78=[]
 const [gx78,gz78]=ind72(6.85,173.55),ga78=Math.atan2(.3,5.3),gc78=Math.cos(ga78),gs78=Math.sin(ga78)
@@ -3880,6 +3934,27 @@ for(let i=0;i<4;i++){
  scene.add(car);train78.push(car)
 }
 let time78=0,closed78=false
+// v79. Approximate the missing section between the north and city rail data.
+const line79=[],origin79=ind72(6.85,290)
+let end79=290,station79=0
+{
+ let [x,z]=origin79
+ for(const [X,Z] of [[-110.87,-1000],[63.63,-784.04],[185.27,-634.51],[219.18,-592.42],[222.95,-588.13],[243.48,-562.23],[278.84,-518.98],[464.14,-288.88],[483.5,-264.91],[504.74,-238.39],[515.31,-225.69],[531.59,-206.21],[567.71,-169.65],[581.51,-156.98],[617.11,-128.24],[690.62,-73.51],[801.8,5.62],[1000,146.42]]){
+  const len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,yaw=Math.atan2(dx,dz)
+  if(x<347.5&&X>=347.5)station79=end79+(347.5-x)/dx
+  line79.push({x,z,dx,dz,yaw,start:end79,end:end79+len})
+  for(let i=0;i<len;i+=110){
+   const g=new T.Group(),d=Math.min(len-i,110)
+   g.position.set(x+dx*(i+d/2),0,z+dz*(i+d/2));g.rotation.y=yaw
+   obj(g,new T.BoxGeometry(3.5,.11,d),0x655e55,0,-.052,0)
+   for(const side of [-1,1])obj(g,new T.BoxGeometry(.09,.075,d+.015),0x4c4540,.535*side,.026,0)
+   batch8(g);scene.add(g)
+  }
+  end79+=len;x=X;z=Z
+ }
+}
+const cycle79=(end79+146.45+300)/16
+let held79=false,horn79=-1
 function nearRail78(p,r){
  const x=p.x-gx78,z=p.z-gz78
  return Math.abs(x*gc78-z*gs78)<8.6+r&&Math.abs(x*gs78+z*gc78)<4+r
@@ -3889,13 +3964,14 @@ function gateBlocks78(p,q,r){
 }
 function tick78(dt,focus){
  const dist=Math.hypot(focus.x-gx78,focus.z-gz78)
- if(dist>350&&!time78)return
  const prev=time78
- time78=dist>350?0:(time78+Math.max(0,dt))%53
+ time78=(time78+Math.max(0,dt))%cycle79
  // Hold the approach until the crossing clears. Allow traffic inside to leave.
  if(time78>=12&&time78<15&&((mode&&nearRail78(bike.position,rideModel===5?2.8:1.15))||
   (mode&&foot48&&nearRail78(dad48.position,.3))||
   traffic.some(v=>nearRail78(v.van.position,v.halfLength||2.8))))time78=12
+ held79=time78===12&&prev===12
+ if(time78<prev)horn79=-1
  const warn=time78>=9&&time78<29
  closed78=warn
  const drop=ease73(Math.max(0,Math.min(1,(time78-12)/3,(29-time78)/3)))
@@ -3905,12 +3981,18 @@ function tick78(dt,focus){
  if(warn&&dist<85&&beat!==Math.floor(prev*2))beep(beat%2?730:580,.35,.025*(1-dist/85))
  for(let i=0;i<train78.length;i++){
   const car=train78[i],v=173.55+(time78-20)*16-i*14.24
-  car.visible=v>=-152&&v<282
+  car.visible=v>=-152&&v<=end79
   if(!car.visible)continue
-  const [x,z]=ind72(6.85,v)
-  car.position.set(x,grade73(6.85,v),z)
-  car.rotation.order='YXZ'
-  car.rotation.x=-Math.atan2(grade73(6.85,v+7)-grade73(6.85,v-7),14)
+  if(v<=290){
+   const [x,z]=ind72(6.85,v)
+   car.position.set(x,grade73(6.85,v),z)
+   car.rotation.set(-Math.atan2(grade73(6.85,v+7)-grade73(6.85,v-7),14),angle72,0,'YXZ')
+  }else{
+   const s=line79.find(segment=>v<=segment.end),d=v-s.start
+   car.position.set(s.x+d*s.dx,0,s.z+d*s.dz)
+   car.rotation.set(0,s.yaw,0,'YXZ')
+  }
+  car.visible=car.position.distanceToSquared(focus)<400*400
  }
 }
 tick78(0,gate78.position)
@@ -6267,10 +6349,20 @@ function town56(){
   const near=1-p.distanceTo(coffee48.position)/14
   if(near>0)for(const delay of [0,.14]){cue(1680,1650,.018*near,.21,delay);cue(2970,2960,.008*near,.14,delay)}
  }
- if(now>=nextTrain56){
-  nextTrain56=now+5
-  const near=1-p.distanceTo(coffee48.position)/165
-  if(near>0){nextTrain56=now+37;for(const f of [301,374,451])cue(f,f*.964,.012*near,1.9,0,'triangle')}
+ if(!held79){
+  const lead=train78[0],v=time78*16-146.45
+  const mark=v>=station79-95?2:v>=85?1:v>=-75?0:-1
+  if(mark>horn79){
+   horn79=mark
+   const near=1-lead.position.distanceTo(p)/235
+   if(lead.visible&&near>0)for(const f of [301,374,451])cue(f,f*.964,.012*near,1.9,0,'triangle')
+  }
+  if(now>=nextTrain56){
+   nextTrain56=now+.23
+   let near=0
+   for(const car of train78)if(car.visible)near=Math.max(near,1-car.position.distanceTo(p)/105)
+   if(near>0){cue(104,48,.037*near,.29);cue(188,83,.016*near,.12,.075,'triangle')}
+  }
  }
  if(now>=nextBird56){
   nextBird56=now+3+Math.random()*5
@@ -7223,7 +7315,7 @@ function lot61(x,z,drive=false){
  return null
 }
 function onLot58(x,z){return !!lot61(x,z)}
-function driveIn58(x,z){return !!lot61(x,z,true)||yard65(x,z,true)}
+function driveIn58(x,z){return (x>=-2388&&x<=-2368&&(Math.abs(z+4362)<5.8||Math.abs(z+4338)<6))||!!lot61(x,z,true)||yard65(x,z,true)}
 function inside61(p){const l=lot61(p.x,p.z);return l&&l.z(p.x,p.z)<0}
 let gps58=false,active61=lots61[0],apron58=active61.apron,approach58=active61.entry
 function mountLot58(){
@@ -7813,6 +7905,7 @@ function walk48(dt){
  $('info').textContent=opening48?(mobile45?'Mangkal dulu, Mang!':'Tekan X untuk naik motor'):near?'Naik motor untuk melanjutkan':'Dekati motor untuk naik'
  if(gps58)$('info').textContent='Naik motor · '+active61.street
  if(p.distanceToSquared(pool63)<3600)marketAction65(p)
+ shop79(p)
  target.visible=false
 }
 
@@ -7957,9 +8050,12 @@ function ride31(p,dir,dt){
  const height=(front+rear)*.5-dive*.42
  const slope=incline73(p.x,p.z,dir,half)
  const pitch=Math.atan2(front-rear,2*half)-dive+slope
- heave35+=dt*((height-lift31)*490-35*heave35)
- nod35+=dt*((pitch-pitch31)*340-29*nod35)
- lift31+=heave35*dt;pitch31+=nod35*dt
+ const steps79=Math.max(1,Math.ceil(dt*120)),h79=dt/steps79
+ for(let i=0;i<steps79;i++){
+  heave35+=h79*((height-lift31)*490-35*heave35)
+  nod35+=h79*((pitch-pitch31)*340-29*nod35)
+  lift31+=heave35*h79;pitch31+=nod35*h79
+ }
  bike.rotation.order='YXZ'
  bike.rotation.x=fallen?0:rideModel===5?incline73(p.x,p.z,dir,1.3):pitch31
  for(const m of wheels31)m.position.y=.273+(m.position.z<0?front:rear)-lift31+(pitch31-slope)*m.position.z*bike.scale.z
@@ -9070,12 +9166,13 @@ function installInstances27(){
   if(mobile45){
    const limit=Math.max(230,scene.fog.far*1.15)
    for(const [tile,b] of tiles){
-    tile.visible=!mode||camera.position.distanceToSquared(b.center)<(limit+b.radius)**2
+    tile.visible=!mode||camera.position.distanceToSquared(b.center)<(limit+b.radius)**2&&
+     (view27.intersectsSphere(b)||!!lightFrustum?.intersectsSphere(b))
    }
   }
   if(mobile45)for(const rig of rigs){
    if(!rig.root.visible)continue
-   const far=rig.root.position.distanceToSquared(camera.position)>(rig.far?28*28:32*32)
+   const far=rig.root.position.distanceToSquared(camera.position)>(level45===0?(rig.far?24:28):(rig.far?28:32))**2
    if(far!==rig.far){
     rig.far=far
     for(const [m,high,low] of rig.singles)m.geometry=far?low:high
@@ -9613,7 +9710,7 @@ const stops65=[
  {k:5,name:'Pasar Pancasila',street:'Akses pasar · Jl. Ahmad Yani',entry:new T.Vector3(759.2,0,70.25),apron:pos65(10,18)}
 ]
 places57.push('Cihideung','Terminal Pancasila','Pasar Pancasila')
-const northStops71=[['Stasiun Indihiang','Akses stasiun · Sirnagalih',...ind72(-11,2)],['Kp. Cibeurih','Jl. Cibeurih · Lapang RW 06',...ind72(19,0)],['Perlintasan Bojong Jengkol','Berhenti sebelum rel',-2116.5,-4207],['Jalan Ciropoh','Barat Jl. Ibrahim Adjie',-2386,-4346]].map(([name,street,x,z])=>{
+const northStops71=[['Stasiun Indihiang','Akses stasiun · Sirnagalih',...ind72(-11,2)],['Kp. Cibeurih','Jl. Cibeurih · Lapang RW 06',...ind72(19,0)],['Perlintasan Bojong Jengkol','Berhenti sebelum rel',-2116.5,-4207],['Jalan Ciropoh','Barat Jl. Ibrahim Adjie',-2386,-4346],['Deltamart','Jl. Ciropoh',-2381,-4362],['Pom Indihiang','Jl. Ciropoh',-2382,-4338]].map(([name,street,x,z])=>{
  const entry=new T.Vector3(x,0,z)
  return {name,street,k:places57.push(name)-1,entry,apron:entry}
 })
