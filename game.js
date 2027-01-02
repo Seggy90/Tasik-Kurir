@@ -2894,7 +2894,7 @@ function animateCars(dt){
    arm.rotation.x=-.32*swing+.073
    leg.position.y=.826-.043*swing*swing
   }
-  if(mode&&!foot48&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
+  if(mode&&!foot48&&!fallen&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
  }
  pedestrians55(dt,focus)
  market63(dt,focus);queueTick63(focus)
@@ -6436,6 +6436,7 @@ const impact35={
  bike:[-.63,-.315,0,.315,.63],truck:[-1.65,-.83,0,.83,1.65],
  radius:.32,truckRadius:.91,personRadius:.29,separate:.12,glide:.04,
  range:6,fast:7,soft:.65,hard:.35,person:.28,cooldown:1.25,
+ fallAt:7,fallTime:.46,riseAt:.79,standing:1.63,remount:2.35,tilt:1.32,
  recover:.8,rock:.032,rockTime:.42,message:1.2,
  approach:4,lookAhead:6,corridor:1.2,dodge:.65,dodgeRate:2.6,startle:.55,flinch:.13,
  slideAngle:.48,slideSpeed:4,slideDrag:3.6,riceLoss:250,riceCap:1000
@@ -6486,7 +6487,7 @@ function zero35(){
  intent35=dwell35=flash35=0;setSignal35(0);gear=1
 }
 $('light5').onclick=()=>lit=!lit
-$('stand5').onclick=()=>{if(speed>.2)return notice('Berhenti dulu');stand=!stand;if(stand){engine=false;speed=0;zero35()}}
+$('stand5').onclick=()=>{if(fallen||speed>.2)return notice('Berhenti dulu');stand=!stand;if(stand){engine=false;speed=0;zero35()}}
 $('down5').onclick=()=>shift(-1);$('up5').onclick=()=>shift(1)
 $('startMotor').onclick=()=>{
  if(engine)return;if(stand)return notice('Naikkan standar dulu')
@@ -7976,7 +7977,59 @@ function pose9(dt){
 
 dress()
 
-function restore(){zero35();lift31=pitch31=bike.rotation.x=0;release();engine=true;gear=1;fallen=stand=false;bike.rotation.z=0;remaining=Infinity;lastNav=-1;damage=0}
+// Gunakan rangka jalan kaki selama jatuh tanpa berpindah ke mode jalan kaki.
+let tumble35=null
+function fall35(){
+ if(fallen||rideModel===5||backing||foot48)return
+ const saved=[]
+ for(const m of [...stock48,...gear48,hip9,feetShadow48,shade7]){
+  saved.push([m,m.visible]);m.visible=false
+ }
+ const side=new T.Vector3(Math.cos(heading),0,-Math.sin(heading))
+ const room=k=>{
+  const q=bike.position.clone().addScaledVector(side,k)
+  if(occupied39(q.x,q.z)||clearance31(walls31,q.x,q.z)<.4)return 0
+  return closeCars35.some(v=>gap35(v,q,side)<0)?1:2
+ }
+ tumble35={t:0,saved,side:side.multiplyScalar(room(1)>=room(-1)?1:-1)}
+ fallen=dad48.visible=true;speed=0;release();zero35()
+}
+function finishFall35(){
+ if(!tumble35)return
+ for(const [m,visible] of tumble35.saved)m.visible=visible
+ tumble35=null;fallen=dad48.visible=false;bike.rotation.z=0
+ dad48.rotation.set(0,angle48,0,'YXZ')
+ chest48.position.set(0,0,0);chest48.rotation.set(0,0,0)
+ for(const {arm,leg,knee} of limbs48){
+  leg.position.y=.826;leg.rotation.x=knee.rotation.x=arm.rotation.x=arm.rotation.z=0
+ }
+ release();zero35()
+}
+function recover35(dt,p){
+ const f=tumble35,c=impact35,t=f.t+=dt
+ if(t>=c.remount){finishFall35();return}
+ const ease=(a,b)=>T.MathUtils.smoothstep(t,a,b)
+ const drop=ease(0,c.fallTime),push=ease(c.riseAt,c.standing)
+ const lift=ease(c.riseAt+.35,c.remount-.23),mount=ease(c.standing,c.remount)
+ const sign=f.side.x*Math.cos(heading)-f.side.z*Math.sin(heading)
+ const down=drop*(1-push),bend=Math.sin(push*Math.PI),seat=1-drop+mount
+ bike.rotation.z=-sign*c.tilt*drop*(1-lift)
+ bike.position.y+=.18*drop*(1-lift)
+ const pelvis=p.clone().addScaledVector(f.side,(.94*drop+.15*bend)*(1-mount))
+ pelvis.y=curb31(pelvis.x,pelvis.z)+.826-.58*down-.17*bend-.035*seat
+ dad48.rotation.set(-.15*seat-.38*bend,heading,-sign*(1.18*down-.23*bend),'YXZ')
+ dad48.position.copy(pelvis).sub(new T.Vector3(0,.826,0).applyQuaternion(dad48.quaternion))
+ chest48.position.y=0;chest48.rotation.set(-.14*bend,0,0)
+ for(const {s,leg,knee,arm} of limbs48){
+  const brace=s*sign>0
+  leg.position.y=.826
+  leg.rotation.x=seat*1.13+down*(brace?.62:.27)+bend*(brace?.85:.55)
+  knee.rotation.x=-seat*1.24-down*.72-bend*1.43
+  arm.rotation.x=seat*1.08+down*.32+bend*(brace?.15:.83)
+  arm.rotation.z=s*(down*(brace?1.36:.42)+bend*.36)
+ }
+}
+function restore(){finishFall35();zero35();lift31=pitch31=bike.rotation.x=0;release();engine=true;gear=1;fallen=stand=false;bike.rotation.z=0;remaining=Infinity;lastNav=-1;damage=0}
 function walkRoutes31(){
  // Clip each walk to a continuous free sidewalk interval. Endpoints are
  // turnarounds, not teleport points. Cihideung is a pedestrian corridor.
@@ -8201,6 +8254,7 @@ function wheelStep35(p,axis,dt){
    if(Math.abs(dot)<impact35.slideAngle&&hit.force<impact35.slideSpeed&&verge31(slide.x,slide.z).edge<=(truck?-.18:1.62)&&!contact35(p,slide,dir,oldDir)){
     step=sign*p.distanceTo(slide);speed*=Math.exp(-dt*impact35.slideDrag)
    }else{
+    if(hit.force>=impact35.fallAt)fall35()
     speed=step=0;heading=old;dir=oldDir
     bumps35.extra=0
     if(clock>until)notice('Terhalang · mundur perlahan',.8)
@@ -8231,7 +8285,9 @@ function wheelStep35(p,axis,dt){
     if(barrier35(p,p,oldDir,dir)||contact35(p,p,dir,oldDir)){heading=old;dir=oldDir}
    }else step=sign*length
   }
+  const crash=vehicle&&!step&&speed>=impact35.fallAt&&!touching35.has(vehicle)
   brush35(next,dir,vehicle)
+  if(crash)fall35()
   if(!step)speed=0
  }
  if(!step)bumps35.extra=0
@@ -8274,6 +8330,7 @@ function drive(dt){
  const [lamp,L]=lightAt(p,dir),seg=roadAt(p.x,p.z)||verge31(p.x,p.z).seg
  const groundY73=ground73(p.x,p.z)
  bike.userData.spin(odometer);bike.position.set(p.x,groundY73+(rideModel===5?0:lift31),p.z);bike.rotation.y=heading
+ if(tumble35)recover35(dt,p)
  const dest=shift63?route63[shift63.k][0]:target.position
  if(shift63)target.position.copy(bays64[shift63.k]?.lane||dest).setY(.3)
  remaining=Math.hypot(p.x-dest.x,p.z-dest.z)
@@ -8285,7 +8342,7 @@ function drive(dt){
  if(gps58&&lot61(p.x,p.z)===active61){gps58=false;gate57.textContent='GPS';lastNav=-1;notice(active61.name+' · parkir lalu turun',3)}
  navigation(p,seg,gps58?approach58:dest)
  bike.visible=view!==1||fallen
- let [back,h,offset,look]=fallen?[3,1.6,1.8,.45]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
+ let [back,h,offset,look]=fallen?[4.35,2.24,.14,.88]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
  cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31+groundY73
  cam.lookAt(p.x+dir.x*3.6,look+ground73(p.x+dir.x*3.6,p.z+dir.z*3.6),p.z+dir.z*3.6);cam.near=.05;cam.far=1700
@@ -8308,7 +8365,8 @@ function drive(dt){
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent='Serahkan'
  target.visible=!ready&&!gps58
  if(shift63)status63()
- if(clock-bumps35.at<impact35.message)$('info').textContent=(shift63?'':'Paket goyang · ')+bumps35.text
+ if(tumble35)$('info').textContent=tumble35.t<impact35.riseAt?'Aduh! Paket goyang':'Mang Dadang bangun…'
+ else if(clock-bumps35.at<impact35.message)$('info').textContent=(shift63?'':'Paket goyang · ')+bumps35.text
  for(let [id,on] of [['gas',gas],['brake',brake],['autoGear',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
 }
 function paintRear(){
@@ -8350,6 +8408,7 @@ jump();$("chat").hidden=false;function leg(){
  release();restore();$('controls5').hidden=false;citizens.forEach((o,i)=>o.visible=i===stage);travel=speed=total=0;line=paths[stage].map(([a,b,n],i,p)=>{if(i)total+=Math.hypot(a-p[i-1][0],b-p[i-1][1]);return {pt:new T.Vector3(a,0,b),n,t:total}});remaining=total;target.position.copy(line.at(-1).pt);bike.position.copy(line[0].pt);heading=bike.rotation.y=Math.atan2(line[0].pt.x-line[1].pt.x,line[0].pt.z-line[1].pt.z);target.position.y=.3;$('title').textContent='Antar ke '+names[stage];$('give').hidden=true;$('gas').hidden=$('brake').hidden=false;gas=brake=false}
 function pos(m){let i=1;while(i<line.length-1&&line[i].t<m)i++;let a=line[i-1],b=line[i];return [a.pt.clone().lerp(b.pt,clamp((m-a.t)/(b.t-a.t),0,1)),a.n]}
 function run(v){
+ finishFall35()
  if(shift63)end63(false)
  door60.target=0
  for(let n=0;n<7;n++)swing60(.1,null)

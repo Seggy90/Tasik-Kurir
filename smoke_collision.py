@@ -21,8 +21,11 @@ tests = r"""(()=>{
   for(let i=0;i<25;i++){
    clock+=.1;drive(.1)
    check(a.van.position.clone().sub(bike.position).dot(dir)>=v.halfLength+.94999,'tembus '+n)
-   if(!i)check(speed===0&&!fallen&&engine,'stop '+n)
+   if(!i)check(speed===0&&fallen===(n>=7)&&engine,'stop '+n)
+   if(i===5&&n>=7)check(dad48.visible&&Math.abs(bike.rotation.z)>1&&Math.abs(dad48.rotation.z)>1,'fall')
+   if(i===16&&n>=7)check(dad48.visible&&Math.abs(dad48.rotation.z)<.2,'rise')
   }
+  check(!fallen&&!dad48.visible&&engine&&Math.abs(bike.rotation.z)<.01,'remount')
   check(bumps35.count===count+1,'repeat')
   gas=false;reverseHeld=true
   for(let i=0;i<5;i++){clock+=.1;drive(.1)}
@@ -46,6 +49,7 @@ tests = r"""(()=>{
   check(speed>=n-.1&&!fallen&&bumps35.count===count+1,'restore')
  }
  hit(traffic.find(v=>v.moto),3,.65)
+ hit(traffic.find(v=>v.moto),10,.35)
  stage=1;rice=true
  hit(traffic.find(v=>v.private&&!v.moto),11,.35)
  check(bumps35.loss===500,'rice')

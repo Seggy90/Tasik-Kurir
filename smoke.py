@@ -94,8 +94,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         t.evaluate('qa.collision()')
         hit = tick()
         assert hit['impacts'] == turn['impacts'] + 1 and hit['speed'] == 0
-        assert not hit['fallen'] and hit['engine']
-        assert tick()['engine']
+        assert hit['fallen'] and hit['engine']
+        recovered = tick(25)
+        assert not recovered['fallen'] and recovered['engine']
         click('#service5')
         click('#cast button')
         click('#cast button')
