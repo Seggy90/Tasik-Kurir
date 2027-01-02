@@ -284,7 +284,7 @@ function finish26(mat,floor=false){
  mat=new T.MeshStandardMaterial({map:mat.map,roughness:.85})
  mat.onBeforeCompile=s=>{
   s.uniforms.reliefField={value:floor?concrete29:plaster29}
-  s.uniforms.rainSurface={value:wetValue}
+  s.uniforms.rainSurface=wetValue
   s.uniforms.minField={value:floor?stone26:stucco26}
   const vary='varying vec3 pos26;\n'
   s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -492,7 +492,11 @@ material.onBeforeCompile=shader=>{
      vec4 q=mirrorMatrix*vec4(P,1.);
      vec2 coords=q.xy/q.w*.5+.5;
      vec3 ref=texture2D(mirrorTex,coords+vec2(.003,.009)*(grain-.5)).rgb;
-     diffuseColor.rgb=mix(body,ref,.15+.6*puddle);
+     // v84. Fade mirrored edges and vary reflection with grazing angle.
+     float edge84=min(min(coords.x,coords.y),min(1.-coords.x,1.-coords.y));
+     float grazing84=1.-abs(normalize(cameraPosition-P).y);
+     float sheen84=(.09*wet+puddle*(.36+.32*grazing84*grazing84))*smoothstep(0.,.045,edge84);
+     diffuseColor.rgb=mix(body,ref,sheen84);
     }
     line=.085*stone(uv*3.1)+.044*noise;
 
@@ -2698,6 +2702,34 @@ function brakes54(v,bright){
  v.braking54=bright
  for(const lens of v.brake34)lens.material.color.setHex(bright?0xff3422:0x971e16)
 }
+// v82. Reserve enough space beyond a crossing for the entire vehicle.
+function rail82(v,p,d,limit){
+ const x=gx78-p.x,z=gz78-p.z
+ if(Math.abs(x)>55||Math.abs(z)>55)return Infinity
+ const u=x*gc78-z*gs78,du=d.x*gc78-d.z*gs78
+ if(Math.abs(du)<.1||Math.abs(u)<=8.6+v.halfLength)return Infinity
+ const ahead=u/du
+ if(ahead<=0||ahead>45||Math.abs((x-ahead*d.x)*gs78+(z-ahead*d.z)*gc78)>5)return Infinity
+ const margin=(9+v.halfLength)/Math.abs(du)
+ return closed78||limit<ahead+margin+1?Math.max(0,ahead-margin):Infinity
+}
+// Intersect short forward trajectories. Vehicles already crossing clear first.
+// Arrival time is frozen for each simulation step, with stable ties.
+function priority82(v,o,d,dx,dz){
+ const h=o.dir,cross=d.x*h.z-d.z*h.x
+ if(Math.abs(cross)<.58)return Infinity
+ const a=(dx*h.z-dz*h.x)/cross,b=(dx*d.z-dz*d.x)/cross
+ const stop=a-v.halfLength-(o.halfWidth+.85)/Math.abs(cross)
+ const other=b-o.halfLength-(v.halfWidth+.85)/Math.abs(cross)
+ if(stop<-.15||stop>19||other>19||b< -o.halfLength-v.halfWidth-1)return Infinity
+ if(other>=-.15){
+  if(o.red82||o.speed82<.25)return Infinity
+  const t=stop/Math.max(1,v.speed82),u=other/o.speed82
+  if(t+.45<u||Math.abs(t-u)<=.45&&v.index82<o.index82)return Infinity
+  if(u>4.5)return Infinity
+ }
+ return Math.max(0,stop)
+}
 function move34(v,i,dt,focus){
  const {van,len}=v
  if(v.m==null){
@@ -2710,7 +2742,7 @@ function move34(v,i,dt,focus){
  }
  if(!v.dir){
   const p=path34(v,v.m,v.pass),dir=bearing36(v,v.m)
-  if(player36(v,p,dir)||trafficBlocked(v,p,dir)){van.visible=false;return}
+  if((closed78&&nearRail78(p,v.halfLength))||player36(v,p,dir)||trafficBlocked(v,p,dir)){van.visible=false;return}
   van.position.set(p.x,.02,p.z);v.dir=dir
  }
  const p=van.position,dir=v.dir
@@ -2719,13 +2751,7 @@ function move34(v,i,dt,focus){
  if(waiting){v.velocity=0;v.blocked=0;brakes54(v,true);return}
  const [lamp,L]=lightAt(p,dir)
  let limit=lamp===2?Infinity:L-(v.bus?19:15)
- if(closed78&&Math.abs(p.x-gx78)<50&&Math.abs(p.z-gz78)<50){
-  const u=(gx78-p.x)*gc78-(gz78-p.z)*gs78,du=dir.x*gc78-dir.z*gs78
-  const ahead=u/du
-  if(ahead>0&&ahead<45&&Math.abs(u)>8.6+v.halfLength&&
-     Math.abs((p.x-gx78)*gs78+(p.z-gz78)*gc78+ahead*(dir.x*gs78+dir.z*gc78))<5)
-   limit=Math.min(limit,Math.max(0,ahead-(9+v.halfLength)/Math.abs(du)))
- }
+ let conflict82=Infinity
  if(stop?.phase==='enter')limit=Math.min(limit,stop.at-v.m)
  if(mode){
   const dx=bike.position.x-p.x,dz=bike.position.z-p.z,ahead=dx*dir.x+dz*dir.z
@@ -2735,17 +2761,22 @@ function move34(v,i,dt,focus){
  const close54=v.neighbors54??=[]
  close54.length=0
  let followSpeed=Infinity
+ // Include a bus queue on the far side even when its centre is >30 m away.
+ const byRail82=Math.abs(p.x-gx78)<55&&Math.abs(p.z-gz78)<55
  for(const o of traffic){
   if(o===v||!o.dir)continue
   const dx=o.van.position.x-p.x,dz=o.van.position.z-p.z
-  if(dx*dx+dz*dz>900)continue
+  if(dx*dx+dz*dz>(byRail82?3600:900))continue
   close54.push(o)
   const aligned=o.dir.dot(dir)
-  if(aligned<.64)continue
+  if(aligned<.64){
+   conflict82=Math.min(conflict82,priority82(v,o,dir,dx,dz))
+   continue
+  }
   const forward=dx*dir.x+dz*dir.z
-  if(forward>.02&&forward<27&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+o.halfWidth)
+  if(forward>.02&&forward<(byRail82?60:27)&&Math.abs(dx*dir.z-dz*dir.x)<v.halfWidth+o.halfWidth)
   {
-   const gap=forward-v.halfLength-o.halfLength-.52
+   const gap=forward-v.halfLength-o.halfLength-(v.bus?1.4:v.moto?.7:1.02)
    limit=Math.min(limit,gap)
    // Smooth approach to queues. Allow a larger following gap on wet roads.
    const lead=Math.max(0,o.velocity*aligned)
@@ -2753,8 +2784,14 @@ function move34(v,i,dt,focus){
    followSpeed=Math.min(followSpeed,Math.max(0,lead+(gap-lead*headway)*.83))
   }
  }
+ const railStop=rail82(v,p,dir,limit)
+ const hold82=byRail82||Number.isFinite(railStop)||Number.isFinite(conflict82)||lamp!==2
+ limit=Math.min(limit,railStop,conflict82)
+ // Do not enter a green junction if a queue leaves no room beyond it.
+ if(lamp===2&&L>14+v.halfLength&&limit<L+6+v.halfLength&&followSpeed<2)
+  limit=Math.min(limit,L-14-v.halfLength)
  if(v.bus){
-  const clear=!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceToSquared(p)<1156&&o.dir.dot(dir)<-.3)
+  const clear=!hold82&&!traffic.some(o=>o!==v&&o.dir&&o.van.position.distanceToSquared(p)<1156&&o.dir.dot(dir)<-.3)
   const space=(roadAt(p.x,p.z)?.w||0)>=9&&bearing36(v,v.m).dot(bearing36(v,v.m+24))>.985
   if(limit<14&&L>44&&clear&&space&&v.velocity>3&&!(clock<v.passingUntil)){
    v.passingUntil=clock+3.4
@@ -2841,6 +2878,11 @@ function trafficStep36(dt,focus){
    a.bulbs.forEach((b,i)=>b.material.color.setHex(i===a.state?[0xff2011,0xffbe11,0x21ff70][i]:0x202c32))
   }
  }
+ for(let i=0;i<traffic.length;i++){
+  const v=traffic[i]
+  v.index82=i;v.speed82=v.velocity||0
+  v.red82=!!v.dir&&lightAt(v.van.position,v.dir)[0]!==2
+ }
  for(let i=0;i<traffic.length;i++)move34(traffic[i],i,dt,focus)
 }
 function animateCars(dt){
@@ -2872,12 +2914,18 @@ function animateCars(dt){
  for(let w of walkers){
   if(w.noPath)continue
   if(w.mid62&&((focus.x-w.mid62.x)**2+(focus.z-w.mid62.z)**2>(mode?(mobile45?53:73):114)**2)){w.m.visible=false;continue}
-  let {m,curve,start,len,side,phase}=w,f=clock*(w.pace62||1.04)/Math.max(1,start*.7)+phase,u=clamp((start+Math.sin(f)*Math.min(7,start*.7))/len,.002,.998)
+  // v85. Shop visits, lunch breaks and evening stops use local game time.
+  const minute85=manual55<0?time55:[450,760,930,1060,1270][manual55]
+  const break85=w.mid62&&(minute85>=690&&minute85<810||minute85>=990&&minute85<1170)
+  const browsing85=break85&&(clock+w.phase*7)%23<5
+  const pace85=browsing85?0:wet?1.16:minute85>=1200?.78:1
+  w.elapsed85=(w.elapsed85??clock)+dt*pace85
+  let {m,curve,start,len,side,phase}=w,f=w.elapsed85*(w.pace62||1.04)/Math.max(1,start*.7)+phase,u=clamp((start+Math.sin(f)*Math.min(7,start*.7))/len,.002,.998)
   let p=point(curve,u),dir=tangent(curve,u)
   m.position.set(p.x+dir.z*side,w.mid62?.056:curb31(p.x,p.z)||.055,p.z-dir.x*side)
   m.visible=(mode||follow>=0||d<250)&&Math.hypot(m.position.x-focus.x,m.position.z-focus.z)<(mode?64:105)
   if(!m.visible)continue
-  const facing=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)
+  const facing=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)+(browsing85?1.2:0)
   const diff=facing-m.rotation.y
   m.rotation.y=w.lastFace54==null||clock-w.lastFace54>.25?facing:
    m.rotation.y+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-dt*6.6,dt*6.6)
@@ -2889,7 +2937,14 @@ function animateCars(dt){
    w.poseTime52=clock
   }
   // Stride follows distance along the existing pavement path, including deceleration at the ends.
-  const gait=u*len*Math.PI/.585*(Math.cos(f)<0?-1:1),weight=Math.min(1,Math.abs(Math.cos(f))*3)
+  // v83. Integrate the stride along the pavement without resetting at a turn.
+  const delta83=Math.min(.16,Math.abs(u-(w.last83??u))*len)
+  w.last83=u
+  w.gait83=(w.gait83??phase)+delta83*Math.PI/(.55+.014*(w.idx%5))
+  const gait=w.gait83,weight=Math.min(1,Math.abs(Math.cos(f))*2.2)*Math.min(1,pace85)
+  const breath83=Math.sin(clock*2.6+phase)*(1-weight)
+  w.torso.rotation.x=.018*weight+.005*breath83
+  w.torso.scale.y=1+.003*breath83
   w.torso.position.y=.027*weight*Math.abs(Math.sin(gait))
   w.torso.rotation.y=.084*Math.cos(gait)*weight
   w.torso.rotation.z=.013*Math.sin(gait)*weight
@@ -2898,7 +2953,8 @@ function animateCars(dt){
    const swing=Math.sin(step)*weight,lift=Math.max(0,Math.cos(step))*weight
    knee.rotation.x=-.59*lift
    leg.rotation.x=.36*swing+.29*lift
-   arm.rotation.x=-.32*swing+.073
+   arm.rotation.x=-.32*swing+.073+.022*breath83*s
+   arm.rotation.z=s*(.035+.021*lift)
    leg.position.y=.826-.043*swing*swing
   }
   if(mode&&!foot48&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
@@ -4017,7 +4073,7 @@ function tick78(dt,focus){
  // Hold the approach until the crossing clears. Allow traffic inside to leave.
  if(time78>=12&&time78<15&&((mode&&nearRail78(bike.position,rideModel===5?2.8:1.15))||
   (mode&&foot48&&nearRail78(dad48.position,.3))||
-  traffic.some(v=>nearRail78(v.van.position,v.halfLength||2.8))))time78=12
+  traffic.some(v=>v.dir&&nearRail78(v.van.position,v.halfLength||2.8))))time78=12
  held79=time78===12&&prev===12
  if(time78<prev)horn79=-1
  const warn=time78>=9&&time78<29
@@ -5879,8 +5935,10 @@ function atmosphere(dt){
  scene.background.setRGB(.78*skyTint.value.x,.82*skyTint.value.y,.85*skyTint.value.z);tint55(scene.fog.color,fog55)
  if(mode||follow>=0||d<230){scene.fog.near=mode?14:d*.58;scene.fog.far=(mode?0:d)+weighted55([197,440,128,246,157])}
  rain.visible=rain55>.025&&!(mode&&foot48&&inside61(dad48.position))
- rain.material.opacity=.43*rain55
- if(rain.visible){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
+ const gust84=1+.15*Math.sin(clock*.81)+.09*Math.sin(clock*1.73)
+ rain.material.opacity=.43*rain55*gust84
+ sunLight.intensity*=1-.17*rain55*gust84
+ if(rain.visible){rain.position.copy(cam.position);rain.position.y-=7;for(let i=1;i<flakes.length;i+=6){flakes[i]=(flakes[i]+15-dt*12*gust84)%15;flakes[i+3]=flakes[i]+.39}rainGeo.attributes.position.needsUpdate=true}
  particles31()
  vapor.visible=engine&&mode&&!fallen&&rideModel!==5&&gas&&!brake&&!reverseHeld
  vapor.material.opacity=.083
@@ -6755,6 +6813,11 @@ function ledgerError(msg){dialog('KURIR',msg,[['Kembali',ledger]])}
 function resumeJob(){
  contract=null;badge54();if(seated49)showJob49();remaining=Infinity;damage=0;lastNav=-1;target.position.copy(line.at(-1).pt);target.position.y=.3;citizens.forEach((m,i)=>m.visible=i===stage);closeTalk()
 }
+// v86. Promotions apply to the next delivery. Existing saves keep their jobs.
+function career86(n){
+ const level=n>=25?3:n>=10?2:n>=4?1:0
+ return {name:['Pemula','Reguler','Senior','Ahli'][level],bonus:level*500}
+}
 function settle(){
  const o=contract
  if(!o||remaining>=4||speed>.25)return
@@ -6768,9 +6831,12 @@ function settle(){
  a.streak=stars===5?a.streak+1:0;a.stars=(a.stars*a.jobs+stars)/(a.jobs+1);a.jobs++
  if(stars<3)a.complaints++
  let tip=stars===5?2000:0,sum=Math.round(o.pay*(damage?.6:1))+tip+Math.min(5,a.streak)*500
- a.history54=[{name:o.name,stars,sum,tip},...(a.history54||[])].slice(0,8)
+ const bonus86=stars>=4?career86(a.jobs-1).bonus:0
+ sum+=bonus86
+ a.income86=(a.income86||0)+sum
+ a.history54=[{name:o.name,stars,sum,tip,bonus86},...(a.history54||[])].slice(0,8)
  a.money+=sum;save();resumeJob()
- dialog('ORDER SELESAI',o.name+' · ★ '+stars+' · Rp'+sum+' termasuk tip Rp'+tip+(damage?' · Komplain akibat benturan':''),[['Lanjut misi',closeTalk]])
+ dialog('ORDER SELESAI',o.name+' · ★ '+stars+' · Rp'+sum+' termasuk tip Rp'+tip+' · Bonus karier Rp'+bonus86+(damage?' · Komplain akibat benturan':''),[['Lanjut misi',closeTalk]])
 }
 // Shared job inbox. Its clock advances only during active gameplay.
 const money54=n=>'Rp'+n.toLocaleString('id-ID')
@@ -6946,6 +7012,14 @@ function workshop(){
  ['Pilih kendaraan',vehicles56],['Bengkel',()=>shop56()],
  ['Belok · '+settings8[sensitivity8],changeSteering8],['Tutup',closeTalk]])
 }
+function ledger86(){
+ const c=career86(account.jobs)
+ card54('BUKU KAS · '+c.name,'Saldo '+money54(account.money)+'\nOrder HP + angkot sejak v86 '+money54(account.income86||0)+'\nBonus order ★4–5 '+money54(c.bonus)+' · naik di 4, 10, 25 pekerjaan\nStamina '+Math.ceil(account.energy)+'% · BBM '+Math.ceil(account.fuel)+'%',[
+  ['Makan di rumah · Rp5.000',()=>{
+   if(account.energy>=100||account.money<5000)return home56(account.energy>=100?'Masih kenyang, Mang.':'Saldo kurang.')
+   account.energy=Math.min(100,account.energy+35);account.money-=5000;save();home56('Geus tuang, Mang!')
+  }],['Tutup',closeTalk]])
+}
 function home56(msg='Wilujeng sumping, Mang!'){
  const a=account,n=a.jobs
  const medal=n>=25?'Andalan Tasik':n>=10?'Kurir tangguh':n>=1?'Kiriman pertama':'Kurir baru'
@@ -6955,7 +7029,7 @@ function home56(msg='Wilujeng sumping, Mang!'){
   if(contract)return home56('Selesaikan order HP dulu, Mang.')
   if(foot48&&action57&&lot61(dad48.position.x,dad48.position.z)?.k===0)return startSleep59()
   a.energy=100;save();home56('Geus seger deui! Stamina penuh.')
- }],['Riwayat order',history54],['Motor',workshop],['Tutup',closeTalk]])
+ }],['Buku kas',ledger86],['Riwayat order',history54],['Motor',workshop],['Tutup',closeTalk]])
  const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 86"><rect width="240" height="86" rx="10" fill="'+(night?'#264057':'#87c5ca')+'"/><circle cx="201" cy="20" r="11" fill="#ffe6a7"/><path fill="#367568" d="M0 51L45 12 110 58 170 25 240 61V86H0Z"/><path fill="#ffe7b3" d="M32 75V34L83 9 135 37V26H209V75Z"/><path fill="#bc5037" stroke="#793732" stroke-width="4" d="M19 39L83 7 145 39H19ZM119 25H207L219 40H145Z"/><path fill="#3c3430" d="M45 48h25v17H45zM81 46h20v29H81zM136 44h64v31h-64z"/><path stroke="#ffc45e" stroke-width="2" d="M57 48v17M45 56h25M147 48h42"/><path stroke="#ceb58b" stroke-width="6" d="M15 77h211"/><g fill="#182630" stroke="#ddd"><circle cx="152" cy="68" r="6"/><circle cx="185" cy="68" r="6"/></g><path stroke="#eee" fill="#'+colors56[modPaint].toString(16).padStart(6,'0')+'" d="M147 63l11-11 5 13h7l3-7h19l-13 11h-22l-2-6Z"/></svg>'
  const style=$('cast').children[0].style
  style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(art)+'")'
@@ -7641,6 +7715,15 @@ function room58(p){
   target.visible=false
   return
  }
+ if(Math.abs(x-((k-1)*6-2.61))<1.28&&Math.abs(z+1.71)<.94){
+  use57.hidden=false;mount48.hidden=true;target.visible=false
+  use57.textContent=['Buku kas','Katalog motor','Panduan servis'][k]
+  $('title').textContent=use57.textContent
+  $('info').textContent=mobile45?'Ketuk tombol kuning':'F · Buka rak'
+  action57=[ledger86,()=>card54('KATALOG MOTOR',machines.join(' · '),[['Pilih kendaraan',vehicles56],['Tutup',closeTalk]]),
+   ()=>card54('CATATAN SERVIS',machines[rideModel]+' · Mesin '+account.tune+'/3 · BBM '+Math.ceil(account.fuel)+'%',[['Tutup',closeTalk]])][k]
+  return
+ }
  const near=z< (k?-1.36:-1.65)&&Math.abs(x-(k-1)*6)<1.91&&(k!==2||p.distanceToSquared(shopSpot59)<5.76)
  action57=near?[()=>home56(),vehicles56,chatStart59][k]:null
  use57.hidden=!near;use57.textContent=['Istirahat','Pilih kendaraan','Ngobrol · Mang Asep'][k]
@@ -7714,6 +7797,13 @@ function build57(site){
  for(let j=0;j<8;j++)box(-6,.015,-3.43+j*.21,3.38,.018,.21,j%3?0x9c4934:0xe9bb68)
  box(-8.29,.39,-3,.78,.78,1.02,wood,1)
  for(let i=0;i<13;i++)box(-3.25,1.29,-5+i*.28,.12,2.55,.11,wood)
+ }
+ // v87. Recessed information shelves along the left wall, outside the doorway.
+ const sx87=center-2.61
+ box(sx87,1.18,-1.71,.43,2.36,1.14,wood,1)
+ for(let j=0;j<3;j++){
+  box(sx87+.225,.69+j*.55,-1.71,.025,.49,1.03,ink)
+  for(let i=0;i<5;i++)box(sx87+.26,.63+j*.55,-2.1+i*.19,.08,.34+.04*(i%3),.14,[cream,0xa34232,0x418578][(i+j)%3])
  }
  // Individual sales and service counters.
  if(site){
@@ -9606,7 +9696,7 @@ function end63(paid){
  queue63.splice(0,queue63.length,...riders69.slice(0,3))
  call64?.pause();shift63=null;coach63.visible=false;rideModel=s.model;dress();bike.visible=true
  target.position.copy(s.prev);order49=s.order;badge54();lastNav=-1;remaining=Infinity
- if(paid){account.money+=s.pay;account.jobs++;save();notice('Setoran bersih +'+money54(s.pay),5)}
+ if(paid){account.money+=s.pay;account.income86=(account.income86||0)+s.pay;account.jobs++;save();notice('Setoran bersih +'+money54(s.pay),5)}
 }
 function current64(){
  const s=shift63,[p,name,type,n]=route63[s.k],bay=bays64[s.k]
