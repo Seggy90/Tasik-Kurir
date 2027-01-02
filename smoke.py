@@ -12,7 +12,7 @@ html = (root / 'Tasik-Kurir.html').read_text()
 anchor = 'requestAnimationFrame(frame)}'
 assert html.count(anchor) == 1
 fixture = """window.qa={
- state:()=>({speed,steer8,wobble8,heading,gear,fallen,engine,view,stage,done,remaining,
+ state:()=>({impacts:bumps35.count,speed,steer8,wobble8,heading,gear,fallen,engine,view,stage,done,remaining,
  money:account.money,stars:account.stars,rideModel,contract:contract?.name,clock,
  red:arms.some(a=>a.state===0),green:arms.some(a=>a.state===2)}),
  skipDraw:()=>{r.render=()=>{}},
@@ -21,7 +21,7 @@ fixture = """window.qa={
  collision:()=>{
   release();speed=9
   const dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
-  const obstacle=traffic[0];obstacle.dir=dir
+  const obstacle=traffic[0];obstacle.dir=dir;closeCars35.splice(0,closeCars35.length,obstacle)
   obstacle.van.position.copy(bike.position).addScaledVector(dir,2)
  },
  steering:()=>{
@@ -92,8 +92,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         turn = tick()
         assert turn['wobble8'] > 0 and not turn['fallen']
         t.evaluate('qa.collision()')
-        assert tick()['fallen']
-        click('#startMotor')
+        hit = tick()
+        assert hit['impacts'] == turn['impacts'] + 1 and 0 < hit['speed'] < 4
+        assert not hit['fallen'] and hit['engine']
         assert tick()['engine']
         click('#service5')
         click('#cast button')
