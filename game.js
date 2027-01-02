@@ -179,7 +179,23 @@ function junction32(x,z,u,v){
 const markings32=[],streetProps32=[]
 
 let riverLeaf,frontMat,channelMask="",roadMaterial,sunLight,hemi,skyTint={value:new T.Vector3(1,1,1)}
-try{r=new T.WebGLRenderer({antialias:!mobile45,powerPreference:'high-performance'})}catch{throw Error('WebGL 2 diperlukan')}
+// v81. Retry with the browser's preferred GPU before falling back to
+// Three's legacy context selection. Keep desktop MSAA whenever possible.
+function renderer81(){
+ let cause
+ const profiles=[{antialias:!mobile45,powerPreference:'high-performance'},{antialias:!mobile45}]
+ if(!mobile45)profiles.push({antialias:false})
+ for(const options of profiles){
+  const canvas=document.createElement('canvas')
+  try{
+   const context=canvas.getContext('webgl2',{...options,alpha:true})
+   if(context)return new T.WebGLRenderer({...options,canvas,context})
+  }catch(error){cause=error}
+ }
+ try{return new T.WebGLRenderer({antialias:false})}
+ catch(error){throw new Error('WebGL tidak tersedia',{cause:cause||error})}
+}
+r=renderer81()
 // Original photographic-style atlases. Embed to keep the current offline loader
 // and the private web build identical. Separate crops keep mipmaps out of adjacent tiles.
 const decode26=src=>new T.TextureLoader().loadAsync('data:image/webp;base64,'+src)
@@ -3580,16 +3596,35 @@ north71.rotation.y=angle72
  for(let z=-32;z<150;z+=17)tree(14.69,z,3.4+.65*Math.sin(z))
  // Street-level reference: March 2024. Painted multi-use court opposite the station.
  box(28.47,-.09,-3,15.3,.2,21,0xb9b09f)
- for(let x of [22,35])box(x,.025,-3,.07,.018,19,cream)
- for(let z of [-12.5,-3,6.5])box(28.5,.025,z,13,.018,.07,cream)
- for(let z of [-12.5,6.5]){
-  for(let x of [26.9,30.1])box(x,1.05,z,.075,2.1,.075,cream)
+ // RW 06. Keep markings clear of the slab and batch them with the station.
+ const court81=0x518879,goal81=0xb8694d
+ box(28.5,.016,-3,13,.012,19,court81)
+ for(const x of [22,35])box(x,.032,-3,.09,.012,19,cream)
+ for(const z of [-12.5,-3,6.5])box(28.5,.032,z,13,.012,.09,cream)
+ for(let i=0;i<32;i++){
+  const a=(i+.5)*Math.PI/16
+  box(28.5+1.66*Math.sin(a),.032,-3+1.66*Math.cos(a),.333,.012,.085,cream).rotation.y=a
+ }
+ for(const side of [-1,1]){
+  const z=-3+9.5*side,mid=z-side*1.27
+  box(28.5,.025,mid,6.1,.005,2.54,goal81)
+  for(const x of [25.45,31.55])box(x,.032,mid,.08,.012,2.54,cream)
+  box(28.5,.032,z-side*2.54,6.18,.012,.08,cream)
+  for(const x of [26.9,30.1]){
+   box(x,1.05,z,.085,2.1,.085,cream)
+   box(x,1.05,z+side*.63,.05,2.1,.05,trim)
+   box(x,2.1,z+side*.315,.055,.055,.63,cream)
+   lot(x,z+side*.315,.09,.72)
+  }
   box(28.5,2.1,z,3.27,.08,.08,cream)
+  for(let k=1;k<16;k++)box(26.9+k*.2,1.05,z+side*.63,.015,2.1,.015,cream)
+  for(let k=1;k<=10;k++)box(28.5,k*.21,z+side*.63,3.2,.015,.015,cream)
  }
  for(let z of [-13,-3,7])for(let x of [21.45,35.6])rod(group,[x,0,z],[x,5,z],.055,0x98754a)
  for(let i=0;i<3;i++)box(21.47,4.7-i*.48,-3,.023,.025,20,0x514c40)
  box(28.5,.45,-13.44,15,.95,.24,0x763b32)
- sign(28.5,.55,-13.3,0,10.6,.72,'LAPANG SERBAGUNA','#763b32','#efbb59')
+ lot(28.5,-13.44,15,.24)
+ sign(28.5,.55,-13.3,0,10.6,.72,'LAPANG SERBAGUNA · RW 06','#763b32','#efbb59')
  for(let z of [7.76,12.24]){
   box(23,1.59,z,.53,3.36,.52,cream)
   for(let y of [.27,1.15,2.86])box(23,y,z,.62,y===1.15?.13:.53,.63,blue)
@@ -3819,7 +3854,7 @@ north71.rotation.y=angle72
  for(let j=0;j<lights76.length;j+=3)posts9.push(lights76[j],lights76[j+1],lights76[j+2])
  const glass=new Set([0x799699,0x284250,0x33484c,0x445960,0x415761])
  const tiles=new Set([tile,0x854936,0xad6041,0x854e38,0x814637,0x935232,0x337361,0x367365])
- const paving77=new Set([0x57534f,0xbab19d,0xbebbb3,0x998f81,0xa49d8f])
+ const paving77=new Set([court81,goal81,0x57534f,0xbab19d,0xbebbb3,0x998f81,0xa49d8f])
  batch8(group,(c,m)=>c===0x38565a?8:c===0x4c4540?7:c===0x4a4035?6:c===0x655e55?5:paving77.has(c)?4:glass.has(c)?3:tiles.has(c)?2:m.geometry.type==='BoxGeometry'&&m.geometry.parameters.height>.35?1:0)
  const shell=group.children[group.children.length-1]
  shell.material=northMaterial76();shell.receiveShadow=true;shell.name='Indihiang surfaces'
@@ -10076,7 +10111,7 @@ await new Promise((resolve,reject)=>requestAnimationFrame(t=>{
  try{frame(t);resolve()}catch(error){reject(error)}
 }))}
 init().catch(e=>{
- const msg=/WebGL/i.test(e.message)?'WebGL 2 diperlukan. Aktifkan akselerasi grafis atau buka di Chrome.':'Peta belum bisa dimuat. Periksa koneksi lalu coba lagi.'
+ const msg=/WebGL/i.test(e.message)?'Grafis WebGL gagal dimulai. Tutup tab lain dan coba lagi. Di komputer, aktifkan akselerasi grafis lalu mulai ulang browser.':'Peta belum bisa dimuat. Periksa koneksi lalu coba lagi.'
  window.startup45?.error(msg)
  $('title').textContent='Tidak bisa memuat peta';$('info').textContent=msg;console.error(e)
 })
