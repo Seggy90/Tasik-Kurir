@@ -6436,7 +6436,7 @@ const impact35={
  bike:[-.63,-.315,0,.315,.63],truck:[-1.65,-.83,0,.83,1.65],
  radius:.32,truckRadius:.91,personRadius:.29,separate:.12,glide:.04,
  range:6,fast:7,soft:.65,hard:.35,person:.28,cooldown:1.25,
- fallAt:7,fallTime:.46,riseAt:.79,standing:1.63,remount:2.35,tilt:1.32,
+ fallAt:4,fallAngle:.25,fallTime:.47,riseAt:1.17,standing:2.05,remount:2.85,tilt:1.32,
  recover:.8,rock:.032,rockTime:.42,message:1.2,
  approach:4,lookAhead:6,corridor:1.2,dodge:.65,dodgeRate:2.6,startle:.55,flinch:.13,
  slideAngle:.48,slideSpeed:4,slideDrag:3.6,riceLoss:250,riceCap:1000
@@ -8017,7 +8017,7 @@ function recover35(dt,p){
  bike.position.y+=.18*drop*(1-lift)
  const pelvis=p.clone().addScaledVector(f.side,(.94*drop+.15*bend)*(1-mount))
  pelvis.y=curb31(pelvis.x,pelvis.z)+.826-.58*down-.17*bend-.035*seat
- dad48.rotation.set(-.15*seat-.38*bend,heading,-sign*(1.18*down-.23*bend),'YXZ')
+ dad48.rotation.set(-.15*seat-.38*bend,heading,-sign*(1.45*down-.23*bend),'YXZ')
  dad48.position.copy(pelvis).sub(new T.Vector3(0,.826,0).applyQuaternion(dad48.quaternion))
  chest48.position.y=0;chest48.rotation.set(-.14*bend,0,0)
  for(const {s,leg,knee,arm} of limbs48){
@@ -8272,12 +8272,17 @@ function wheelStep35(p,axis,dt){
  if(step){
   // Jeda hanya untuk komentar dan bonus. Uji batas fisik di setiap sublangkah.
   const vehicle=barrier35(p,next,oldDir,dir)
+  let crash=false
   if(vehicle){
    gap35(vehicle,p,oldDir,normal35)
+   // Ukur arah benturan sebelum gerak diproyeksikan ke sisi kendaraan.
+   const approach=-dir.dot(normal35)
+   crash=!backing&&rideModel!==5&&speed>=impact35.fallAt&&
+    approach>=impact35.fallAngle&&!touching35.has(vehicle)
    const inward=(next.x-p.x)*normal35.x+(next.z-p.z)*normal35.z
    next.addScaledVector(normal35,-Math.min(0,inward))
    const length=p.distanceTo(next)
-   if(length<Math.abs(step)*impact35.glide||barrier35(p,next,oldDir,dir)||
+   if(crash||length<Math.abs(step)*impact35.glide||barrier35(p,next,oldDir,dir)||
       contact35(p,next,dir,oldDir)||blocked66(next,truck?1.1:.86)||
       (truck?!roadAt(next.x,next.z)&&!yard65(next.x,next.z):verge31(next.x,next.z).edge>1.62001&&!driveIn58(next.x,next.z))||
       inside(next.x,next.z,marketArea)||inside(next.x,next.z,lake)||gateBlocks78(p,next,truck?2.8:1.15)){
@@ -8285,7 +8290,6 @@ function wheelStep35(p,axis,dt){
     if(barrier35(p,p,oldDir,dir)||contact35(p,p,dir,oldDir)){heading=old;dir=oldDir}
    }else step=sign*length
   }
-  const crash=vehicle&&!step&&speed>=impact35.fallAt&&!touching35.has(vehicle)
   brush35(next,dir,vehicle)
   if(crash)fall35()
   if(!step)speed=0
@@ -8342,10 +8346,19 @@ function drive(dt){
  if(gps58&&lot61(p.x,p.z)===active61){gps58=false;gate57.textContent='GPS';lastNav=-1;notice(active61.name+' · parkir lalu turun',3)}
  navigation(p,seg,gps58?approach58:dest)
  bike.visible=view!==1||fallen
- let [back,h,offset,look]=fallen?[4.35,2.24,.14,.88]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
+ let [back,h,offset,look]=fallen?[4.35,2.24,.14,1.02]:[[4.35,2.24,.14,1.02],[-.17,1.51,0,1.04],[.14,.48,1.17,.53],[.93,1.89,.31,1.04]][view]
  if(rideModel===5){if(view===0){back=6.8;h=3.55}if(view===2)offset=1.78;if(view===3){back=2.51;h=2.33}}
  cam.position.copy(p).addScaledVector(dir,-back).addScaledVector(side,offset);cam.position.y=h+lift31+groundY73
- cam.lookAt(p.x+dir.x*3.6,look+ground73(p.x+dir.x*3.6,p.z+dir.z*3.6),p.z+dir.z*3.6);cam.near=.05;cam.far=1700
+ const focus35=p.clone().addScaledVector(dir,3.6)
+ focus35.y=look+ground73(focus35.x,focus35.z)
+ if(tumble35){
+  // Geser fokus ke sisi jatuh agar pengendara tidak tertutup panel kecepatan.
+  const {t,side:out}=tumble35,c=impact35
+  const mix=T.MathUtils.smoothstep(t,0,c.fallTime)*(1-T.MathUtils.smoothstep(t,c.standing,c.remount))
+  cam.position.addScaledVector(out,1.04*mix);cam.position.y+=.64*mix
+  focus35.lerp(p.clone().addScaledVector(out,.79).setY(groundY73+.46),mix)
+ }
+ cam.lookAt(focus35);cam.near=.05;cam.far=1700
  $('cap').textContent='DADANG · '+(stage+1)+'/3 · '+gpsText
  $('prog').style.width=clamp(100*(1-remaining/total),0,100)+'%'
  let ready=remaining<4&&speed<.25&&!fallen
@@ -8365,7 +8378,7 @@ function drive(dt){
  $('startMotor').hidden=engine;$('give').hidden=!ready;$('give').textContent='Serahkan'
  target.visible=!ready&&!gps58
  if(shift63)status63()
- if(tumble35)$('info').textContent=tumble35.t<impact35.riseAt?'Aduh! Paket goyang':'Mang Dadang bangun…'
+ if(tumble35)$('info').textContent=tumble35.t<impact35.riseAt?'Jatuh! Paket goyang':'Mang Dadang bangun…'
  else if(clock-bumps35.at<impact35.message)$('info').textContent=(shift63?'':'Paket goyang · ')+bumps35.text
  for(let [id,on] of [['gas',gas],['brake',brake],['autoGear',!manual35],['stand5',stand],['light5',lit],['turnL',blink===-1],['turnR',blink===1]])$(id).classList.toggle('on',on)
 }

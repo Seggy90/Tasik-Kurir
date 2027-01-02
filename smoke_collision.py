@@ -18,12 +18,12 @@ tests = r"""(()=>{
   const side=new T.Vector3(dir.z,0,-dir.x)
   const a={...v,dir,van:{position:p.clone().addScaledVector(dir,v.halfLength+.95)}}
   closeCars35.push(a);let count=bumps35.count
-  for(let i=0;i<25;i++){
+  for(let i=0;i<30;i++){
    clock+=.1;drive(.1)
    check(a.van.position.clone().sub(bike.position).dot(dir)>=v.halfLength+.94999,'tembus '+n)
-   if(!i)check(speed===0&&fallen===(n>=7)&&engine,'stop '+n)
-   if(i===5&&n>=7)check(dad48.visible&&Math.abs(bike.rotation.z)>1&&Math.abs(dad48.rotation.z)>1,'fall')
-   if(i===16&&n>=7)check(dad48.visible&&Math.abs(dad48.rotation.z)<.2,'rise')
+   if(!i)check(speed===0&&fallen===(n>=4)&&engine,'stop '+n)
+   if(i===5&&n>=4)check(dad48.visible&&Math.abs(bike.rotation.z)>1&&Math.abs(dad48.rotation.z)>1,'fall')
+   if(i===20&&n>=4)check(dad48.visible&&Math.abs(dad48.rotation.z)<.2,'rise')
   }
   check(!fallen&&!dad48.visible&&engine&&Math.abs(bike.rotation.z)<.01,'remount')
   check(bumps35.count===count+1,'repeat')
@@ -36,7 +36,14 @@ tests = r"""(()=>{
   a.van.position.copy(p).addScaledVector(dir,v.halfLength+.824).addScaledVector(side,v.halfWidth+.255)
   closeCars35.push(a);count=bumps35.count
   drive(1/120)
-  check(bumps35.count===count+1&&!fallen&&engine&&Math.abs(speed/n-ratio)<.02,'bump '+n)
+  check(bumps35.count===count+1&&engine,'impact')
+  if(n>=4){
+   check(fallen&&speed===0,'benturan sudut')
+   for(let i=0;i<30;i++){clock+=.1;drive(.1)}
+   check(!fallen&&engine,'bangun')
+   return
+  }
+  check(!fallen&&Math.abs(speed/n-ratio)<.02,'bump '+n)
   check(gap35(a,bike.position,dir)>=-1e-8,'slide '+n)
   a.van.position.addScaledVector(side,5)
   check($('info').textContent.includes('Paket goyang'),'HUD')
@@ -49,6 +56,7 @@ tests = r"""(()=>{
   check(speed>=n-.1&&!fallen&&bumps35.count===count+1,'restore')
  }
  hit(traffic.find(v=>v.moto),3,.65)
+ hit(traffic.find(v=>v.moto),5,.35)
  hit(traffic.find(v=>v.moto),10,.35)
  stage=1;rice=true
  hit(traffic.find(v=>v.private&&!v.moto),11,.35)

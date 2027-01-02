@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         hit = tick()
         assert hit['impacts'] == turn['impacts'] + 1 and hit['speed'] == 0
         assert hit['fallen'] and hit['engine']
-        recovered = tick(25)
+        recovered = tick(30)
         assert not recovered['fallen'] and recovered['engine']
         click('#service5')
         click('#cast button')
