@@ -22,7 +22,7 @@ fixture = """window.qa={
   release();speed=9
   const dir=new T.Vector3(-Math.sin(heading),0,-Math.cos(heading))
   const obstacle=traffic[0];obstacle.dir=dir;closeCars35.splice(0,closeCars35.length,obstacle)
-  obstacle.van.position.copy(bike.position).addScaledVector(dir,2)
+  obstacle.van.position.copy(bike.position).addScaledVector(dir,obstacle.halfLength+.96)
  },
  steering:()=>{
   const sample=(x,v,n)=>{
@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         assert turn['wobble8'] > 0 and not turn['fallen']
         t.evaluate('qa.collision()')
         hit = tick()
-        assert hit['impacts'] == turn['impacts'] + 1 and 0 < hit['speed'] < 4
+        assert hit['impacts'] == turn['impacts'] + 1 and hit['speed'] == 0
         assert not hit['fallen'] and hit['engine']
         assert tick()['engine']
         click('#service5')

@@ -46,7 +46,7 @@ Tampilan toko di Cihideung mengisi celah pada peta secara ilustratif tanpa mengu
 
 ## Senggolan ringan di game.html
 
-- Skutik melambat dan bergoyang sebentar saat menyenggol kendaraan. Panel info menampilkan **Paket goyang**. Tahan GAS untuk memulihkan laju, lepas GAS atau tekan REM untuk membatalkan pemulihan. Pemain bisa membelok atau mundur tanpa menyalakan ulang mesin.
+- Skutik melambat dan bergoyang sebentar saat menyerempet kendaraan. Jika terhalang tepat di depan, skutik berhenti. Mundur atau belok ke ruang kosong untuk melanjutkan perjalanan. Panel info menampilkan **Paket goyang**. Tahan GAS untuk memulihkan laju, lepas GAS atau tekan REM untuk membatalkan pemulihan. Pemain bisa membelok atau mundur tanpa menyalakan ulang mesin.
 - Warga yang didekati terlalu cepat bisa kaget dan bergeser sepanjang lintasan trotoar. Bila tetap tersentuh, motor melambat. Berhenti dalam jarak kurang dari 8 m untuk menyapa warga yang bisa diajak bicara.
 - Kontak terus-menerus dengan objek yang sama dihitung sekali. Ada jeda 1,25 detik antarsenggolan. Selama membawa nasi, bonus berkurang Rp250 per senggolan hingga total Rp1.000. Titipan tetap bisa diserahkan.
 - Parameter ada di `impact35` pada `game.js`. Jalankan `python smoke_collision.py` dengan Playwright dan Chromium untuk menguji berkas web lokal pada profil HP landscape dan desktop. Tes ini memakai WebGL 2 pada keduanya. Keterangan kemudi otomatis dan mode 2D di pratinjau lama tidak berlaku untuk `game.html` saat ini.

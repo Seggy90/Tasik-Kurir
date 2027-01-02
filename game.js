@@ -6434,14 +6434,14 @@ $('horn5').onclick=horn
 // Roda skutik di scooter.js berpusat di ±0,63 m dengan radius ban 0,273 m.
 const impact35={
  bike:[-.63,-.315,0,.315,.63],truck:[-1.65,-.83,0,.83,1.65],
- radius:.32,truckRadius:.91,personRadius:.29,trimLength:.09,trimWidth:.06,
+ radius:.32,truckRadius:.91,personRadius:.29,separate:.12,glide:.04,
  range:6,fast:7,soft:.65,hard:.35,person:.28,cooldown:1.25,
  recover:.8,rock:.032,rockTime:.42,message:1.2,
  approach:4,lookAhead:6,corridor:1.2,dodge:.65,dodgeRate:2.6,startle:.55,flinch:.13,
  slideAngle:.48,slideSpeed:4,slideDrag:3.6,riceLoss:250,riceCap:1000
 }
 const bumps35={count:0,next:0,loss:0,extra:0,rate:0,at:-Infinity,text:''}
-const closeCars35=[],closePeople35=[],groups35=[closeCars35,closePeople35],touching35=new Set()
+const closeCars35=[],closePeople35=[],normal35=new T.Vector3(),touching35=new Set()
 // Automatic by default. +/- is a brief ratio override, no extra input required.
 const ratios35=[0,6.8,10,13,16,20],up35=[0,5.9,9.1,12.1,15.1],down35=[0,0,4.7,7.9,10.8,13.8]
 let manual35=0,throttle35=0,pressure35=0,decel35=0,bank35=0,heave35=0,nod35=0
@@ -8048,33 +8048,50 @@ function contact35(p,q,dir,oldDir){
  }
  return hit
 }
-// Kendaraan dan warga hanya memicu respons saat pertama bersentuhan.
-// Jangan mengunci arah gerak, termasuk ketika mundur di sela antrean.
-function brush35(q,dir){
- const c=impact35,truck=rideModel===5,arms=truck?c.truck:c.bike,r=truck?c.truckRadius:c.radius
- let hit=false,pedestrian=false
- for(const group of groups35){
-  const person=group===closePeople35
-  for(const obj of group){
-   const a=person?obj.m.position:obj.van.position,h=obj.dir
-   const dx=q.x-a.x,dz=q.z-a.z
-   let touch=false
-   for(const offset of arms){
-    const x=dx+dir.x*offset*bike.scale.z,z=dz+dir.z*offset*bike.scale.z
-    if(person)touch=x*x+z*z<(r+c.personRadius)**2
-    else{
-     const f=Math.max(0,Math.abs(x*h.x+z*h.z)-obj.halfLength+c.trimLength)
-     const b=Math.max(0,Math.abs(x*h.z-z*h.x)-obj.halfWidth+c.trimWidth)
-     touch=f*f+b*b<r*r
-    }
-    if(touch)break
-   }
-   if(!touch){touching35.delete(obj);continue}
-   if(touching35.has(obj))continue
-   touching35.add(obj)
-   if(person)obj.alert35=clock+c.startle
-   hit=true;pedestrian||=person
+// Jarak bertanda dari lingkaran skutik ke badan kendaraan berorientasi.
+// Jarak negatif hanya boleh bertambah jika posisi awal sudah bertumpuk.
+function gap35(v,p,dir,out){
+ const c=impact35,truck=rideModel===5,h=v.dir,a=v.van.position
+ let gap=Infinity
+ for(const arm of truck?c.truck:c.bike){
+  const x=p.x-a.x+dir.x*arm*bike.scale.z,z=p.z-a.z+dir.z*arm*bike.scale.z
+  const u=x*h.x+z*h.z,w=x*h.z-z*h.x
+  const f=Math.abs(u)-v.halfLength,b=Math.abs(w)-v.halfWidth
+  const l=Math.max(0,f),t=Math.max(0,b),d=Math.sqrt(l*l+t*t)
+  const dist=d+Math.min(0,Math.max(f,b))-(truck?c.truckRadius:c.radius)
+  if(dist>=gap)continue
+  gap=dist
+  if(out){
+   const along=(u<0?-1:1)*(d?l/d:Number(f>b))
+   const side=(w<0?-1:1)*(d?t/d:Number(b>=f))
+   out.x=h.x*along+h.z*side;out.z=h.z*along-h.x*side
   }
+ }
+ return gap
+}
+function barrier35(p,q,oldDir,dir){
+ for(const v of closeCars35){
+  const gap=gap35(v,q,dir)
+  if(gap>impact35.separate)touching35.delete(v)
+  if(gap<0&&gap<gap35(v,p,oldDir)-1e-9)return v
+ }
+ return null
+}
+function brush35(q,dir,vehicle){
+ const c=impact35,r=rideModel===5?c.truckRadius:c.radius
+ let hit=vehicle&&!touching35.has(vehicle),pedestrian=false
+ if(vehicle)touching35.add(vehicle)
+ for(const obj of closePeople35){
+  const a=obj.m.position
+  let touch=false
+  for(const arm of rideModel===5?c.truck:c.bike){
+   const x=q.x-a.x+dir.x*arm*bike.scale.z,z=q.z-a.z+dir.z*arm*bike.scale.z
+   if(x*x+z*z<(r+c.personRadius)**2){touch=true;break}
+  }
+  if(!touch){touching35.delete(obj);continue}
+  if(touching35.has(obj))continue
+  touching35.add(obj);obj.alert35=clock+c.startle
+  hit=pedestrian=true
  }
  if(!hit||clock<bumps35.next)return
  const fast=speed>=c.fast
@@ -8198,6 +8215,25 @@ function wheelStep35(p,axis,dt){
   }
  }
  if(step&&gateBlocks78(p,next,truck?2.8:1.15)){speed=step=0;if(clock>until)notice("Tunggu kereta lewat",1)}
+ if(step){
+  // Jeda hanya untuk komentar dan bonus. Uji batas fisik di setiap sublangkah.
+  const vehicle=barrier35(p,next,oldDir,dir)
+  if(vehicle){
+   gap35(vehicle,p,oldDir,normal35)
+   const inward=(next.x-p.x)*normal35.x+(next.z-p.z)*normal35.z
+   next.addScaledVector(normal35,-Math.min(0,inward))
+   const length=p.distanceTo(next)
+   if(length<Math.abs(step)*impact35.glide||barrier35(p,next,oldDir,dir)||
+      contact35(p,next,dir,oldDir)||blocked66(next,truck?1.1:.86)||
+      (truck?!roadAt(next.x,next.z)&&!yard65(next.x,next.z):verge31(next.x,next.z).edge>1.62001&&!driveIn58(next.x,next.z))||
+      inside(next.x,next.z,marketArea)||inside(next.x,next.z,lake)||gateBlocks78(p,next,truck?2.8:1.15)){
+    next.copy(p);step=0
+    if(barrier35(p,p,oldDir,dir)||contact35(p,p,dir,oldDir)){heading=old;dir=oldDir}
+   }else step=sign*length
+  }
+  brush35(next,dir,vehicle)
+  if(!step)speed=0
+ }
  if(!step)bumps35.extra=0
  if(step){
   const [lamp,L]=lightAt(p,dir)
@@ -8212,7 +8248,6 @@ function wheelStep35(p,axis,dt){
     heave35+=Math.min(.82,.092*rise)
    }
   }
-  brush35(next,dir)
   p.copy(next)
   odometer+=step;account.fuel=Math.max(0,account.fuel-Math.abs(step)*.004);account.energy=Math.max(0,account.energy-Math.abs(step)*.005)
  }

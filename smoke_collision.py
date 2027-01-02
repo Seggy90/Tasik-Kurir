@@ -15,10 +15,27 @@ tests = r"""(()=>{
  }
  const hit=(v,n,ratio)=>{
   reset();speed=n;gas=true;throttle35=1
-  const a={...v,dir,van:{position:p.clone().addScaledVector(dir,v.halfLength+.85)}}
+  const side=new T.Vector3(dir.z,0,-dir.x)
+  const a={...v,dir,van:{position:p.clone().addScaledVector(dir,v.halfLength+.95)}}
   closeCars35.push(a);let count=bumps35.count
+  for(let i=0;i<25;i++){
+   clock+=.1;drive(.1)
+   check(a.van.position.clone().sub(bike.position).dot(dir)>=v.halfLength+.94999,'tembus '+n)
+   if(!i)check(speed===0&&!fallen&&engine,'stop '+n)
+  }
+  check(bumps35.count===count+1,'repeat')
+  gas=false;reverseHeld=true
+  for(let i=0;i<5;i++){clock+=.1;drive(.1)}
+  check(backing&&bike.position.distanceTo(p)>.15,'escape')
+  reverseHeld=false
+  reset();speed=n;gas=true;throttle35=1
+  // Sudut belakang kendaraan memberi ruang untuk meluncur ke samping.
+  a.van.position.copy(p).addScaledVector(dir,v.halfLength+.824).addScaledVector(side,v.halfWidth+.255)
+  closeCars35.push(a);count=bumps35.count
   drive(1/120)
   check(bumps35.count===count+1&&!fallen&&engine&&Math.abs(speed/n-ratio)<.02,'bump '+n)
+  check(gap35(a,bike.position,dir)>=-1e-8,'slide '+n)
+  a.van.position.addScaledVector(side,5)
   check($('info').textContent.includes('Paket goyang'),'HUD')
   const box=id=>$(id).getBoundingClientRect(),hud=box('info')
   for(const id of ['gas','brake','left6','right6']){
@@ -27,20 +44,11 @@ tests = r"""(()=>{
   output.push([n,speed,hud.width,$('info').scrollWidth])
   for(let i=0;i<98;i++){clock+=1/120;drive(1/120)}
   check(speed>=n-.1&&!fallen&&bumps35.count===count+1,'restore')
-  if(n!==3)return
-  a.van.position.copy(bike.position).addScaledVector(dir,5)
-  brush35(bike.position,dir)
-  a.van.position.copy(bike.position)
-  clock+=1.4;brush35(bike.position,dir)
-  check(bumps35.count===count+2,'recontact')
-  let at=bumps35.count
-  for(let j=0;j<200;j++){clock+=.01;brush35(bike.position,dir)}
-  check(at===bumps35.count,'repeat')
  }
  hit(traffic.find(v=>v.moto),3,.65)
  stage=1;rice=true
  hit(traffic.find(v=>v.private&&!v.moto),11,.35)
- check(bumps35.loss===250,'rice')
+ check(bumps35.loss===500,'rice')
  hit(traffic.find(v=>v.no),9,.35)
  reset()
  const w=walkers[0]
@@ -62,7 +70,7 @@ tests = r"""(()=>{
  $('greet').click();check(talking,'greet');closeTalk()
  const money=account.money;remaining=0;damage=0;let loss=bumps35.loss;deliver()
  check(stage===2&&account.money-money===17000-loss,'deliver')
- check(loss===750,'rice loss')
+ check(loss===1000,'rice loss')
  return output
 })()"""
 script = (root / 'game.js').read_text()
