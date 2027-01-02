@@ -6752,6 +6752,52 @@ function incoming89(){
 // v90. Separate wallet and savings. Old garage settings remain available.
 const prices90=[0,180000,120000,280000,95000,550000]
 const owned90=account.owned90??=[0]
+// Only settled deliveries were written to the eight-entry legacy order log.
+const reward98=6,title98='Konay K10'
+function restore98(a){
+ if(!Number.isSafeInteger(a.wins98)||a.wins98<0){
+  a.wins98=(Array.isArray(a.history54)?a.history54:[]).filter(h=>/^Konay(?: Ekspres)? • (?:Pos Timur Dadaha|Suku cadang ke Dadaha)$/.test(h?.name)).length
+ }
+ if(a.wins98>=10&&!a.owned90.includes(reward98))a.owned90.push(reward98)
+}
+restore98(account)
+function rank98(n=account.wins98){
+ return n>=10?'Mitra Utama':n>=6?'Andalan':n>=3?'Tepercaya':'Kenalan'
+}
+function extra98(n=account.wins98){return n>=10?15000:n>=6?10000:n>=3?5000:0}
+function status98(){
+ const n=account.wins98
+ return rank98()+' · '+(n<10?n+'/10 sukses · '+(10-n)+' lagi untuk K10':n+' sukses · K10 milikmu')
+}
+function progress98(){
+ waitingPhone54=false
+ const n=account.wins98,buttons=[]
+ if(n>=10)buttons.push(['Gunakan Konay K10',()=>equip98()])
+ else if(!contract)buttons.push(['GPS ke bengkel',()=>choose61(shop92.site)])
+ buttons.push(['Kembali ke HP',phone54],['Tutup',closeTalk])
+ portraitCard92('MANG KONAY  /  REPUTASI',status98()+'\nBonus per misi berikutnya '+money54(extra98())+
+  '\n\n3 sukses · Tepercaya +Rp5.000\n6 sukses · Andalan +Rp10.000\n10 sukses · Mitra Utama +Rp15.000 dan Konay K10'+
+  '\n\nReguler dan Ekspres dihitung. Tidak harus beruntun. Gagal atau batal tidak menghapus progres.',buttons)
+ const strip=document.createElement('span')
+ strip.style.cssText='display:flex;gap:3px;margin:12px 0 3px;clear:both'
+ for(let i=0;i<10;i++){
+  const tile=document.createElement('span')
+  tile.style.cssText='height:8px;border-radius:3px;flex:1;background:'+(i<n?(i===9?'#ffc455':'#66e2bc'):'#39565c')
+  strip.append(tile)
+ }
+ $('cast').querySelector('p').append(strip)
+}
+function equip98(){
+ if(account.wins98<10||!owned90.includes(reward98))return progress98()
+ if(foot48||shift63||speed>.2||gas||fallen||onLot58(bike.position.x,bike.position.z)){
+  return card54('KONAY K10 · MILIKMU','Naik kendaraan dan berhenti di jalan. Buka HP → Reputasi Konay → Gunakan Konay K10.',[['Tutup',closeTalk]])
+ }
+ rideModel=reward98;loadBike56();fit56();closeTalk()
+ notice(saveError88?'K10 aktif · penyimpanan gagal':'Konay K10 · siap dipakai',4)
+}
+function victory98(){
+ portraitCard92('10 MISI  /  KONAY K10','“Hatur nuhun, Mang Dadang! Ieu motor kanggo Akang.”\n\nKonay K10 masuk garasi. Bodi hijau tua, pelek emas, knalpot sport dan akselerasi khusus.\nNaik motor lalu buka HP → Reputasi Konay untuk memakainya.'+(saveError88?'\nPenyimpanan gagal. Progres hanya aktif di sesi ini.':''),[['Lihat reputasi',progress98],['Kembali ke kendaraan',closeTalk]])
+}
 account.bank90??=0
 function bank90(msg=''){
  const a=account,i=a.goal90??1,cost=prices90[i],left=Math.max(0,cost-a.bank90)
@@ -6766,9 +6812,10 @@ function transfer90(n){
 }
 function market90(){
  card54('SHOWROOM  /  KENDARAAN','Dana tersedia '+money54(account.money+account.bank90)+'\nKendaraan milik sendiri bisa dipakai lagi setelah keluar. Uji coba gratis tetap tersedia di bengkel.',[
- ...machines.map((name,i)=>[name+'\n'+(owned90.includes(i)?'Milikmu':money54(prices90[i])),()=>vehicle90(i)]),['Tabungan',()=>bank90()],['Tutup',closeTalk]])
+ ...machines.slice(0,6).map((name,i)=>[name+'\n'+(owned90.includes(i)?'Milikmu':money54(prices90[i])),()=>vehicle90(i)]),['Tabungan',()=>bank90()],['Tutup',closeTalk]])
 }
 function vehicle90(i){
+ if(i===reward98)return progress98()
  const a=account,cost=prices90[i],name=machines[i],left=a.money+a.bank90-cost,owned=owned90.includes(i)
  const buttons=[]
  if(owned)buttons.push(['Gunakan',()=>{
@@ -7724,7 +7771,7 @@ function portraitCard92(title,text,actions,img=portrait92){
 }
 function configure97(o,express){
  o.express97=express;o.limit97=o.left92=express?210:240
- o.pay=express?95000:75000
+ o.pay=(express?95000:75000)+extra98()
  if(express)o.name='Konay Ekspres • Pos Timur Dadaha'
 }
 function workshop92(msg=''){
@@ -7732,7 +7779,7 @@ function workshop92(msg=''){
  const condition=Math.floor(condition92()),available=bike.position.distanceTo(shop92.site.apron)<10&&rideModel!==5
  const price=account.serviced92?Math.max(1000,(100-condition)*100):0
  const actions=[]
- if(!contract&&available)for(const express of [false,true])actions.push([express?'Ekspres · 03:30 · Rp95.000':'Ambil paket · 04:00 · Rp75.000',()=>{
+ if(!contract&&available)for(const express of [false,true])actions.push([express?'Ekspres · 03:30 · '+money54(95000+extra98()):'Ambil paket · 04:00 · '+money54(75000+extra98()),()=>{
   if(contract||!near92()||rideModel===5||bike.position.distanceTo(shop92.site.apron)>=10)return
   const o=offer54(10);configure97(o,express)
   accept(o);notice('Antar ke Pos Timur Dadaha · biru = jalan lingkar',4)
@@ -7745,7 +7792,7 @@ function workshop92(msg=''){
  }])
  actions.push(['Tutup',closeTalk])
  portraitCard92('MANG KONAY  /  TARUMANAGARA',
- '“Mang, punten titip suku cadang ka Dadaha.”\n'+
+ status98()+'\n“Mang, punten titip suku cadang ka Dadaha.”\n'+
  (contract?'Selesaikan order aktif dulu.':!available?'Parkir motor di dekat bengkel untuk servis atau mengambil misi.':
  'Ke Pos Timur Dadaha. Antrean di jalur utama, alternatif biru lewat lingkar. Turun dan serahkan paket. Bonus Rp20.000 jika tersisa ≥40 detik tanpa insiden.')+
  '\n'+(rideModel===5?'Servis khusus motor.':machines[rideModel]+' · kondisi '+condition+'%')+
@@ -7872,13 +7919,24 @@ function settle(){
  if(stars<3)a.complaints++
  let sum=Math.round(o.pay*(damage?.6:1))+tip+Math.min(5,a.streak)*500
  const bonus86=stars>=4?career86(a.jobs-1).bonus:0
- if(special)sum=o.pay+tip+rush
+ if(special){
+  sum=o.pay+tip+rush
+  a.wins98++
+  restore98(a)
+ }
  sum+=bonus86
  a.income86=(a.income86||0)+sum
  a.history54=[{name:o.name,stars,sum,tip,bonus86},...(a.history54||[])].slice(0,8)
- const progress=special?'Sisa waktu '+clock92(o.left92)+(rush?' · Bonus cepat Rp20.000':' · Paket tiba tepat waktu'):credit91(o.index===0||o.index===9)
+ const progress=special?status98()+'\nSisa waktu '+clock92(o.left92)+(rush?' · Bonus cepat Rp20.000':' · Paket tiba tepat waktu'):credit91(o.index===0||o.index===9)
  a.money+=sum;resumeJob();walked91=0;save()
  receipt91(o.name,stars,tip,sum,progress)
+ if(special&&a.wins98===10){
+  const gift=document.createElement('button')
+  gift.textContent='Hadiah baru · Konay K10 di garasi'
+  gift.onclick=victory98
+  $('cast').querySelector('button').before(gift)
+  $('context').textContent='MITRA UTAMA  /  MOTOR TERBUKA'
+ }
 }
 // Shared job inbox. Its clock advances only during active gameplay.
 const money54=n=>'Rp'+n.toLocaleString('id-ID')
@@ -7958,8 +8016,9 @@ function phone54(){
  if(!contract&&!foot48)rides67(actions)
  if(!contract)actions.push([wash93.site.name,()=>choose61(wash93.site)])
  if(!contract)actions.push(['Bengkel Mang Konay',()=>choose61(shop92.site)])
+ actions.push(['Reputasi Konay · '+(account.wins98<10?account.wins98+'/10':'K10'),progress98])
  actions.push(['Harian · '+daily91.count+'/3',()=>missions91()],['Tabungan',()=>bank90()],['Showroom',market90],['Berkendara',comfort88],['Riwayat',history54],['Saldo & layanan',ledger],['Tutup HP',closeTalk])
- card54('HP MANG DADANG   /   v97', (o?(contract?'SEDANG DIANTAR':'ORDER MASUK')+'\n'+o.name+'\n'+price54(o)+'\n'+distance54(o):'Menunggu order masuk…\nMisi utama • '+names[stage])+'\nSaldo '+money54(account.money)+'  ·  ★ '+account.stars.toFixed(1),actions)
+ card54('HP MANG DADANG   /   v98', (o?(contract?'SEDANG DIANTAR':'ORDER MASUK')+'\n'+o.name+'\n'+price54(o)+'\n'+distance54(o):'Menunggu order masuk…\nMisi utama • '+names[stage])+'\nSaldo '+money54(account.money)+'  ·  ★ '+account.stars.toFixed(1),actions)
  waitingPhone54=!o
 }
 function tickPhone54(dt){
@@ -8004,7 +8063,7 @@ for(let k of [-1,1]){
 }
 const cuff8=rod(bike,[.165,.273,.514],[.165,.372,.823],.069,0x87929a)
 cuff8.material=new T.MeshPhongMaterial({envMap:streetEnv8,reflectivity:.63,combine:T.MixOperation,color:0x899098})
-const machines=['BeAT Pop','Vario','Supra','NMAX','Revo','L300']
+const machines=['BeAT Pop','Vario','Supra','NMAX','Revo','L300',title98]
 let rideModel=0,modPaint=0,modRim=0,exhaust=0
 let paintParts=[],rims=[]
 bike.traverse(m=>{
@@ -8034,13 +8093,14 @@ const garage56=account.garage56??={}
 if(Number.isInteger(garage56.active)&&garage56.active>=0&&garage56.active<5&&!owned90.includes(garage56.active))owned90.push(garage56.active)
 if(!Array.isArray(garage56.owned))garage56.owned=[]
 function loadBike56(){
+ if(rideModel===reward98){modPaint=0;modRim=1;exhaust=1;return}
  const values=garage56[rideModel]
  ;[modPaint,modRim,exhaust]=parts56.map(([,names,free],i)=>{
   const n=values?.[i]
   return Number.isInteger(n)&&names[n]&&(n<free||garage56.owned.includes(i+'-'+n))?n:0
  })
 }
-if(Number.isInteger(garage56.active)&&machines[garage56.active]&&(garage56.active!==5||owned90.includes(5)))rideModel=garage56.active
+if(Number.isInteger(garage56.active)&&machines[garage56.active]&&owned90.includes(garage56.active))rideModel=garage56.active
 loadBike56()
 function fit56(){
  if(owned90.includes(rideModel))garage56.active=rideModel
@@ -8085,14 +8145,18 @@ function vehicles56(){
  const bikesOnly58=foot48||onLot58(bike.position.x,bike.position.z)
  if(foot48&&!action57)return workshop()
  card54('PILIH KENDARAAN','Uji coba gratis selama sesi ini. Beli di Showroom untuk menyimpan kendaraan.',[
+ ...(owned90.includes(reward98)?[[(rideModel===reward98?'✓ ':'')+title98+' · Eksklusif',()=>{
+  if(account.wins98<10)return
+  rideModel=reward98;loadBike56();fit56();workshop()
+ }]]:[['K10 · '+account.wins98+'/10 misi Konay',progress98]]),
  ...machines.slice(0,bikesOnly58?5:6).map((name,i)=>[(rideModel===i?'✓ ':'')+name,()=>{rideModel=i;loadBike56();fit56();workshop()}]),['Motor',workshop]])
 }
 function shop56(msg='Pilih komponen untuk melihat harga.'){
  if(foot48&&!action57)return workshop()
  const buttons=[]
- if(rideModel!==5)parts56.forEach(([part,names],i)=>buttons.push([part+' · '+names[[modPaint,modRim,exhaust][i]],()=>options56(i)]))
+ if(rideModel!==5&&rideModel!==reward98)parts56.forEach(([part,names],i)=>buttons.push([part+' · '+names[[modPaint,modRim,exhaust][i]],()=>options56(i)]))
  if(account.tune<3)buttons.push(['Akselerasi +1 · Rp20.000',()=>pay56('Akselerasi',20000,()=>account.tune++)])
- card54('BENGKEL   /   '+machines[rideModel],money54(account.money)+' · Mesin '+account.tune+'/3\n'+(rideModel===5?'L300 hanya bisa upgrade mesin. ':'')+msg,[...buttons,['Motor',workshop],['Tutup',closeTalk]])
+ card54('BENGKEL   /   '+machines[rideModel],money54(account.money)+' · Mesin '+account.tune+'/3\n'+(rideModel===reward98?'K10 · Paket modifikasi eksklusif terpasang.':(rideModel===5?'L300 hanya bisa upgrade mesin. ':'')+msg),[...buttons,['Motor',workshop],['Tutup',closeTalk]])
 }
 function pay56(name,cost,apply){
  if(account.money<cost)return shop56('Saldo kurang '+money54(cost-account.money)+'.')
@@ -8122,10 +8186,11 @@ function dress(){
  let truck=rideModel===5
  bike.children.forEach(m=>{m.visible=truck?m===pickup:m!==pickup})
  beam.visible=true;beam.target.visible=true
- bike.scale.set([1,1.04,.91,1.17,.92,1][rideModel],1,[1,1.05,1.08,1.14,1.02,1][rideModel])
- pipe.visible=!truck&&!!exhaust;fairing.visible=[1,3].includes(rideModel)
- for(let m of paintParts)m.material.color.setHex(colors56[modPaint]).convertLinearToSRGB()
- for(let m of rims)m.material.color.setHex(alloys56[modRim]).convertLinearToSRGB()
+ bike.scale.set([1,1.04,.91,1.17,.92,1,1.035][rideModel],1,[1,1.05,1.08,1.14,1.02,1,1.055][rideModel])
+ kit98.visible=rideModel===reward98
+ pipe.visible=!truck&&!kit98.visible&&!!exhaust;fairing.visible=[1,3,reward98].includes(rideModel)
+ for(let m of paintParts)m.material.color.setHex(rideModel===reward98?0x064039:colors56[modPaint]).convertLinearToSRGB()
+ for(let m of rims)m.material.color.setHex(rideModel===reward98?0xf0ac39:alloys56[modRim]).convertLinearToSRGB()
 }
 for(const [id,v] of traffic.entries()){
  if(v.moto)trimMotor9(v.van,id)
@@ -8193,6 +8258,36 @@ for(const k of [-1,1]){
 batch8(rack9)
 let caseLogo9=tag.clone();caseLogo9.layers.enable(0);caseLogo9.position.set(0,1.035,.853);bike.add(caseLogo9)
 shade7.castShadow=false
+// K10 parts use the existing suspension, wheel centres, rider and courier rack.
+const kit98=(()=>{
+ const kit=new T.Group(),trim=new T.Group(),gold=0xf0ac39,carbon=0x142026,jade=0x075346
+ kit.name='Konay K10';kit.add(trim);bike.add(kit)
+ for(const k of [-1,1]){
+  const rail=(c,r,pts)=>seam10(trim,c,r,pts.map(([x,y,z])=>[k*x,y,z]))
+  rail(gold,.012,[[.18,.59,.093],[.187,.551,.25],[.181,.59,.45],[.158,.676,.644],[.135,.721,.758]])
+  rail(carbon,.022,[[.138,.21,-.45],[.201,.177,-.31],[.204,.178,.064],[.177,.266,.257]])
+  rail(gold,.007,[[.153,.216,-.45],[.222,.183,-.31],[.225,.185,.064],[.195,.27,.257]])
+  rail(gold,.013,[[.134,.287,-.623],[.137,.509,-.536],[.165,.666,-.528]])
+  rail(carbon,.017,[[.232,1.024,-.548],[.31,1.037,-.598],[.394,1.014,-.574],[.39,1.013,-.515]])
+  rod(trim,[k*.275,1.04,-.605],[k*.363,1.032,-.602],.013,gold)
+  for(let j=0;j<8;j++)obj(trim,new T.TorusGeometry(.036,.006,5,12),gold,k*.144,.414+j*.022,.597-j*.008).rotation.x=1.22
+  obj(trim,fillet31(.024,.212,.345),carbon,k*.255,1.037,.633)
+  const side=badge8(kit,'K10',.303,.122,1.045,.633,'#122725','#ffc65b')
+  side.position.x=k*.269;side.rotation.y=k*Math.PI/2
+  rod(trim,[k*.25,1.185,.441],[k*.25,1.185,.829],.009,gold)
+ }
+ rod(trim,[.205,.273,.462],[.205,.395,.914],.082,carbon)
+ for(const z of [.583,.843,.923]){
+  const y=.273+(z-.462)*.27
+  rod(trim,[.205,y,z],[.205,y+.006,z+.022],.084,gold)
+ }
+ rod(trim,[.205,.4,.94],[.205,.409,.971],.056,0x151516)
+ obj(trim,fillet31(.486,.269,.023),jade,0,1.022,.873)
+ badge8(kit,'KONAY   K10',.443,.117,1.049,.888,'#06362f','#ffce60')
+ for(const y of [.932,1.146])rod(trim,[-.222,y,.89],[.222,y,.89],.006,gold)
+ batch8(trim)
+ return kit
+})()
 let prevSpeed9=0
 // The courier and the parked scooter have independent transforms.
 // Reuse the fitted jacket, helmet and walking leg rig without cloning a vehicle.
@@ -9029,9 +9124,9 @@ function build57(site){
 function paint57(){
  for(const l of lots61)for(const model of l.yard.displays.slice(0,1))model.traverse(m=>{
   if(!m.isMesh)return
-  if(m.name==='Velg')m.material.color.setHex(alloys56[modRim]).convertLinearToSRGB()
+  if(m.name==='Velg')m.material.color.setHex(rideModel===reward98?0xf0ac39:alloys56[modRim]).convertLinearToSRGB()
   else if(m.userData.tint57||m.material.color.getHex(T.LinearSRGBColorSpace)===0x788ca6){
-   m.userData.tint57=true;m.material.color.setHex(colors56[modPaint]).convertLinearToSRGB()
+   m.userData.tint57=true;m.material.color.setHex(rideModel===reward98?0x064039:colors56[modPaint]).convertLinearToSRGB()
   }
  })
 }
@@ -9276,7 +9371,7 @@ function wheelStep35(p,axis,dt){
  const turnLoad=clamp(Math.abs(bank35)/.48,0,1)
  const brakeGrip=grip*Math.sqrt(1-.30*turnLoad*turnLoad)
  const vmax=ratios35[manual35?gear:5]*(account.energy<10?.66:1)
- const pull=([4.3,4.6,4,4.95,3.9,3.05][rideModel]+account.tune*.55)*(1-.38*(speed/20)**2)
+ const pull=([4.3,4.6,4,4.95,3.9,3.05,5.15][rideModel]+account.tune*.55)*(1-.38*(speed/20)**2)
  if(stand||fallen)speed=0
  else if(braking)speed=Math.max(0,speed-dt*(1.15+(truck?6.1:8.25)*brakeGrip*pressure35))
  else if(backing)speed=Math.min(1.6,speed+dt*2.6)
