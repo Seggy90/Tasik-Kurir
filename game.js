@@ -2335,6 +2335,72 @@ const profiles69=[
  ['Mang Udin','m',8],['Téh Rina','f',7],['Kang Dani','m',7],
  ['Bi Iis','b',8],['Kang Dede','m',8],['Téh Sari','f',8]
 ]
+const warga96=[
+ ['Pedagang kopi',1.02,1.09,.91,0x705139,'Warung depan Stasiun Tasik bisa jadi tempat menunggu order.'],
+ ['Penjahit',.964,.94,1.06,0x902f45,'Ke Jalan Mayor Utarya kalau mau bantu Mang Saren cuci motor.'],
+ ['Fotografer',1.053,.95,1.13,0x284e45,'Coba jalan kaki di Cihideung untuk lihat deretan pedagang.'],
+ ['Pedagang pasar',.95,1.1,.82,0x783863,'Cari angkot di Terminal Pancasila. Berhenti dulu sebelum membuka menu.'],
+ ['Montir',.994,1.05,1.01,0xbc6621,'Bengkel Mang Konay ada di Jalan Tarumanagara. Turun untuk minta servis.'],
+ ['Mahasiswi',1.007,.92,1.15,0x137476,'Penerima paket menunggu di tepi jalan. Turun dulu, lalu dekati penerima.']
+]
+function style96(m,torso,head,idx,j,col){
+ const [,height,width,,accent]=warga96[idx],dark=0x272526,gold=0xe8b554
+ m.scale.set(width,height+(j%3-1)*.012,width)
+ head.name='Kepala96'
+ const tone=[0xc88860,0xb87752,0xb37450,0xd19168,0xb47858,0xce8763][idx]
+ for(const k of [-1,1]){
+  if(idx===2||idx===3||idx===5){
+   const frame=idx===3?gold:dark
+   const lens=obj(head,new T.TorusGeometry(.035,.0037,5,20),frame,k*.044,1.502,-.168)
+   lens.scale.y=idx===2?.71:.91
+   rod(head,[k*.079,1.504,-.168],[k*.109,1.499,-.041],.003,frame)
+   rod(head,[0,1.51,-.173],[k*.014,1.51,-.17],.003,frame)
+  }
+  if(idx===0||idx===4){
+   rod(head,[k*.009,1.44,-.168],[k*.038,1.431,-.155],idx===0?.009:.004,dark)
+   ball(head,accent,.011,.012,.009,k*.111,1.626,-.091)
+  }
+  if(idx===2)for(let i=0;i<6;i++)ball(head,dark,.029,.036,.034,k*(.02+.015*i),1.639-i*i*.0015,-.11+i*.004)
+  if(idx%2)seam10(head,accent,.009,[[k*.087,1.439,-.111],[k*.099,1.51,-.119],[k*.076,1.561,-.138],[0,1.581,-.157]])
+ }
+ if(idx===0||idx===4){
+  obj(head,fillet31(.071,.037,.015),accent,0,1.652,-.161)
+  rod(head,[-.021,1.653,-.171],[.021,1.653,-.171],.004,0xffe3ad)
+ }
+ if(idx%2){
+  for(const k of [-1,1])ball(head, col,.029,.091,.081,k*.103,1.502,-.042)
+  ball(torso,gold,.019,.019,.012,.084,1.344,-.137)
+  ball(torso,accent,.011,.011,.008,.084,1.344,-.146)
+ }
+ if(idx===0||idx===1||idx===3){
+  for(let k of [-1,1])for(let i=0;i<6;i++){
+   const y=.934+i*.057,x=k*(.083+.004*Math.cos(i))
+   const z=-.126+.011*Math.sin(i*.79)
+   const motif=obj(torso,new T.BoxGeometry(.027,.027,.009),i%2?gold:0xe8d4af,x,y,z)
+   motif.rotation.z=.785
+   ball(torso,accent,.008,.008,.006,x,y,z-.006)
+  }
+ }
+ if(idx===2){
+  for(const k of [-1,1])rod(torso,[.136*k,1.34,-.098],[.071*k,1.114,-.167],.011,dark)
+  obj(torso,fillet31(.189,.112,.068),dark,0,1.088,-.173)
+  rod(torso,[0,1.089,-.189],[0,1.089,-.245],.044,0x676665)
+  rod(torso,[0,1.089,-.244],[0,1.089,-.249],.033,0x183543)
+  obj(torso,new T.BoxGeometry(.043,.022,.012),0xddebed,.063,1.12,-.209)
+ }
+ if(idx===5||idx===4){
+  const fabric=idx===5?0xa85437:0x314451
+  obj(torso,fillet31(.329,.405,.175),fabric,0,1.115,.199)
+  obj(torso,fillet31(.275,.154,.059),accent,0,1.033,.288)
+  rod(torso,[-.114,1.072,.323],[.114,1.072,.323],.005,gold)
+  for(const k of [-1,1])seam10(torso,fabric,.02,[[.122*k,1.26,.191],[.14*k,1.367,.008],[.129*k,1.291,-.113],[.154*k,1.087,-.103],[.166*k,.966,.096]])
+ }
+ batch8(head)
+ for(const piece of head.children)piece.position.y-=1.49
+ head.position.y=1.49
+ head.scale.set([1.03,.95,.91,1.06,.99,.93][idx], [1,.99,1.045,.96,1.016,1.02][idx],1)
+ torso.add(head)
+}
 const walkerNames=profiles69.map(a=>a[0])
 function key69(idx,n){return profiles69[idx][1]+n}
 
@@ -2355,7 +2421,7 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
   const shadow=new T.Mesh(new T.PlaneGeometry(.78,.54),shade7.material)
   shadow.rotation.x=-1.571;shadow.position.y=.022;m.add(shadow)
   ball(m,skin,.058,.102,.062,0,1.395,0)
-  face10(m,idx)
+  const head96=new T.Group();face10(head96,idx)
   for(let s of [-1,1]){
    let leg=new T.Group;leg.position.set(s*.094,.826,0);m.add(leg)
    form10(leg,0x263648,[[-.38,.078,.075,-.018],[-.319,.085,.089,-.017],[-.29,.082,.087,-.015],[-.16,.092,.104,-.006],[.013,.094,.108,.003]],16,.027)
@@ -2389,7 +2455,7 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
    rod(m,[-.145,1.341,.049],[.159,.893,.12],.02,0x36291e)
    ball(m,0x66472e,.133,.13,.068,.105,.9,.107)
   }
-  form10(m,idx%2?col:0x292125,[[1.409,.074,.062,.02],[1.495,.112,.099,.022],[1.559,.117,.112,-.012],[1.59,.115,.13,-.028],[1.651,.082,.096,-.031],[1.676,.008,.011,-.03]],22)
+  form10(head96,idx%2?col:0x292125,[[1.409,.074,.062,.02],[1.495,.112,.099,.022],[1.559,.117,.112,-.012],[1.59,.115,.13,-.028],[1.651,.082,.096,-.031],[1.676,.008,.011,-.03]],22)
   const torso=new T.Group()
   for(let child of [...m.children])if(child!==shadow&&!limbs.some(l=>l.leg===child))torso.add(child)
   for(const {arm,knee,leg,s} of limbs){
@@ -2406,8 +2472,8 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
    obj(torso,new T.BoxGeometry(.073,.078,.014),0x394457,.082,1.186,-.135)
   }
   if(idx===4||idx===0){
-   ball(torso,0x283340,.139,.034,.139,0,1.615,-.118)
-   ball(torso,0x283340,.137,.077,.131,0,1.64,-.039)
+   ball(head96,0x283340,.139,.034,.139,0,1.615,-.118)
+   ball(head96,0x283340,.137,.077,.131,0,1.64,-.039)
   }
   if((ix+j)%3===1){
    for(let y of [.985,1.04,1.095])ball(torso,0xd8cebb,.186,.01,.117,0,y,0)
@@ -2415,6 +2481,7 @@ for(let [ix,pts] of [paths[0],specs[0][3],specs[2][3],specs[3][3],[[-95,367],[-4
    rod(torso,[-.15,1.29,.084],[.13,.925,.129],.022,0x42352d)
    obj(torso,fillet31(.19,.138,.096),0x473732,.094,.958,.121)
   }
+  style96(m,torso,head96,idx,j,col)
   batch8(torso);m.add(torso)
   walkers.push({torso,m,curve,len,start:len*.5,side:0,limbs,idx,phase:j*.81})
  }
@@ -2894,6 +2961,69 @@ function trafficStep36(dt,focus){
  }
  for(let i=0;i<traffic.length;i++)move34(traffic[i],i,dt,focus)
 }
+// Decisions use the existing walkable route. A reversal changes direction only,
+// leaving route progress untouched so a blocked walker cannot take a shortcut.
+let nextThink96=0
+function think96(focus){
+ if(!mode||clock<nextThink96)return
+ nextThink96=clock+(mobile45?.16:.11)
+ const people=walkers.filter(w=>!w.noPath&&w.m.visible&&w.m.position.distanceToSquared(focus)<(mobile45?324:625))
+ const cars=traffic.filter(c=>c.dir&&c.van.position.distanceToSquared(focus)<1089)
+ for(const w of people){
+  const pos=w.m.position,dir=tangent(w.curve,w.last83??.5),sign=w.direction96??1
+  const ax=dir.x*sign,az=dir.z*sign
+  let blocked=false,soft=false,watch=null
+  function ahead(p,pad){
+   const x=p.x-pos.x,z=p.z-pos.z,a=x*ax+z*az,b=Math.abs(x*az-z*ax)
+   if(a<=.01||a>pad+1||b>pad)return
+   if(a<pad+.18){blocked=true;watch=p}else soft=true
+  }
+  if(foot48)ahead(dad48.position,.66)
+  for(const other of people)if(other!==w)ahead(other.m.position,.54)
+  for(const r of passengers55)if(r.m.visible)ahead(r.m.position,.54)
+  function vehicle(p,hx,hz,vel,half,width){
+   const x=pos.x-p.x,z=pos.z-p.z
+   if(x*x+z*z>256)return
+   const long=x*hx+z*hz,lat=x*hz-z*hx
+   const forward=ax*hx+az*hz,across=ax*hz-az*hx
+   const next=long+.74*forward,side=lat+.74*across
+   if(next< -half-.28||next>half+.35+vel*.65||Math.abs(side)>width+.36)return
+   if(Math.abs(side)>Math.abs(lat)&&Math.abs(lat)>width+.21)return
+   if(Math.abs(next)>Math.abs(long)&&Math.abs(long)>half&&vel<.5)return
+   blocked=true;watch=p
+  }
+  vehicle(bike.position,-Math.sin(heading),-Math.cos(heading),Math.max(0,speed),rideModel===5?2.5:1,.42+(rideModel===5?.6:0))
+  for(const c of cars)vehicle(c.van.position,c.dir.x,c.dir.z,c.velocity||0,c.halfLength,c.halfWidth)
+  const range=pos.distanceToSquared(focus),near=range<10&&speed<.6
+  if(near&&clock>=(w.cool96??0)&&!blocked){
+   w.greet96=clock+1.65;w.cool96=clock+16
+  }
+  if(blocked){
+   w.since96??=clock
+   if(clock-w.since96>.62+.083*w.idx&&clock>=(w.turn96??0)){
+    w.reverse96=-(w.reverse96??1);w.turn96=clock+1.5;w.since96=null
+   }
+  }else w.since96=null
+  w.state96=blocked?'yield':near&&clock<w.greet96?'greet':soft?'slow':'walk'
+  w.watch96=watch||(range<26?focus:null);w.until96=clock+.38
+ }
+}
+function gesture96(w,dt){
+ const head=w.head96??=w.torso.getObjectByName('Kepala96')
+ if(!head)return
+ const active=mode&&clock<w.until96,watch=active&&w.watch96,greet=active&&w.state96==='greet'
+ const t=clock+w.phase,k=1-Math.exp(-dt*7)
+ let look=0
+ if(watch){
+  const a=Math.atan2(w.m.position.x-watch.x,w.m.position.z-watch.z)-w.m.rotation.y
+  look=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.89,.89)
+ }
+ head.rotation.y+=(look-head.rotation.y)*k
+ head.rotation.x+=(.018*Math.sin(t*2)+(greet?.142*Math.sin((w.greet96-clock)*5):0)-head.rotation.x)*k
+ w.wave96=((w.wave96||0)*(1-k)+(greet&&w.idx%2===0?k:0))
+ const arm=w.limbs[1].arm
+ arm.rotation.z+=w.wave96*(1.85+.17*Math.sin(10*t));arm.rotation.x+=w.wave96*.65
+}
 function animateCars(dt){
  const focus=mode?(foot48?dad48.position:bike.position):follow>=0?traffic[follow].van.position:new T.Vector3(x,0,z)
  tick78(dt,focus)
@@ -2920,6 +3050,7 @@ function animateCars(dt){
   if(i===follow&&!mode){cam.position.copy(van.position).addScaledVector(dir,v.bus?-12.8:-7.4);if(v.bus){cam.position.x-=dir.z*4.35;cam.position.z+=dir.x*4.35}cam.position.y=rise73+(v.bus?4.1:2.68);cam.lookAt(van.position.x,1.25+rise73,van.position.z);cam.near=.15;scene.fog.near=115;scene.fog.far=700}
  }
  nearby=null
+ think96(focus)
  for(let w of walkers){
   if(w.noPath)continue
   if(w.mid62&&((focus.x-w.mid62.x)**2+(focus.z-w.mid62.z)**2>(mode?(mobile45?53:73):114)**2)){w.m.visible=false;continue}
@@ -2927,14 +3058,16 @@ function animateCars(dt){
   const minute85=manual55<0?time55:[450,760,930,1060,1270][manual55]
   const break85=w.mid62&&(minute85>=690&&minute85<810||minute85>=990&&minute85<1170)
   const browsing85=break85&&(clock+w.phase*7)%23<5
-  const pace85=browsing85?0:wet?1.16:minute85>=1200?.78:1
-  w.elapsed85=(w.elapsed85??clock)+dt*pace85
+  const state96=mode&&clock<w.until96?w.state96:'walk'
+  const pace85=(browsing85||state96==='yield'||state96==='greet'?0:state96==='slow'?.42:wet?1.16:minute85>=1200?.78:1)*warga96[w.idx][3]
+  w.elapsed85=(w.elapsed85??clock)+dt*pace85*(w.reverse96??1)
   let {m,curve,start,len,side,phase}=w,f=w.elapsed85*(w.pace62||1.04)/Math.max(1,start*.7)+phase,u=clamp((start+Math.sin(f)*Math.min(7,start*.7))/len,.002,.998)
   let p=point(curve,u),dir=tangent(curve,u)
   m.position.set(p.x+dir.z*side,w.mid62?.056:curb31(p.x,p.z)||.055,p.z-dir.x*side)
   m.visible=(mode||follow>=0||d<250)&&Math.hypot(m.position.x-focus.x,m.position.z-focus.z)<(mode?64:105)
   if(!m.visible)continue
-  const facing=Math.atan2(-dir.x,-dir.z)+(Math.cos(f)<0?Math.PI:0)+(browsing85?1.2:0)
+  w.direction96=(Math.cos(f)<0?-1:1)*(w.reverse96??1)
+  const facing=state96==='greet'?Math.atan2(m.position.x-focus.x,m.position.z-focus.z):Math.atan2(-dir.x,-dir.z)+(w.direction96<0?Math.PI:0)+(browsing85?1.2:0)
   const diff=facing-m.rotation.y
   m.rotation.y=w.lastFace54==null||clock-w.lastFace54>.25?facing:
    m.rotation.y+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-dt*6.6,dt*6.6)
@@ -2966,6 +3099,7 @@ function animateCars(dt){
    arm.rotation.z=s*(.035+.021*lift)
    leg.position.y=.826-.043*swing*swing
   }
+  if(w.head96||m.position.distanceToSquared(focus)<900)gesture96(w,dt)
   if(mode&&!foot48&&!done&&remaining>=4&&speed<.6&&m.position.distanceTo(bike.position)<8&&(!nearby||m.position.distanceTo(bike.position)<nearby.m.position.distanceTo(bike.position)))nearby=w
  }
  pedestrians55(dt,focus)
@@ -9104,7 +9238,7 @@ function drive(dt){
  if(!foot48){incoming54(dt);swing60(dt,null)}
  if(!shift63)receiver91()
  if(!contract&&!shift63&&!opening48&&!seated49)legTime91+=dt
- if(foot48){if(contract||(!opening48&&!seated49))timer+=dt;walk48(dt);if(!seated49&&!sleep59&&!chat59)walkPrompt91(dad48.position);visit92(dad48.position);visit93();return}
+ if(foot48){if(contract||(!opening48&&!seated49))timer+=dt;walk48(dt);if(!seated49&&!sleep59&&!chat59)walkPrompt91(dad48.position);visit92(dad48.position);visit93();chat96();return}
  timer+=dt
  const p=bike.position.clone().setY(0),axis=turnL||turnR?Number(turnL)-Number(turnR):stick8()
  // 120 Hz bounds each sweep to 17 cm even on a slow display.
@@ -9173,19 +9307,38 @@ function paintRear(){
  r.setScissorTest(false);r.setViewport(0,0,w,h)
 }
 
-$('greet').onclick=()=>{
+function chat96(){
+ if(!mode||shift63||done||seated49||sleep59||chat59||opening48||action57||offer63||hand91()||!mount48.hidden)return
+ const p=dad48.position
+ let who=null,range=2.45
+ for(const w of walkers){
+  if(w.noPath||!w.m.visible)continue
+  const q=w.m.position,d=p.distanceTo(q)
+  if(d>=range||![.25,.5,.75].every(t=>clearance31(walls31,p.x+t*(q.x-p.x),p.z+t*(q.z-p.z))>.19))continue
+  who=w;range=d
+ }
+ if(!who)return
+ use57.hidden=false;use57.textContent='Sapa '+walkerNames[who.idx]
+ action57=()=>{if(foot48&&who.m.visible&&p.distanceTo(who.m.position)<2.6)talk96(who)}
+}
+$('greet').onclick=()=>talk96(nearby)
+function talk96(nearby){
  if(shift63||!nearby||speed>.6||!mode||done)return
- let person=nearby,idx=person.idx;person.m.lookAt(bike.position.x,.04,bike.position.z);person.m.rotateY(Math.PI)
+ const person=nearby,idx=person.idx,guest96=foot48?dad48.position:bike.position
+ person.m.rotation.y=Math.atan2(person.m.position.x-guest96.x,person.m.position.z-guest96.z)
+ if(person.head96)person.head96.rotation.y=0
  showTalk();$('context').textContent='DI TROTOAR';$('cast').hidden=true;$('screen').hidden=false
- $('portrait').hidden=true;$('repeat').hidden=false;$('who').textContent=walkerNames[idx];$('job').textContent='WARGA TASIKMALAYA'
+ const again=clock<(person.met96??-1)+180&&person.met96!=null
+ person.met96=clock;person.greet96=clock+1.7;person.cool96=clock+18
+ $('portrait').hidden=true;$('repeat').hidden=false;$('who').textContent=walkerNames[idx];$('job').textContent=warga96[idx][0].toUpperCase()+(again?' · BERTEMU LAGI':' · TASIKMALAYA')
  const tell=(k,extra='')=>{
   const tag=key69(idx,k),[su,id]=phrases69[tag]
   $('su').textContent='“'+su+'”';$('idn').textContent=id+extra
   speak69(tag)
  }
- tell(profiles69[idx][2])
+ tell(again?8:profiles69[idx][2])
  $('choices').replaceChildren()
- for(const [label,fn] of [['Tos caket? · Tanya tujuan',()=>tell(remaining<50?1:2,' · '+names[stage]+' · '+Math.round(remaining)+' m')],['Aya béja? · Tanya sekitar',()=>tell(3)],['Hatur nuhun · Lanjut',closeTalk]]){
+ for(const [label,fn] of [['Tos caket? · Tanya tujuan',()=>tell(remaining<50?1:2,' · '+names[stage]+' · '+Math.round(remaining)+' m')],['Aya béja? · Tanya sekitar',()=>tell(3,' '+(rain55>.35?'Jalan sedang basah, kurangi kecepatan. ':manual55===4?'Sudah malam, nyalakan lampu. ':'')+warga96[idx][4])],['Hatur nuhun · Lanjut',closeTalk]]){
 
   let b=document.createElement('button');b.textContent=label;b.onclick=fn;$('choices').append(b)
  }
@@ -10201,7 +10354,7 @@ function shoppers62(){
    function pair(o,c){parts.set(o,c);o.children.forEach((p,i)=>pair(p,c.children[i]))}
    pair(src.m,m)
    const limbs=src.limbs.map(({leg,arm,knee,s})=>({leg:parts.get(leg),arm:parts.get(arm),knee:parts.get(knee),s}))
-   m.visible=false;m.scale.setScalar(.95+.015*(seed%7));scene.add(m)
+   m.visible=false;m.scale.multiplyScalar(.95+.015*(seed%7));scene.add(m)
    const w={m,torso:parts.get(src.torso),limbs,idx:src.idx,curve,len,start:len*.5,side:0,phase:seed*2.39+lane,pace62:.78+.075*(seed%7),mid62:point(curve,.5)}
    walkers.push(w);roadUsers55.push(w)
   }
